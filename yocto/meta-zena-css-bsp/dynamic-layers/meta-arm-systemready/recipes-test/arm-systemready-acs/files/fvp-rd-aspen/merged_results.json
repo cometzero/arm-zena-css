@@ -25,7 +25,7 @@
         "ACS Results Summary": {
             "Band": "SystemReady Devicetree band",
             "Date": "2025-12-05 11:52:28",
-            "Suite_Name: Mandatory  : Capsule Update_compliance": "Not Compliant: Failed 1",
+            "Suite_Name: Mandatory  : Capsule Update_compliance": "Compliant",
             "Suite_Name: Mandatory  : DT_VALIDATE_compliance": "Not Compliant: Failed 4",
             "Suite_Name: Mandatory  : ETHTOOL_TEST_compliance": "Compliant with waivers: Waivers 1",
             "Suite_Name: Mandatory  : FWTS_compliance": "Compliant",
@@ -40,7 +40,7 @@
             "Suite_Name: Recommended  : POST_SCRIPT_compliance": "Not Compliant: Failed 3",
             "Suite_Name: Recommended  : PSCI_compliance": "Compliant",
             "BBSR compliance results": "Not Compliant (missing suite(s): BBSR-TPM; non-waived fails in suite(s): BBSR-SCT)",
-            "Overall Compliance Result": "Not Compliant (missing suite(s): OS_TEST; failures in suite(s): OS_ethtool_test_linux-debian-13.0.0, Capsule Update, DT_VALIDATE, OS_ethtool_test_linux-opensuse-16.0)",
+            "Overall Compliance Result": "Not Compliant (missing suite(s): OS_TEST; failures in suite(s): OS_ethtool_test_linux-debian-13.0.0, DT_VALIDATE, OS_ethtool_test_linux-opensuse-16.0)",
             "Suite_Name: Conditional-Mandatory  : PFDI_compliance": "Compliant",
             "Suite_Name: Mandatory  : OS_ethtool_test_linux-debian-13.0.0_compliance": "Not Compliant: Failed 1",
             "Suite_Name: Mandatory  : OS_ethtool_test_linux-opensuse-16.0_compliance": "Not Compliant: Failed 1"
@@ -531,20 +531,21 @@
                         "sub_Test_Number": "1 of 1",
                         "sub_Test_Description": "Test UEFI Boot Path Boot####.",
                         "sub_test_result": {
-                            "PASSED": 2,
+                            "PASSED": 3,
                             "FAILED": 0,
                             "ABORTED": 0,
                             "SKIPPED": 0,
                             "WARNINGS": 0,
                             "pass_reasons": [
                                 "Test 1, Check bootpath Boot0000 test passed.",
-                                "Test 1, Check bootpath Boot0001 test passed."
+                                "Test 1, Check bootpath Boot0001 test passed.",
+                                "Test 1, Check bootpath Boot0002 test passed."
                             ]
                         }
                     }
                 ],
                 "test_suite_summary": {
-                    "total_passed": 2,
+                    "total_passed": 3,
                     "total_failed": 0,
                     "total_failed_with_waiver": 0,
                     "total_aborted": 0,
@@ -1335,7 +1336,7 @@
             }
         ],
         "suite_summary": {
-            "total_passed": 14,
+            "total_passed": 15,
             "total_failed": 0,
             "total_failed_with_waiver": 0,
             "total_aborted": 0,
@@ -98340,26 +98341,64 @@
             "subtests": [
                 {
                     "sub_Test_Number": "1",
-                    "sub_Test_Description": "Testing signed_capsule.bin OD update",
+                    "sub_Test_Description": "Testing unauth.bin update",
                     "sub_test_result": {
-                        "PASSED": 0,
-                        "FAILED": 1,
+                        "PASSED": 1,
+                        "FAILED": 0,
                         "FAILED_WITH_WAIVER": 0,
                         "ABORTED": 0,
                         "SKIPPED": 0,
                         "WARNINGS": 0,
-                        "fail_reasons": [
-                            [
-                                "signed_capsule.bin not present"
-                            ]
-                        ],
+                        "pass_reasons": [],
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "2",
+                    "sub_Test_Description": "Testing tampered.bin update",
+                    "sub_test_result": {
+                        "PASSED": 1,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "pass_reasons": [],
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "3",
+                    "sub_Test_Description": "Testing signed_capsule.bin OD update",
+                    "sub_test_result": {
+                        "PASSED": 1,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "pass_reasons": [],
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "4",
+                    "sub_Test_Description": "Testing ESRT FW version update",
+                    "sub_test_result": {
+                        "PASSED": 1,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "pass_reasons": [],
                         "waiver_reason": ""
                     }
                 }
             ],
             "test_suite_summary": {
-                "total_passed": 0,
-                "total_failed": 1,
+                "total_passed": 4,
+                "total_failed": 0,
                 "total_skipped": 0,
                 "total_aborted": 0,
                 "total_warnings": 0,

@@ -25,6 +25,7 @@ BBLAYERS
 bbnote
 BBPATH
 bbsr
+BINDIR
 bitbake
 Bkup
 bootaa
@@ -173,6 +174,7 @@ periph
 PFDI
 pipefail
 PLTFM
+Posix
 postfuncs
 poweroff
 POWERSAVE
@@ -214,6 +216,7 @@ sendline
 setenv
 setuptools
 shellcheck
+shutil
 sourceparams
 sphinxcontrib
 SPMD
@@ -240,6 +243,7 @@ ttygif
 uart
 UBOOT
 uefi
+unauth
 uninative
 UNPACKDIR
 vardeps
