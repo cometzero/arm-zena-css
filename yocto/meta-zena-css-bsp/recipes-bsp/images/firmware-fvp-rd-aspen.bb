@@ -42,6 +42,7 @@ GENIMAGE_VARIABLES[SAFETY_ISLAND_CL1_IMAGE_GUID] = "${SAFETY_ISLAND_CL1_IMAGE_GU
 
 # Image signing configuration
 TFA_BL2_BINARY = "bl2.bin"
+TFA_BL2_CAPSULE_BINARY = "capsule_bl2.bin"
 TFA_BL2_IMAGE_LOAD_ADDRESS = "0x70001c00"
 TFA_BL2_SIGN_BIN_SIZE = "0x80000"
 
@@ -50,6 +51,7 @@ TFA_FIP_IMAGE_LOAD_ADDRESS = "0x70090000"
 TFA_FIP_SIGN_BIN_SIZE = "0x240000"
 
 SI_CL0_FIRMWARE_BINARY = "si0_ramfw.bin"
+SI_CL0_FIRMWARE_CAPSULE_BINARY = "capsule_si0_ramfw.bin"
 SI_CL0_FIRMWARE_IMAGE_LOAD_ADDRESS = "0x70083C00"
 SI_CL0_FIRMWARE_SIGN_BIN_SIZE = "0x100000"
 
@@ -64,6 +66,20 @@ get_image_version() {
     RE_LAYOUT_WRAPPER_VERSION="$(pv_read "$1")"
 }
 get_image_version[doc] = "Override RE_LAYOUT_WRAPPER_VERSION used in image signing"
+
+bump_version() {
+    version="$1"
+
+    # Split into parts
+    IFS='.' read -r major minor rev_build <<EOF
+$version
+EOF
+
+    # Increment minor field and print new version
+    minor=$(expr "$minor" + 1)
+    echo "${major}.${minor}.${rev_build}"
+}
+bump_version[doc] = "Increase image version value"
 
 do_sign_images() {
     # Sign TF-A BL2
@@ -87,6 +103,42 @@ do_sign_images() {
     cp ${RECIPE_SYSROOT}/firmware/${SI_CL1_FIRMWARE_BINARY} \
        ${B}/safety_island_cl1.bin
     sign_host_image ${B}/safety_island_cl1.bin \
+        ${SI_CL1_FIRMWARE_IMAGE_LOAD_ADDRESS} ${SI_CL1_FIRMWARE_SIGN_BIN_SIZE}
+
+    if [ "${BUILD_UEFI_CAPSULE}" != "1" ]; then
+        bbnote "Only generate capsule images when capsule generation is enabled"
+        return
+    fi
+
+    # Sign component binaries with bumped image versions for capsule generation
+    # Sign TF-A BL2
+    get_image_version "trusted-firmware-a"
+    RE_LAYOUT_WRAPPER_VERSION="$(bump_version "${RE_LAYOUT_WRAPPER_VERSION}")"
+    cp ${RECIPE_SYSROOT}/firmware/${TFA_BL2_BINARY} \
+       ${RECIPE_SYSROOT}/firmware/${TFA_BL2_CAPSULE_BINARY}
+    sign_host_image ${RECIPE_SYSROOT}/firmware/${TFA_BL2_CAPSULE_BINARY} \
+        ${TFA_BL2_IMAGE_LOAD_ADDRESS} ${TFA_BL2_SIGN_BIN_SIZE}
+
+    # Update BL2 in the FIP image
+    cp ${RECIPE_SYSROOT}/firmware/${TFA_FIP_BINARY} \
+       ${TFM_IMAGE_SIGN_DEPLOY_DIR}/capsule_fip_with_bl2.bin
+    fiptool update --tb-fw \
+        ${TFM_IMAGE_SIGN_DEPLOY_DIR}/signed_${TFA_BL2_CAPSULE_BINARY} \
+        ${TFM_IMAGE_SIGN_DEPLOY_DIR}/capsule_fip_with_bl2.bin
+
+    # Sign Safety Island CL0 and CL1 images
+    get_image_version "scp-firmware"
+    RE_LAYOUT_WRAPPER_VERSION="$(bump_version "${RE_LAYOUT_WRAPPER_VERSION}")"
+    cp ${RECIPE_SYSROOT}/firmware/${SI_CL0_FIRMWARE_BINARY} \
+       ${RECIPE_SYSROOT}/firmware/${SI_CL0_FIRMWARE_CAPSULE_BINARY}
+    sign_host_image ${RECIPE_SYSROOT}/firmware/${SI_CL0_FIRMWARE_CAPSULE_BINARY} \
+        ${SI_CL0_FIRMWARE_IMAGE_LOAD_ADDRESS} ${SI_CL0_FIRMWARE_SIGN_BIN_SIZE}
+
+    get_image_version "${SAFETY_ISLAND_CL1_RECIPE}"
+    RE_LAYOUT_WRAPPER_VERSION="$(bump_version "${RE_LAYOUT_WRAPPER_VERSION}")"
+    cp ${RECIPE_SYSROOT}/firmware/${SI_CL1_FIRMWARE_BINARY} \
+       ${B}/capsule_safety_island_cl1.bin
+    sign_host_image ${B}/capsule_safety_island_cl1.bin \
         ${SI_CL1_FIRMWARE_IMAGE_LOAD_ADDRESS} ${SI_CL1_FIRMWARE_SIGN_BIN_SIZE}
 }
 do_sign_images[dirs] += "${B}"
