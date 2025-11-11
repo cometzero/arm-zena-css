@@ -13,6 +13,10 @@ require recipes-bsp/trusted-firmware-m/trusted-firmware-m-fvp-rd-aspen-src.inc
 EXTRA_OECMAKE += "-DT_COSE_PATH=${S}/../t_cose"
 EXTRA_OECMAKE += "-DTFM_SPM_LOG_LEVEL=LOG_LEVEL_INFO"
 EXTRA_OECMAKE += "-DTFM_PARTITION_LOG_LEVEL=LOG_LEVEL_INFO"
+# Enable TF-M to generate test images for capsule update
+EXTRA_OECMAKE += "${@bb.utils.contains('BUILD_UEFI_CAPSULE', '1', \
+                                       '-DCONFIG_TFM_FWU_GEN_TEST_IMAGES=ON', \
+                                       '-DCONFIG_TFM_FWU_GEN_TEST_IMAGES=OFF', d)}"
 
 # Enable TF-M TRAM Encryption
 EXTRA_OECMAKE += "-DRSE_ENABLE_TRAM:BOOL=ON"
@@ -53,6 +57,14 @@ do_install() {
   install -D -p -m 0644 ${B}/bin/provisioning/combined_provisioning_message.bin \
       ${D}/firmware/combined_provisioning_message.bin
   install -D -p -m 0644 ${B}/bin/rom_dma_ics.bin ${D}/firmware/rom_dma_ics.bin
+
+  if [ "${BUILD_UEFI_CAPSULE}" = "1" ]; then
+    # Install test images for capsule update
+    install -D -p -m 0644 ${B}/bin/fwu_test_bl2_signed.bin \
+                          ${D}/firmware/fwu_test_bl2_signed.bin
+    install -D -p -m 0644 ${B}/bin/fwu_test_tfm_s_signed.bin \
+                          ${D}/firmware/fwu_test_tfm_s_signed.bin
+  fi
 
   # Export TF-M interface
   mkdir -p ${D}${includedir}

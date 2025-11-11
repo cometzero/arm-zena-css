@@ -109,6 +109,7 @@ SRC_URI:append = " \
     file://0048-plat-css-aspen-Enable-FWU-support-for-SI-CL1.patch \
     file://0049-rse-css-aspen-Add-Safety-Island-ATU-mapping-for-AP-G.patch \
     file://0050-rse-css-aspen-Update-RSE-expansion-interrupt-ID.patch \
+    file://0051-test-Generate-test-images-for-FWU-tests.patch \
 "
 
 # cSpell:enable
