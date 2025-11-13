@@ -1,0 +1,94 @@
+# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+---
+repos:
+  - repo: https://github.com/priv-kweihmann/oelint-adv/
+    rev: 6aab44abbe689fde96b32112f41a176a7959606d  # v3.25.0
+    hooks:
+      - id: oelint-adv
+        log_file: oelint-adv.log
+        verbose: true
+        stages: [manual]
+        exclude: ^/public$
+  - repo: https://github.com/koalaman/shellcheck-precommit
+    rev: 99470f5e12208ff0fb17ab81c3c494f7620a1d8d  # v0.11.0
+    hooks:
+      - id: shellcheck
+        language: system
+        files: \.(sh|bash|zsh|bats)$
+        entry: shellcheck
+        log_file: shellcheck.log
+        args:
+          - "-f"
+          - "json1"
+        exclude: ^/public$
+  - repo: https://github.com/adrienverge/yamllint.git
+    rev: 79a6b2b1392eaf49cdd32ac4f14be1a809bbd8f7  # v1.37.1
+    hooks:
+      - id: yamllint
+        log_file: yamllint.log
+        args:
+          - "--strict"
+          - "--format"
+          - "parsable"
+        exclude: |
+          (?x)^(
+            \.eslintrc\.yml|
+            \.rubocop\.yml|
+            public/
+          )$
+  - repo: local
+    hooks:
+      - id: ensure-cspell-flagwords
+        name: create cspell flagWords.yml
+        language: system
+        pass_filenames: false
+        always_run: true
+        entry: >
+          bash -euo pipefail -c '
+          mkdir -p .cspell-external;
+          if [ -n "${FLAGWORDS:-}" ]; then
+            printf "flagWords: %s\n" "$FLAGWORDS" \
+              > .cspell-external/flagWords.yaml;
+          elif [ ! -f .cspell-external/flagWords.yaml ]; then
+            printf "flagWords: []\n" \
+              > .cspell-external/flagWords.yaml;
+          fi'
+  - repo: https://github.com/streetsidesoftware/cspell-cli
+    rev: e9e99299668237689dbfbebfcd13c919158f58e5  # v9.3.0
+    hooks:
+      - id: cspell
+        log_file: cspell.log
+        args:
+          - "lint"
+          - "--no-color"
+          - "--config=cspell.config.yaml"
+          - "--no-progress"
+          - "--gitignore"
+          - "--quiet"
+        exclude: |
+          (?x)^(
+             GITIGNORE_CONTENTS|
+            .gitignore|
+            .gitlab|
+            .*\.json|
+            .*\.patch|
+            .*\.svg|
+            .*\.S|
+            public|
+            .pre-commit-config\.yaml|
+            Dangerfile|
+            documentation/conf\.py
+          )$
+        language_version: 22.13.1
+  - repo: https://github.com/pycqa/flake8
+    rev: c48217e1fc006c2dddd14df54e83b67da15de5cd  # 7.3.0
+    hooks:
+      - id: flake8
+        log_file: flake8.log
+        args: []
+        additional_dependencies:
+          - flake8-cognitive-complexity
+        exclude: ^documentation/conf\.py$

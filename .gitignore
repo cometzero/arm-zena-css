@@ -1,2 +1,4 @@
 /*build*
 /.envrc
+/.cspell-external
+*.log

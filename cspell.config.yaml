@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+---
+$schema:
+  "https://raw.githubusercontent.com/streetsidesoftware/cspell/main/cspell.schema.json"
+version:
+  "0.2"
+import:
+  # The `flagWords.yaml` file is generated and maintained
+  # in the gitlab-templates repository.
+  - "./.cspell-external/flagWords.yaml"
+dictionaryDefinitions:
+  - name: project-words
+    path: ".dictionary"
+dictionaries:
+  - project-words
