@@ -110,6 +110,8 @@ SRC_URI:append = " \
     file://0049-rse-css-aspen-Add-Safety-Island-ATU-mapping-for-AP-G.patch \
     file://0050-rse-css-aspen-Update-RSE-expansion-interrupt-ID.patch \
     file://0051-test-Generate-test-images-for-FWU-tests.patch \
+    file://0052-plat-css-aspen-Workaround-ESRT-construction.patch \
+    file://0053-plat-css-aspen-Increase-resource-sizes-for-ACS-tests.patch \
 "
 
 # cSpell:enable
