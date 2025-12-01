@@ -1,0 +1,171 @@
+From 5dcdadb0292cc871c823edfb7790bc625fcd1c9b Mon Sep 17 00:00:00 2001
+From: David Hu <david.hu2@arm.com>
+Date: Tue, 7 Oct 2025 21:37:13 +0100
+Subject: [PATCH] fwu-mdata: Add fwu-mdata-volatile-mem driver
+
+Enable support for accessing a FWU Metadata replica in volatile memory.
+
+Secure world manages FWU Metadata in some platforms following PSA FWU
+specification. U-Boot is unable or disallowed to access the original
+FWU Metadata protected by secure world.
+
+Add a fwu-mdata-volatile-mem driver to support U-Boot to access to FWU
+Metadata replica in volatile memory.
+
+Secure world can copy a replica of FWU Metadata to volatile memory
+accessible by U-Boot. U-boot can retrieve FWU status and image
+information from the replica during boot up. During the FWU process
+the replica will be updated by secure world when the system reboots.
+
+Upstream-Status: Inappropriate [RD-Aspen specific workaround]
+
+Signed-off-by: David Hu <david.hu2@arm.com>
+---
+ drivers/fwu-mdata/Kconfig        |  12 ++++
+ drivers/fwu-mdata/Makefile       |   1 +
+ drivers/fwu-mdata/volatile_mem.c | 103 +++++++++++++++++++++++++++++++
+ 3 files changed, 116 insertions(+)
+ create mode 100644 drivers/fwu-mdata/volatile_mem.c
+
+diff --git a/drivers/fwu-mdata/Kconfig b/drivers/fwu-mdata/Kconfig
+index 42736a5e43b..2270a0facab 100644
+--- a/drivers/fwu-mdata/Kconfig
++++ b/drivers/fwu-mdata/Kconfig
+@@ -28,4 +28,16 @@ config FWU_MDATA_MTD
+ 	  (or non-GPT partitioned, e.g. partition nodes in devicetree)
+ 	  MTD devices.
+ 
++config FWU_MDATA_VM
++	bool "FWU Metadata replica in volatile memory"
++	depends on FWU_ARM_PSA
++	help
++	  Enable support for accessing FWU Metadata replica in volatile
++	  memory. Secure world manages FWU Metadata in some platforms
++	  following PSA FWU specifications. U-Boot is unable to access
++	  the original FWU Metadata protected by secure world.
++	  Secure world can copy a replica of FWU Metadata to volatile
++	  memory to enable U-Boot to retrieve FWU status and image
++	  information.
++
+ endchoice
+diff --git a/drivers/fwu-mdata/Makefile b/drivers/fwu-mdata/Makefile
+index 06c49747ba8..bae705c232f 100644
+--- a/drivers/fwu-mdata/Makefile
++++ b/drivers/fwu-mdata/Makefile
+@@ -7,3 +7,4 @@
+ obj-$(CONFIG_FWU_MDATA) += fwu-mdata-uclass.o
+ obj-$(CONFIG_FWU_MDATA_GPT_BLK) += gpt_blk.o
+ obj-$(CONFIG_FWU_MDATA_MTD) += raw_mtd.o
++obj-$(CONFIG_FWU_MDATA_VM) += volatile_mem.o
+diff --git a/drivers/fwu-mdata/volatile_mem.c b/drivers/fwu-mdata/volatile_mem.c
+new file mode 100644
+index 00000000000..b89bd930cf5
+--- /dev/null
++++ b/drivers/fwu-mdata/volatile_mem.c
+@@ -0,0 +1,103 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ * Copyright 2025 Arm Limited and/or its affiliates <open-source-office@arm.com>
++ *
++ * Authors:
++ *   David Hu <david.hu2@arm.com>
++ */
++
++#define LOG_CATEGORY UCLASS_FWU_MDATA
++
++#include <dm.h>
++#include <efi_loader.h>
++#include <fwu.h>
++#include <fwu_mdata.h>
++#include <log.h>
++
++#include <dm/device-internal.h>
++#include <linux/types.h>
++
++struct fwu_mdata_vm_priv {
++	u64 addr;
++	u32 size;
++};
++
++static int fwu_mdata_vm_probe(struct udevice *dev)
++{
++	struct fwu_mdata_vm_priv *priv = dev_get_priv(dev);
++	u64 addr;
++	u32 size;
++	int err;
++
++	err = dev_read_u64(dev, "fwu-mdata-addr", &addr);
++	if (err) {
++		log_err("Fail to fetch FWU Metadata address\n");
++		return err;
++	}
++
++	err = dev_read_u32(dev, "max-size", &size);
++	if (err) {
++		log_err("Fail to fetch FWU Metadata region size\n");
++		return err;
++	}
++	if (size < sizeof(struct fwu_mdata)) {
++		log_err("FWU Metadata region size is too small\n");
++		return -EINVAL;
++	}
++
++	priv->addr = addr;
++	priv->size = size;
++
++	return 0;
++}
++
++static int fwu_vm_read_mdata(struct udevice *dev, struct fwu_mdata *mdata,
++			     bool primary, u32 size)
++{
++	struct fwu_mdata_vm_priv *priv = dev_get_priv(dev);
++	(void)primary;
++
++	if (priv->size < size) {
++		log_debug("Read data size is larger than FWU Metadata region\n");
++		return -EINVAL;
++	}
++
++	memcpy((void *)mdata, (void *)priv->addr, size);
++
++	return 0;
++}
++
++static int fwu_vm_write_mdata(struct udevice *dev, struct fwu_mdata *mdata,
++			      bool primary, u32 size)
++{
++	struct fwu_mdata_vm_priv *priv = dev_get_priv(dev);
++	(void)primary;
++
++	if (priv->size < size) {
++		log_debug("Write data size is larger than FWU Metadata region\n");
++		return -EINVAL;
++	}
++
++	memcpy((void *)priv->addr, (void *)mdata, size);
++
++	return 0;
++}
++
++static const struct fwu_mdata_ops fwu_vm_ops = {
++	.read_mdata = fwu_vm_read_mdata,
++	.write_mdata = fwu_vm_write_mdata,
++};
++
++static const struct udevice_id fwu_mdata_ids[] = {
++	{ .compatible = "u-boot,fwu-mdata-volatile-mem" },
++	{ }
++};
++
++U_BOOT_DRIVER(fwu_mdata_vm) = {
++	.name		= "fwu-mdata-volatile-mem",
++	.id		= UCLASS_FWU_MDATA,
++	.of_match	= fwu_mdata_ids,
++	.ops		= &fwu_vm_ops,
++	.probe		= fwu_mdata_vm_probe,
++	.priv_auto	= sizeof(struct fwu_mdata_vm_priv),
++};
+-- 
+2.50.1 (Apple Git-155)
+

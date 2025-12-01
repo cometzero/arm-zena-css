@@ -1,0 +1,59 @@
+From f45b552c270bce798c525c8956392c8448c2f12f Mon Sep 17 00:00:00 2001
+From: Abdellatif El Khlifi <abdellatif.elkhlifi@arm.com>
+Date: Fri, 26 Sep 2025 15:13:45 +0100
+Subject: [PATCH] fwu_arm_psa: Add ExitBootService() notification handler
+
+Provide a weak function that can be overridden
+
+Some boards need to perform custom actions on ExitBootService()
+related to FWU. This function can be overridden by the board.
+
+Upstream-Status: Submitted
+Signed-off-by: Abdellatif El Khlifi <abdellatif.elkhlifi@arm.com>
+Cc: Sughosh Ganu <sughosh.ganu@linaro.org>
+Cc: Tom Rini <trini@konsulko.com>
+Cc: Ilias Apalodimas <ilias.apalodimas@linaro.org>
+Cc: Simon Glass <sjg@chromium.org>
+Cc: Michal Simek <michal.simek@amd.com>
+Cc: Marek Vasut <marek.vasut+renesas@mailbox.org>
+Cc: Casey Connolly <casey.connolly@linaro.org>
+---
+ lib/fwu_updates/fwu_arm_psa.c | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+
+diff --git a/lib/fwu_updates/fwu_arm_psa.c b/lib/fwu_updates/fwu_arm_psa.c
+index 997c2c37ef0..7d209fcc79c 100644
+--- a/lib/fwu_updates/fwu_arm_psa.c
++++ b/lib/fwu_updates/fwu_arm_psa.c
+@@ -1119,6 +1119,19 @@ static bool fwu_all_images_accepted(const struct fwu_data *fwu_data)
+ 	return true;
+ }
+ 
++/**
++ * fwu_notify_exit_boot_services() - FWU notification handler
++ *
++ * Description: Some boards need to perform custom actions on ExitBootService()
++ * related to FWU. This function can be overridden by the board.
++ *
++ * Return: EFI_SUCCESS on success. Otherwise, failure.
++ */
++efi_status_t __weak fwu_notify_exit_boot_services(void)
++{
++	return EFI_SUCCESS;
++}
++
+ /**
+  * fwu_accept_notify_exit_boot_services() - ExitBootServices callback
+  *
+@@ -1158,6 +1171,8 @@ static void EFIAPI fwu_accept_notify_exit_boot_services(struct efi_event *event,
+ 	}
+ 
+ out:
++	fwu_notify_exit_boot_services();
++
+ 	EFI_EXIT(efi_ret);
+ }
+ 
+-- 
+2.34.1
+

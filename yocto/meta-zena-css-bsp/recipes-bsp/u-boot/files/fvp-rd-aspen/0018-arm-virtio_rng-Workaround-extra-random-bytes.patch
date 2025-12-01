@@ -1,0 +1,80 @@
+From 51a2a6dcc601aa1405cea4b5b629cadadfce2f25 Mon Sep 17 00:00:00 2001
+From: Kavin Gunasekara <kavin.gunasekara@arm.com>
+Date: Thu, 27 Nov 2025 16:35:57 +0000
+Subject: [PATCH] arm: virtio_rng: Workaround extra random bytes
+
+The virtio_rng check to ensure a buffer is not overwritten
+when a large number of random bytes is requested relies on
+a specific error condition.
+Update the test to instead verify that the other content
+beyond the buffer is unchanged.
+
+The virtio_rng driver throws an error if a device returns
+random numbers outside a set size.
+The Debian Linux distribution asks for 4 bytes at boot time
+leading to an error.
+
+Replace the error returned with the truncated remainder of
+8 random bytes (returned by a device).
+
+Upstream-Status: Pending
+
+Signed-off-by: Kavin Gunasekara <kavin.gunasekara@arm.com>
+---
+ drivers/virtio/virtio_rng.c |  2 +-
+ test/dm/virtio_rng.c        | 14 ++++++++++++--
+ 2 files changed, 13 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/virtio/virtio_rng.c b/drivers/virtio/virtio_rng.c
+index 90a371a59cc..c6de62142bb 100644
+--- a/drivers/virtio/virtio_rng.c
++++ b/drivers/virtio/virtio_rng.c
+@@ -46,7 +46,7 @@ static int virtio_rng_read(struct udevice *dev, void *data, size_t len)
+ 			;
+ 
+ 		if (rsize > sg.length)
+-			return -EIO;
++			rsize = sg.length;
+ 
+ 		memcpy(ptr, buf, rsize);
+ 		len -= rsize;
+diff --git a/test/dm/virtio_rng.c b/test/dm/virtio_rng.c
+index e404b08484e..cb7ce2aacd1 100644
+--- a/test/dm/virtio_rng.c
++++ b/test/dm/virtio_rng.c
+@@ -19,12 +19,19 @@ struct virtio_rng_priv {
+ 	struct virtqueue *rng_vq;
+ };
+ 
++#define BUFFER_SIZE 16
++#define CANARY "CANARYCANARYCANARYCANARY"
++
+ /* Test the virtio-rng driver validates the used size */
+ static int dm_test_virtio_rng_check_len(struct unit_test_state *uts)
+ {
+ 	struct udevice *bus, *dev;
+ 	struct virtio_rng_priv *priv;
+-	u8 buffer[16];
++	u8 buffer[BUFFER_SIZE + sizeof(CANARY)];
++
++	/* write known data to buffer */
++	memset(buffer, 0xaa, sizeof(buffer));
++	memcpy(buffer + BUFFER_SIZE, CANARY, sizeof(CANARY));
+ 
+ 	/* check probe success */
+ 	ut_assertok(uclass_first_device_err(UCLASS_VIRTIO, &bus));
+@@ -44,7 +51,10 @@ static int dm_test_virtio_rng_check_len(struct unit_test_state *uts)
+ 	priv->rng_vq->vring.used->ring[0].len = U32_MAX;
+ 
+ 	/* check the driver gracefully handles the error */
+-	ut_asserteq(-EIO, dm_rng_read(dev, buffer, sizeof(buffer)));
++	ut_asserteq(0, dm_rng_read(dev, buffer, BUFFER_SIZE));
++
++	/* check for the canary bytes behind the real buffer */
++	ut_asserteq_mem(buffer + BUFFER_SIZE, CANARY, sizeof(CANARY));
+ 
+ 	return 0;
+ }
+-- 
+2.34.1
+

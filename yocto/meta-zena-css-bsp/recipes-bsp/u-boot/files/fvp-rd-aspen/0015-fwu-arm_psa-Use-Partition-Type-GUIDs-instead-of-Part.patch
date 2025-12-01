@@ -1,0 +1,35 @@
+From 0932f9735c9eb3004b3eff4d0fe0f63716ab2555 Mon Sep 17 00:00:00 2001
+From: Muhammad Hamza <muhammad.hamza@arm.com>
+Date: Wed, 15 Oct 2025 10:31:30 +0100
+Subject: [PATCH] fwu:arm_psa: Use Partition Type GUIDs instead of Partition
+ GUIDs
+
+U-Boot identifies new images by their Partition Type GUIDs, when
+accepting new images. However, Corstone-1000 implementation uses
+Partition GUIDs instead of Partition Type GUIDs for identification.
+
+Fix this implementation to align with U-boot by using Partition
+Type GUIDs.
+
+Upstream-Status: Pending
+Signed-off-by: Muhammad Hamza <muhammad.hamza@arm.com>
+---
+ lib/fwu_updates/fwu_arm_psa.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/lib/fwu_updates/fwu_arm_psa.c b/lib/fwu_updates/fwu_arm_psa.c
+index 7d209fcc79c..ee7d293fa1e 100644
+--- a/lib/fwu_updates/fwu_arm_psa.c
++++ b/lib/fwu_updates/fwu_arm_psa.c
+@@ -1074,7 +1074,7 @@ static bool fwu_one_image_accepted(const struct fwu_image_entry *img_entry,
+ 	int fwu_ret;
+ 
+ 	if (!bank_info->accepted) {
+-		fwu_ret = fwu_accept(&bank_info->image_guid);
++		fwu_ret = fwu_accept(&img_entry->image_type_guid);
+ 		if (fwu_ret) {
+ 			log_err("FWU: Failed to accept image #%d\n",
+ 				image_number + 1);
+-- 
+2.50.1 (Apple Git-155)
+

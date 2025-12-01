@@ -1,0 +1,76 @@
+From 617ea53a4ba94a897a139ed2853e616f6aebf08c Mon Sep 17 00:00:00 2001
+From: Abdellatif El Khlifi <abdellatif.elkhlifi@arm.com>
+Date: Fri, 26 Sep 2025 15:13:39 +0100
+Subject: [PATCH] efi_loader: fwu_arm_psa: Add set_image() support
+
+Implement set_image() using efi_firmware_raw_set_image()
+
+Upstream-Status: Submitted
+Signed-off-by: Abdellatif El Khlifi <abdellatif.elkhlifi@arm.com>
+Signed-off-by: Davidson kumaresan <davidson.kumaresan@arm.com>
+Cc: Heinrich Schuchardt <xypron.glpk@gmx.de>
+Cc: Sughosh Ganu <sughosh.ganu@linaro.org>
+Cc: Tom Rini <trini@konsulko.com>
+Cc: Ilias Apalodimas <ilias.apalodimas@linaro.org>
+Cc: Simon Glass <sjg@chromium.org>
+Cc: Michal Simek <michal.simek@amd.com>
+Cc: Marek Vasut <marek.vasut+renesas@mailbox.org>
+Cc: Casey Connolly <casey.connolly@linaro.org>
+Cc: Adriano Cordova <adrianox@gmail.com>
+---
+ lib/efi_loader/efi_firmware.c | 25 +++++++++++++++++--------
+ 1 file changed, 17 insertions(+), 8 deletions(-)
+
+diff --git a/lib/efi_loader/efi_firmware.c b/lib/efi_loader/efi_firmware.c
+index 216df83de67..f16133ea341 100644
+--- a/lib/efi_loader/efi_firmware.c
++++ b/lib/efi_loader/efi_firmware.c
+@@ -14,6 +14,7 @@
+ #include <efi_variable.h>
+ #include <env.h>
+ #include <fwu.h>
++#include <fwu_arm_psa.h>
+ #include <image.h>
+ #include <signatures.h>
+ 
+@@ -312,14 +313,13 @@ static efi_status_t efi_gen_capsule_guids(void)
+  *
+  * Return		status code
+  */
+-static efi_status_t efi_fill_image_desc_array(
+-	efi_uintn_t *image_info_size,
+-	struct efi_firmware_image_descriptor *image_info,
+-	u32 *descriptor_version,
+-	u8 *descriptor_count,
+-	efi_uintn_t *descriptor_size,
+-	u32 *package_version,
+-	u16 **package_version_name)
++efi_status_t __weak efi_fill_image_desc_array(efi_uintn_t *image_info_size,
++					      struct efi_firmware_image_descriptor *image_info,
++					      u32 *descriptor_version,
++					      u8 *descriptor_count,
++					      efi_uintn_t *descriptor_size,
++					      u32 *package_version,
++					      u16 **package_version_name)
+ {
+ 	size_t total_size;
+ 	struct efi_fw_image *fw_array;
+@@ -751,6 +751,15 @@ efi_status_t EFIAPI efi_firmware_raw_set_image(
+ 	if (status != EFI_SUCCESS)
+ 		return EFI_EXIT(status);
+ 
++	if (IS_ENABLED(CONFIG_FWU_ARM_PSA)) {
++		if (fwu_update_image(image, image_index, image_size))
++			return EFI_EXIT(EFI_DEVICE_ERROR);
++
++		efi_firmware_set_fmp_state_var(&state, image_index);
++
++		return EFI_EXIT(EFI_SUCCESS);
++	}
++
+ 	/*
+ 	 * dfu_alt_num is assigned from 0 while image_index starts from 1.
+ 	 * dfu_alt_num is calculated by (image_index - 1) when multi bank update
+-- 
+2.34.1
+

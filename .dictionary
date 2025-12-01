@@ -99,6 +99,8 @@ IMGTYPE
 inappropriatemsg
 includedir
 includenotfound
+isdir
+isfile
 jsonschema
 KARCH
 KBRANCH
@@ -114,7 +116,9 @@ layerdir
 layerseries
 licenseremotefile
 linuxboot
+loadaddr
 machineoverrides
+MDATA
 mainmenu
 makeareadme
 mandatoryvar
@@ -131,6 +135,7 @@ noexec
 nonarch
 nooelint
 nostdlib
+NVEDIT
 objcopy
 OECMAKE
 OEFVP
@@ -142,13 +147,14 @@ openembedded
 optee
 OPTEEMACHINE
 orsource
+OSINDICATIONS
 periph
 PFDI
 PLTFM
 postfuncs
 POWERSAVE
-prefuncs
 pregen
+prefuncs
 PSCI
 pseudodb
 pswd
@@ -206,6 +212,7 @@ uart
 UBOOT
 UEFI
 uninative
+UNPACKDIR
 vardeps
 vartrue
 vexpress
