@@ -92,6 +92,10 @@ hostkeys
 hotplug
 IMAGEDEPENDS
 IMAGETYPE
+IMGDEPLOYDIR
+IMGMANIFESTDIR
+imgtool
+IMGTYPE
 inappropriatemsg
 includedir
 includenotfound
@@ -118,10 +122,12 @@ mbedcrypto
 MBEDTLS
 mcuboot
 modsign
+mtools
 multilineident
 networkx
 noanonpython
 nodistro
+noexec
 nonarch
 nooelint
 nostdlib
@@ -141,8 +147,10 @@ PFDI
 PLTFM
 postfuncs
 POWERSAVE
+prefuncs
 pregen
 PSCI
+pseudodb
 pswd
 ptable
 PWRSEQ
@@ -201,6 +209,7 @@ uninative
 vardeps
 vartrue
 vexpress
+vfat
 Virtio
 virtiorng
 visualisation
