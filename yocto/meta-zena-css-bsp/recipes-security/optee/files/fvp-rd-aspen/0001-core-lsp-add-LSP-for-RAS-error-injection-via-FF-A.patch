@@ -1,0 +1,55 @@
+From 7aca74fb15657f288bb8c83930b5262235788cdf Mon Sep 17 00:00:00 2001
+From: Ahmed Tiba <ahmed.tiba@arm.com>
+Date: Fri, 17 Oct 2025 10:41:09 +0100
+Subject: [PATCH] core:kernel: add LSP handling for SPs
+
+This commit introduces a new spmc ffa direct req handling
+for Logical Secure Partition (LSP) in OP-TEE
+
+Upstream-Status: Pending
+
+Signed-off-by: Ahmed Tiba <ahmed.tiba@arm.com>
+---
+ core/arch/arm/kernel/spmc_sp_handler.c | 13 +++++++++++--
+ 1 file changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/core/arch/arm/kernel/spmc_sp_handler.c b/core/arch/arm/kernel/spmc_sp_handler.c
+index 537ff7a3c..599ebddf8 100644
+--- a/core/arch/arm/kernel/spmc_sp_handler.c
++++ b/core/arch/arm/kernel/spmc_sp_handler.c
+@@ -1,6 +1,6 @@
+ // SPDX-License-Identifier: BSD-2-Clause
+ /*
+- * Copyright (c) 2021-2024, Arm Limited
++ * Copyright (c) 2021-2025, Arm Limited
+  */
+ #include <assert.h>
+ #include <io.h>
+@@ -10,6 +10,7 @@
+ #include <kernel/spmc_sp_handler.h>
+ #include <kernel/tee_misc.h>
+ #include <kernel/thread_private.h>
++#include <kernel/thread_spmc.h>
+ #include <mm/mobj.h>
+ #include <mm/sp_mem.h>
+ #include <mm/vm.h>
+@@ -1283,7 +1284,15 @@ void spmc_sp_msg_handler(struct thread_smc_1_2_regs *args,
+ 		case FFA_MSG_SEND_DIRECT_REQ_64:
+ #endif
+ 		case FFA_MSG_SEND_DIRECT_REQ_32:
+-			caller_sp = ffa_handle_sp_direct_req(args, caller_sp);
++			struct spmc_lsp_desc *lsp =
++			spmc_find_lsp_by_sp_id(FFA_DST(args->a1));
++
++			if (lsp) {
++				lsp->direct_req(args);
++			} else {
++				caller_sp =
++				ffa_handle_sp_direct_req(args, caller_sp);
++			}
+ 			break;
+ #ifdef ARM64
+ 		case FFA_MSG_SEND_DIRECT_RESP_64:
+-- 
+2.43.0
+

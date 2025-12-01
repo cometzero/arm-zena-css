@@ -1,0 +1,512 @@
+From 40ba4b0865cf41d9f66e30880f1561d5637c8d3c Mon Sep 17 00:00:00 2001
+From: Ahmed Tiba <ahmed.tiba@arm.com>
+Date: Fri, 17 Oct 2025 10:47:41 +0100
+Subject: [PATCH] core:lsp: add LSP for RAS error injection via FF-A
+
+This commit introduces a new Logical Secure Partition (LSP) in OP-TEE
+to handle RAS error injection requests
+from the non-secure world via FF-A.
+
+Key features:
+- SPMC register LSP under the UUID defined in ras.h
+- Accepts input parameters (error_type, component, data)
+- Supports injection to CPU error records using architectural registers:
+  ERR<n>SELR_EL1, ERXMISC0_EL1, ERXCTLR_EL1, ERXPFGCTL_EL1
+- Implements logic for correctable, deferred, and fatal errors
+
+Upstream-Status: Pending
+
+Signed-off-by: Ahmed Tiba <ahmed.tiba@arm.com>
+---
+ core/arch/arm/arm.mk                          |   4 +
+ core/arch/arm/include/lsp/ras_inject.h        |  92 ++++++++++++
+ core/arch/arm/lsp/ras/lsp_ras_inject.c        |  86 ++++++++++++
+ .../arch/arm/lsp/ras/lsp_ras_inject_helpers.S | 106 ++++++++++++++
+ core/arch/arm/lsp/sub.mk                      |   2 +
+ .../rdaspen_lsp_ras_inject_helpers.S          | 132 ++++++++++++++++++
+ core/arch/arm/plat-automotive_rd/sub.mk       |   4 +
+ 7 files changed, 426 insertions(+)
+ create mode 100644 core/arch/arm/include/lsp/ras_inject.h
+ create mode 100644 core/arch/arm/lsp/ras/lsp_ras_inject.c
+ create mode 100644 core/arch/arm/lsp/ras/lsp_ras_inject_helpers.S
+ create mode 100644 core/arch/arm/lsp/sub.mk
+ create mode 100644 core/arch/arm/plat-automotive_rd/rdaspen_lsp_ras_inject_helpers.S
+
+diff --git a/core/arch/arm/arm.mk b/core/arch/arm/arm.mk
+index 1bf01063e..3369be39e 100644
+--- a/core/arch/arm/arm.mk
++++ b/core/arch/arm/arm.mk
+@@ -221,6 +221,10 @@ ifneq ($(CFG_TEE_CORE_EMBED_INTERNAL_TESTS),y)
+ core-platform-subdirs += $(arch-dir)/tests
+ endif
+ 
++ifeq ($(CFG_CORE_SEL1_SPMC),y)
++core-platform-subdirs += $(arch-dir)/lsp
++endif
++
+ arm64-platform-cppflags += -DARM64=1 -D__LP64__=1
+ arm32-platform-cppflags += -DARM32=1 -D__ILP32__=1
+ 
+diff --git a/core/arch/arm/include/lsp/ras_inject.h b/core/arch/arm/include/lsp/ras_inject.h
+new file mode 100644
+index 000000000..503e8ccfa
+--- /dev/null
++++ b/core/arch/arm/include/lsp/ras_inject.h
+@@ -0,0 +1,92 @@
++/* SPDX-License-Identifier: BSD-3-Clause */
++/*
++ * Copyright (c) 2025, Arm Limited. All rights reserved.
++ *
++ */
++#ifndef RAS_INJECT_H
++#define RAS_INJECT_H
++
++#include <stdint.h>
++#include <limits.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++#define FFA_DST(x)              ((x) & UINT16_MAX)
++#define FFA_SRC(x)              (((x) >> 16) & UINT16_MAX)
++
++#define CORE_RAM_ERR_RECORD	U(1)
++
++/* Predefined ERXMISC0 value for CE (correctable error) injection */
++#define ERX_MISC0_CE_INJ        0x200810000000001ULL
++
++/* UUID for RAS Logical Secure Partition */
++#define RAS_LSP_UUID			\
++{ 0x7011a688, 0x4dde4053, 0xa5a97bac, 0xf13b8cd4 }
++
++/* Name for RAS Logical Secure Partition */
++#define RAS_LSP_NAME			"ras_lsp"
++
++/* Supported RAS components */
++#define RAS_COMPONENT_CPU		U(0x01)
++
++/* ACPI EINJ-style error type encodings */
++#define RAS_ERROR_PROCESSOR_CORRECTABLE              U(0x00)
++#define RAS_ERROR_PROCESSOR_UNCORRECTABLE_NONFATAL   U(0x01)
++#define RAS_ERROR_PROCESSOR_UNCORRECTABLE_FATAL      U(0x02)
++#define RAS_ERROR_MEMORY_CORRECTABLE                 U(0x10)
++#define RAS_ERROR_MEMORY_UNCORRECTABLE               U(0x11)
++#define RAS_ERROR_PCI_CORRECTABLE                    U(0x20)
++#define RAS_ERROR_PCI_UNCORRECTABLE_NONFATAL         U(0x21)
++#define RAS_ERROR_PCI_UNCORRECTABLE_FATAL            U(0x22)
++#define RAS_ERROR_PLATFORM_CORRECTABLE               U(0x30)
++#define RAS_ERROR_PLATFORM_UNCORRECTABLE_FATAL       U(0x31)
++#define RAS_ERROR_FW_COMMUNICATION_ERROR             U(0x40)
++#define RAS_ERROR_DEFERRED_ERROR                     U(0xB0)
++#define RAS_ERROR_VENDOR_DEFINED_START               U(0x80)
++
++/* Program the CPU PFG countdown value (internal). */
++void write_cpu_pfg_cdn_register(void);
++
++/* Write a 64-bit value to ERXMISC0_EL1. */
++void write_erxmisc0_el1(uint64_t arg);
++
++/* Program fault generation control register to generate uncontainable error. */
++void write_cpu_pfg_ctrl_register_uc(void);
++
++/* Program fault generation control register to generate a deferred error. */
++void write_cpu_pfg_ctrl_register_de(void);
++
++/* Program fault generation control register to generate a correctable error. */
++void write_cpu_pfg_ctrl_register_ce(void);
++
++/* Clear the fault generation register to inject a new error. */
++void clear_cpu_pfg_ctrl_register(void);
++
++/* Clear the fault generation countdown register. */
++void clear_cpu_pfg_cdn_register(void);
++
++/* Clear ERXMISC0_EL1. */
++void clear_erx_misc0_register(void);
++
++/* Read ERXSTATUS_EL1 for the selected error record (via ERRSELR_EL1). */
++uint64_t read_erxstatus_el1(void);
++
++/* Write ERXSTATUS_EL1 (typically W1C to clear sticky status bits). */
++void write_erxstatus_el1(uint64_t val);
++
++/* Select the active error record by writing ERRSELR_EL1. */
++void write_errselr_el1(uint64_t val);
++
++/* Read ERXCTLR_EL1 for the currently selected error record. */
++uint64_t read_erxctlr_el1(void);
++
++/* Clear DAIF.A to unmask asynchronous SError exceptions. */
++void clear_daif_async(void);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* RAS_INJECT_H */
+diff --git a/core/arch/arm/lsp/ras/lsp_ras_inject.c b/core/arch/arm/lsp/ras/lsp_ras_inject.c
+new file mode 100644
+index 000000000..962df5011
+--- /dev/null
++++ b/core/arch/arm/lsp/ras/lsp_ras_inject.c
+@@ -0,0 +1,86 @@
++// SPDX-License-Identifier: BSD-3-Clause
++/*
++ * Copyright (c) 2025, Arm Limited. All rights reserved.
++ */
++
++#include <lsp/ras_inject.h>
++#include <trace.h>
++#include <initcall.h>
++#include <ffa.h>
++#include <kernel/thread_spmc.h>
++#include <sm/optee_smc.h>
++
++static TEE_Result ras_injection_handler
++(uint32_t error_type, uint32_t component, uint32_t data)
++{
++	uint64_t erx_status;
++	TEE_Result ret = TEE_ERROR_CANCEL;
++
++	FMSG("RAS LSP: %s... error_type: %x component: %x data: %x", __func__,
++	     error_type, component, data);
++
++	if (component != RAS_COMPONENT_CPU)
++		return TEE_ERROR_NOT_SUPPORTED;
++
++	write_errselr_el1(CORE_RAM_ERR_RECORD);
++	clear_cpu_pfg_ctrl_register();
++
++	erx_status = read_erxstatus_el1();
++
++	write_erxstatus_el1(erx_status);
++	write_cpu_pfg_cdn_register();
++
++	switch (error_type) {
++	case RAS_ERROR_PROCESSOR_CORRECTABLE:
++		write_erxmisc0_el1(ERX_MISC0_CE_INJ);
++		write_cpu_pfg_ctrl_register_ce();
++
++		break;
++	case RAS_ERROR_DEFERRED_ERROR:
++		write_cpu_pfg_ctrl_register_de();
++
++		break;
++	case RAS_ERROR_PROCESSOR_UNCORRECTABLE_FATAL:
++		clear_daif_async();
++		write_cpu_pfg_ctrl_register_uc();
++		erx_status = read_erxstatus_el1();
++
++		break;
++	default:
++		EMSG("RAS LSP: Unsupported error type: 0x%x", error_type);
++	}
++	return ret;
++}
++
++static void ras_direct_req_handler(struct thread_smc_1_2_regs *args)
++{
++	uint32_t error_type = args->a5;
++	uint32_t component = args->a6;
++	uint32_t data = args->a7;
++
++	TEE_Result ret = ras_injection_handler(error_type, component, data);
++
++	if (OPTEE_SMC_IS_64(args->a0))
++		args->a0 = FFA_MSG_SEND_DIRECT_RESP_64;
++	else
++		args->a0 = FFA_MSG_SEND_DIRECT_RESP_32;
++
++	args->a2 = FFA_DST(args->a1);
++	args->a3 = ret;
++}
++
++static struct spmc_lsp_desc ras_lsp __nex_data = {
++	.name = RAS_LSP_NAME,
++	.direct_req = ras_direct_req_handler,
++	.properties = FFA_PART_PROP_DIRECT_REQ_RECV |
++		      FFA_PART_PROP_DIRECT_REQ_SEND,
++	.uuid_words = RAS_LSP_UUID,
++};
++
++static TEE_Result ras_lsp_init(void)
++{
++	FMSG("RAS LSP: Registering");
++	return spmc_register_lsp(&ras_lsp);
++}
++
++nex_service_init_late(ras_lsp_init);
+diff --git a/core/arch/arm/lsp/ras/lsp_ras_inject_helpers.S b/core/arch/arm/lsp/ras/lsp_ras_inject_helpers.S
+new file mode 100644
+index 000000000..b6622ef54
+--- /dev/null
++++ b/core/arch/arm/lsp/ras/lsp_ras_inject_helpers.S
+@@ -0,0 +1,106 @@
++/* SPDX-License-Identifier: BSD-3-Clause */
++/*
++ * Copyright (c) 2025, Arm Limited. All rights reserved.
++ */
++
++/**
++ * @file rdaspen_ras_helpers.S
++ * @brief Assembly helpers for RAS error injection on RDAspen (OPTEE)
++ */
++#include <asm.S>
++
++.weak write_errselr_el1
++.weak read_erxstatus_el1
++.weak write_erxstatus_el1
++.weak read_erxctlr_el1
++
++.weak write_cpu_pfg_cdn_register
++.weak write_erxmisc0_el1
++.weak write_cpu_pfg_ctrl_register_uc
++.weak write_cpu_pfg_ctrl_register_de
++.weak write_cpu_pfg_ctrl_register_ce
++.weak clear_cpu_pfg_ctrl_register
++.weak clear_cpu_pfg_cdn_register
++.weak clear_erx_misc0_register
++.weak clear_daif_async
++
++/* Use raw immediate constants to ensure compatibility with AArch64 assembly */
++.set ERXPFGCTL_EN_BIT,     0x80000000
++.set ERXPFGCTL_SBE_BIT,    0x40000000
++.set ERXPFGCTL_INST_BIT,   0x00001000
++.set ERXPFGCTL_CE_BIT,     0x00000040
++.set ERXPFGCTL_UC_BIT,     0x00000002
++.set ERXPFGCTL_DE_BIT,     0x00000020
++.set ERXPFGCTL_EL1,		   S3_0_C5_C4_5
++.set ERXPFGCDN_EL1,		   S3_0_C5_C4_6
++.set ERXMISC0_EL1,		   S3_0_C5_C5_0
++
++/* Select error record */
++write_errselr_el1:
++	ret
++
++/* Read ERXSTATUS_EL1 */
++read_erxstatus_el1:
++	ret
++
++/* Write ERXSTATUS_EL1 */
++write_erxstatus_el1:
++	ret
++
++/* Read ERXCTLR_EL1 */
++read_erxctlr_el1:
++	ret
++
++/*
++ * void write_cpu_pfg_cdn_register(void);
++ */
++write_cpu_pfg_cdn_register:
++	ret
++
++/*
++ * void write_erxmisc0_el1(uint64_t val);
++ */
++write_erxmisc0_el1:
++	ret
++
++/*
++ * void write_cpu_pfg_ctrl_register_ce(void);
++ */
++write_cpu_pfg_ctrl_register_ce:
++	ret
++
++/*
++ * void write_cpu_pfg_ctrl_register_uc(void);
++ */
++write_cpu_pfg_ctrl_register_uc:
++	ret
++
++/*
++ * void write_cpu_pfg_ctrl_register_de(void);
++ */
++write_cpu_pfg_ctrl_register_de:
++	ret
++
++/*
++ * void clear_cpu_pfg_ctrl_register(void);
++ */
++clear_cpu_pfg_ctrl_register:
++	ret
++
++/*
++ * void clear_cpu_pfg_cdn_register(void)
++ * Clear the fault generation countdown register
++ */
++clear_cpu_pfg_cdn_register:
++        ret
++
++/*
++ * void clear_erx_misc0_register(void)
++ * Clear the MISC0 register
++ */
++clear_erx_misc0_register:
++	ret
++
++/* Clear DAIF.A (enable async abort exceptions) */
++clear_daif_async:
++	ret
+diff --git a/core/arch/arm/lsp/sub.mk b/core/arch/arm/lsp/sub.mk
+new file mode 100644
+index 000000000..56cdd17df
+--- /dev/null
++++ b/core/arch/arm/lsp/sub.mk
+@@ -0,0 +1,2 @@
++srcs-$(CFG_RAS_LSP) += ras/lsp_ras_inject.c
++srcs-$(CFG_RAS_LSP) += ras/lsp_ras_inject_helpers.S
+diff --git a/core/arch/arm/plat-automotive_rd/rdaspen_lsp_ras_inject_helpers.S b/core/arch/arm/plat-automotive_rd/rdaspen_lsp_ras_inject_helpers.S
+new file mode 100644
+index 000000000..acd4f1a12
+--- /dev/null
++++ b/core/arch/arm/plat-automotive_rd/rdaspen_lsp_ras_inject_helpers.S
+@@ -0,0 +1,132 @@
++/* SPDX-License-Identifier: BSD-3-Clause */
++/*
++ * Copyright (c) 2025, Arm Limited. All rights reserved.
++ */
++
++/**
++ * @file rdaspen_ras_helpers.S
++ * @brief Assembly helpers for RAS error injection on RDAspen (OPTEE)
++ */
++#include <asm.S>
++
++.global write_errselr_el1
++.global read_erxstatus_el1
++.global write_erxstatus_el1
++.global read_erxctlr_el1
++
++.global write_cpu_pfg_cdn_register
++.global write_erxmisc0_el1
++.global write_cpu_pfg_ctrl_register_uc
++.global write_cpu_pfg_ctrl_register_de
++.global write_cpu_pfg_ctrl_register_ce
++.global clear_cpu_pfg_ctrl_register
++.global clear_cpu_pfg_cdn_register
++.global clear_erx_misc0_register
++.global clear_daif_async
++
++/* Use raw immediate constants to ensure compatibility with AArch64 assembly */
++.set ERXPFGCTL_EN_BIT,     0x80000000
++.set ERXPFGCTL_SBE_BIT,    0x40000000
++.set ERXPFGCTL_CE_BIT,     0x00000040
++.set ERXPFGCTL_UC_BIT,     0x00000002
++.set ERXPFGCTL_DE_BIT,     0x00000020
++.set ERXPFGCTL_EL1,		   S3_0_C5_C4_5
++.set ERXPFGCDN_EL1,		   S3_0_C5_C4_6
++.set ERXMISC0_EL1,		   S3_0_C5_C5_0
++.set ERXPFGCDN_CDN,		   0xF
++
++/* Select error record */
++write_errselr_el1:
++	msr	S3_0_C5_C3_1, x0
++	ret
++
++/* Read ERXSTATUS_EL1 */
++read_erxstatus_el1:
++	mrs	x0, S3_0_C5_C4_2
++	ret
++
++/* Write ERXSTATUS_EL1 */
++write_erxstatus_el1:
++	msr	S3_0_C5_C4_2, x0
++	ret
++
++/* Read ERXCTLR_EL1 */
++read_erxctlr_el1:
++	mrs	x0, S3_0_C5_C4_1
++	ret
++
++/*
++ * void write_cpu_pfg_cdn_register(void);
++ */
++write_cpu_pfg_cdn_register:
++	mov	x0, #ERXPFGCDN_CDN
++	msr	ERXPFGCDN_EL1, x0
++	ret
++
++/*
++ * void write_erxmisc0_el1(uint64_t val);
++ */
++write_erxmisc0_el1:
++	mrs	x1, ERXMISC0_EL1
++	orr	x1, x1, x0
++	msr	ERXMISC0_EL1, x1
++	ret
++
++/*
++ * void write_cpu_pfg_ctrl_register_ce(void);
++ */
++write_cpu_pfg_ctrl_register_ce:
++	mrs	x0, ERXPFGCTL_EL1
++	orr	x0, x0, #ERXPFGCTL_EN_BIT
++	orr	x0, x0, #ERXPFGCTL_SBE_BIT
++	orr	x0, x0, #ERXPFGCTL_CE_BIT
++	msr	ERXPFGCTL_EL1, x0
++	ret
++
++/*
++ * void write_cpu_pfg_ctrl_register_uc(void);
++ */
++write_cpu_pfg_ctrl_register_uc:
++	mrs	x0, ERXPFGCTL_EL1
++	orr	x0, x0, #ERXPFGCTL_EN_BIT
++	orr	x0, x0, #ERXPFGCTL_UC_BIT
++	msr	ERXPFGCTL_EL1, x0
++	ret
++
++/*
++ * void write_cpu_pfg_ctrl_register_de(void);
++ */
++write_cpu_pfg_ctrl_register_de:
++	mrs	x0, ERXPFGCTL_EL1
++	orr	x0, x0, #ERXPFGCTL_EN_BIT
++	orr	x0, x0, #ERXPFGCTL_DE_BIT
++	msr	ERXPFGCTL_EL1, x0
++	ret
++
++/*
++ * void clear_cpu_pfg_ctrl_register(void);
++ */
++clear_cpu_pfg_ctrl_register:
++	msr	ERXPFGCTL_EL1, xzr
++	ret
++
++/*
++ * void clear_cpu_pfg_cdn_register(void)
++ * Clear the fault generation countdown register
++ */
++clear_cpu_pfg_cdn_register:
++        msr	ERXPFGCDN_EL1, xzr
++        ret
++
++/*
++ * void clear_erx_misc0_register(void)
++ * Clear the MISC0 register
++ */
++clear_erx_misc0_register:
++	msr	ERXMISC0_EL1, xzr
++	ret
++
++/* Clear DAIF.A (enable async abort exceptions) */
++clear_daif_async:
++	msr	DAIFClr, #0x4
++	ret
+diff --git a/core/arch/arm/plat-automotive_rd/sub.mk b/core/arch/arm/plat-automotive_rd/sub.mk
+index f5775626c..da7a32f8a 100644
+--- a/core/arch/arm/plat-automotive_rd/sub.mk
++++ b/core/arch/arm/plat-automotive_rd/sub.mk
+@@ -4,3 +4,7 @@ srcs-y += main.c
+ ifeq ($(PLATFORM_FLAVOR),rd1ae)
+ srcs-y	+= rd1ae_core_pos.S
+ endif
++
++ifeq ($(CFG_RAS_LSP_PLAT_RDASPEN),y)
++srcs-y += rdaspen_lsp_ras_inject_helpers.S
++endif
+-- 
+2.43.0
+

@@ -118,13 +118,13 @@ licenseremotefile
 linuxboot
 loadaddr
 machineoverrides
-MDATA
 mainmenu
 makeareadme
 mandatoryvar
 mbedcrypto
 MBEDTLS
 mcuboot
+MDATA
 modsign
 mtools
 multilineident
@@ -146,6 +146,7 @@ ONDEMAND
 openembedded
 optee
 OPTEEMACHINE
+opteesp
 orsource
 OSINDICATIONS
 periph
@@ -153,8 +154,8 @@ PFDI
 PLTFM
 postfuncs
 POWERSAVE
-pregen
 prefuncs
+pregen
 PSCI
 pseudodb
 pswd
