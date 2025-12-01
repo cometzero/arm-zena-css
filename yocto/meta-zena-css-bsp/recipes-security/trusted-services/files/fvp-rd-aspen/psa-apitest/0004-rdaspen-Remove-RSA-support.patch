@@ -1,0 +1,54 @@
+From 01e4d62e30d777a1397265fd686f36e5466ca6e3 Mon Sep 17 00:00:00 2001
+From: Musa Antike <musa.antike@arm.com>
+Date: Wed, 20 Aug 2025 13:35:34 +0100
+Subject: [PATCH] rdaspen: Remove RSA support
+
+Current CryptoCell driver is not supporting RSA so
+support is removed from psa-arch-test configs as
+well to fix the related psa-crypto-test cases
+
+Upstream-Status: Inappropriate [Platform specific]
+Signed-off-by: Musa Antike <musa.antike@arm.com>
+---
+ .../nspe/pal_crypto_config.h                   | 18 +++++++++---------
+ 1 file changed, 9 insertions(+), 9 deletions(-)
+
+diff --git a/api-tests/platform/targets/tgt_dev_apis_linux/nspe/pal_crypto_config.h b/api-tests/platform/targets/tgt_dev_apis_linux/nspe/pal_crypto_config.h
+index d6d552a..d0494f8 100755
+--- a/api-tests/platform/targets/tgt_dev_apis_linux/nspe/pal_crypto_config.h
++++ b/api-tests/platform/targets/tgt_dev_apis_linux/nspe/pal_crypto_config.h
+@@ -36,10 +36,10 @@
+  */
+ #ifndef TF_M_PROFILE_SMALL
+ #ifndef TF_M_PROFILE_MEDIUM
+-#define ARCH_TEST_RSA
+-#define ARCH_TEST_RSA_1024
+-#define ARCH_TEST_RSA_2048
+-#define ARCH_TEST_RSA_3072
++// #define ARCH_TEST_RSA
++// #define ARCH_TEST_RSA_1024
++// #define ARCH_TEST_RSA_2048
++// #define ARCH_TEST_RSA_3072
+ #endif
+ #endif
+ 
+@@ -205,11 +205,11 @@
+  */
+ #ifndef TF_M_PROFILE_SMALL
+ #ifndef TF_M_PROFILE_MEDIUM
+-#define ARCH_TEST_PKCS1V15
+-#define ARCH_TEST_RSA_PKCS1V15_SIGN
+-#define ARCH_TEST_RSA_PKCS1V15_SIGN_RAW
+-#define ARCH_TEST_RSA_PKCS1V15_CRYPT
+-#define ARCH_TEST_RSA_OAEP
++// #define ARCH_TEST_PKCS1V15
++// #define ARCH_TEST_RSA_PKCS1V15_SIGN
++// #define ARCH_TEST_RSA_PKCS1V15_SIGN_RAW
++// #define ARCH_TEST_RSA_PKCS1V15_CRYPT
++// #define ARCH_TEST_RSA_OAEP
+ #endif
+ #endif
+ 
+-- 
+2.34.1
+

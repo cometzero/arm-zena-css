@@ -1,0 +1,1329 @@
+From f65883b14a2ffa38cdc114a2c9214b8700f75c12 Mon Sep 17 00:00:00 2001
+From: Ahmed Tiba <ahmed.tiba@arm.com>
+Date: Tue, 9 Sep 2025 12:48:42 +0100
+Subject: [PATCH] Add RAS service and SP deployment
+
+This introduces a Reliability, Availability and Serviceability (RAS)
+service to Trusted Services and a minimal SP deployment hosting it
+under OP-TEE SPMC
+
+The provider exposes a thin TS RPC bridge that forwards RAS requests
+over FF-A to the platform RAS logic in LSP and returns results
+
+Deployment:
+- New OP-TEE SP build configuration (default-sp/opteesp) wired with
+  messaging-method = <3> (direct send+recv) and TRACE_PREFIX="RAS".
+- Integrated into the common SP entry so the service registers on boot.
+
+Why:
+- Enables exercising RAS error-injection paths and status queries via
+  a standard TS RPC client over FF-A
+
+Upstream-Status: Pending
+
+Signed-off-by: Ahmed Tiba <ahmed.tiba@arm.com>
+---
+ .../linux/ffa/linuxffa_location_strategy.c    |   2 +
+ .../service/ras_inject/client/component.cmake |  13 ++
+ .../service/ras_inject/client/ras_client.c    |  64 ++++++
+ .../service/ras_inject/client/ras_client.h    |  27 +++
+ .../service/ras_inject/include/ras_types.h    |  27 +++
+ .../ras_inject/provider/component.cmake       |  13 ++
+ .../ras_inject/provider/ras_provider.c        |  98 ++++++++++
+ .../ras_inject/provider/ras_provider.h        |  31 +++
+ .../service/ras_inject/provider/ras_uuid.h    |  24 +++
+ .../serializer/packed-c/component.cmake       |  13 ++
+ .../packed-c/packedc_ras_serializer.c         |  54 ++++++
+ .../packed-c/packedc_ras_serializer.h         |  26 +++
+ .../provider/serializer/ras_serializer.h      |  26 +++
+ .../config/default-opteesp/CMakeLists.txt     |  73 +++++++
+ .../default-opteesp/default_ras_inject.dts.in |  22 +++
+ .../default-opteesp/optee_sp_user_defines.h   |  12 ++
+ .../config/default-sp/CMakeLists.txt          |  75 ++++++++
+ .../default-sp/default_ras_inject.dts.in      |  27 +++
+ .../ras_inject/env/commonsp/ras_inject_sp.c   | 110 +++++++++++
+ .../env/commonsp/ras_inject_sp.cmake          |  25 +++
+ deployments/ras_inject/ras_inject.cmake       |  20 ++
+ .../ts-ras-inject/arm-linux/CMakeLists.txt    |  24 +++
+ deployments/ts-ras-inject/ts-ras-inject.c     | 182 ++++++++++++++++++
+ deployments/ts-ras-inject/ts-ras-inject.cmake |  45 +++++
+ .../service/ras_inject/packed-c/messages.h    |  32 +++
+ .../service/ras_inject/packed-c/opcodes.h     |  15 ++
+ 26 files changed, 1080 insertions(+)
+ create mode 100644 components/service/ras_inject/client/component.cmake
+ create mode 100644 components/service/ras_inject/client/ras_client.c
+ create mode 100644 components/service/ras_inject/client/ras_client.h
+ create mode 100644 components/service/ras_inject/include/ras_types.h
+ create mode 100644 components/service/ras_inject/provider/component.cmake
+ create mode 100644 components/service/ras_inject/provider/ras_provider.c
+ create mode 100644 components/service/ras_inject/provider/ras_provider.h
+ create mode 100644 components/service/ras_inject/provider/ras_uuid.h
+ create mode 100644 components/service/ras_inject/provider/serializer/packed-c/component.cmake
+ create mode 100644 components/service/ras_inject/provider/serializer/packed-c/packedc_ras_serializer.c
+ create mode 100644 components/service/ras_inject/provider/serializer/packed-c/packedc_ras_serializer.h
+ create mode 100644 components/service/ras_inject/provider/serializer/ras_serializer.h
+ create mode 100644 deployments/ras_inject/config/default-opteesp/CMakeLists.txt
+ create mode 100644 deployments/ras_inject/config/default-opteesp/default_ras_inject.dts.in
+ create mode 100644 deployments/ras_inject/config/default-opteesp/optee_sp_user_defines.h
+ create mode 100644 deployments/ras_inject/config/default-sp/CMakeLists.txt
+ create mode 100644 deployments/ras_inject/config/default-sp/default_ras_inject.dts.in
+ create mode 100644 deployments/ras_inject/env/commonsp/ras_inject_sp.c
+ create mode 100644 deployments/ras_inject/env/commonsp/ras_inject_sp.cmake
+ create mode 100644 deployments/ras_inject/ras_inject.cmake
+ create mode 100644 deployments/ts-ras-inject/arm-linux/CMakeLists.txt
+ create mode 100644 deployments/ts-ras-inject/ts-ras-inject.c
+ create mode 100644 deployments/ts-ras-inject/ts-ras-inject.cmake
+ create mode 100644 protocols/service/ras_inject/packed-c/messages.h
+ create mode 100644 protocols/service/ras_inject/packed-c/opcodes.h
+
+diff --git a/components/service/locator/linux/ffa/linuxffa_location_strategy.c b/components/service/locator/linux/ffa/linuxffa_location_strategy.c
+index a9048763..ef11c870 100644
+--- a/components/service/locator/linux/ffa/linuxffa_location_strategy.c
++++ b/components/service/locator/linux/ffa/linuxffa_location_strategy.c
+@@ -13,6 +13,7 @@
+ #include "components/service/crypto/provider/crypto_uuid.h"
+ #include "components/service/fwu/provider/fwu_uuid.h"
+ #include "components/service/rpmb/provider/rpmb_uuid.h"
++#include "components/service/ras_inject/provider/ras_uuid.h"
+ #include "components/service/secure_storage/frontend/secure_storage_provider/secure_storage_uuid.h"
+ #include "components/service/test_runner/provider/test_runner_uuid.h"
+ #include <stddef.h>
+@@ -68,6 +69,7 @@ static const struct rpc_uuid *suggest_ts_service_uuids(const char *sn)
+ 		{"block-storage",               {.uuid = TS_BLOCK_STORAGE_SERVICE_UUID}},
+ 		{"fwu",                         {.uuid = TS_FWU_SERVICE_UUID}},
+ 		{"rpmb",			{.uuid = TS_RPMB_SERVICE_UUID}},
++		{"ras-inject",                 	{.uuid = TS_RAS_EINJ_SERVICE_UUID}},
+ 		{NULL,                          {.uuid = {0}}}
+ 	};
+ 
+diff --git a/components/service/ras_inject/client/component.cmake b/components/service/ras_inject/client/component.cmake
+new file mode 100644
+index 00000000..51c121f6
+--- /dev/null
++++ b/components/service/ras_inject/client/component.cmake
+@@ -0,0 +1,13 @@
++#-------------------------------------------------------------------------------
++# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++#-------------------------------------------------------------------------------
++if (NOT DEFINED TGT)
++	message(FATAL_ERROR "mandatory parameter TGT is not defined.")
++endif()
++
++target_sources(${TGT} PRIVATE
++	"${CMAKE_CURRENT_LIST_DIR}/ras_client.c"
++)
+diff --git a/components/service/ras_inject/client/ras_client.c b/components/service/ras_inject/client/ras_client.c
+new file mode 100644
+index 00000000..6f65a827
+--- /dev/null
++++ b/components/service/ras_inject/client/ras_client.c
+@@ -0,0 +1,64 @@
++/*
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include "protocols/service/ras_inject/packed-c/messages.h"
++#include "protocols/service/ras_inject/packed-c/opcodes.h"
++#include "rpc_caller_session.h"
++#include "service/common/client/service_client.h"
++#include "ras_client.h"
++#include <string.h>
++
++static struct service_client service_client;
++
++psa_status_t ras_client_init(struct rpc_caller_session *session)
++{
++	return service_client_init(&service_client, session);
++}
++
++void ras_client_deinit(void)
++{
++	service_client_deinit(&service_client);
++}
++
++int ras_client_rpc_status(void)
++{
++	return service_client.rpc_status;
++}
++
++int ras_error_inject(const struct ras_error_injection ras_error, uint32_t *result, int32_t *status)
++{
++	struct ts_ras_inject_resp resp_msg = { 0 };
++	struct ts_ras_inject_req req_msg = { .ras_einj = ras_error };
++	uint32_t opcode = TS_RAS_INJECT_OPCODE_ERROR_INJECTION;
++	service_status_t service_status = 0;
++	rpc_call_handle call_handle = NULL;
++	uint8_t *resp_buf = NULL;
++	uint8_t *req_buf = NULL;
++	size_t resp_len = 0;
++
++	call_handle = rpc_caller_session_begin(service_client.session, &req_buf, sizeof(req_msg),
++					       sizeof(req_msg));
++	if (call_handle == NULL)
++		return -1;
++
++	memcpy(req_buf, &req_msg, sizeof(req_msg));
++
++	service_client.rpc_status = rpc_caller_session_invoke(call_handle, opcode, &resp_buf,
++							      &resp_len, &service_status);
++
++	if (service_client.rpc_status != RPC_SUCCESS)
++		return -1;
++
++	if (resp_len < sizeof(resp_msg))
++		return -1;
++
++	memcpy(&resp_msg, resp_buf, sizeof(resp_msg));
++	rpc_caller_session_end(call_handle);
++
++	*result = resp_msg.result;
++	*status = service_status;
++	return 0;
++}
+diff --git a/components/service/ras_inject/client/ras_client.h b/components/service/ras_inject/client/ras_client.h
+new file mode 100644
+index 00000000..1d864d79
+--- /dev/null
++++ b/components/service/ras_inject/client/ras_client.h
+@@ -0,0 +1,27 @@
++/*
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#ifndef RAS_CLIENT_H
++#define RAS_CLIENT_H
++
++#include "rpc_caller_session.h"
++#include <stdbool.h>
++#include <stdint.h>
++#include "psa/error.h"
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++psa_status_t ras_client_init(struct rpc_caller_session *session);
++void ras_client_deinit(void);
++int ras_client_rpc_status(void);
++int ras_error_inject(const struct ras_error_injection ras_error, uint32_t *result, int32_t *status);
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* RAS_CLIENT_H */
+diff --git a/components/service/ras_inject/include/ras_types.h b/components/service/ras_inject/include/ras_types.h
+new file mode 100644
+index 00000000..88930655
+--- /dev/null
++++ b/components/service/ras_inject/include/ras_types.h
+@@ -0,0 +1,27 @@
++/*
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ */
++
++#ifndef RAS_TYPES_H
++#define RAS_TYPES_H
++
++#include <stdint.h>
++#include <stddef.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++struct ras_error_injection {
++	uint32_t error_type;
++	uint32_t component;
++	uint32_t data;
++} ;
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* RAS_TYPES_H */
+diff --git a/components/service/ras_inject/provider/component.cmake b/components/service/ras_inject/provider/component.cmake
+new file mode 100644
+index 00000000..359d03a6
+--- /dev/null
++++ b/components/service/ras_inject/provider/component.cmake
+@@ -0,0 +1,13 @@
++#-------------------------------------------------------------------------------
++# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++#-------------------------------------------------------------------------------
++if (NOT DEFINED TGT)
++	message(FATAL_ERROR "mandatory parameter TGT is not defined.")
++endif()
++
++target_sources(${TGT} PRIVATE
++	"${CMAKE_CURRENT_LIST_DIR}/ras_provider.c"
++)
+diff --git a/components/service/ras_inject/provider/ras_provider.c b/components/service/ras_inject/provider/ras_provider.c
+new file mode 100644
+index 00000000..fa7b7315
+--- /dev/null
++++ b/components/service/ras_inject/provider/ras_provider.c
+@@ -0,0 +1,98 @@
++/*
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include "ras_provider.h"
++
++#include "common/trace/include/trace.h"
++#include "common/utils/include/util.h"
++#include "protocols/service/ras_inject/packed-c/messages.h"
++#include "protocols/service/ras_inject/packed-c/opcodes.h"
++#include "ras_uuid.h"
++#include "sp_api.h"
++#include "sp_discovery.h"
++#include "sp_messaging.h"
++#include "sp_rxtx.h"
++
++#define SP_PARTITION_INFO_NUM	1
++
++static rpc_status_t ras_inject_handler(void *context, struct rpc_request *req)
++{
++	struct ras_provider *this_context = (struct ras_provider *)context;
++	const struct ras_serializer *serializer = this_context->serializer;
++	struct ras_error_injection ras_error;
++	rpc_status_t rpc_status = RPC_ERROR_INTERNAL;
++	uint32_t result = 0;
++	struct sp_partition_info infos[SP_PARTITION_INFO_NUM] = { 0 };
++	uint32_t sp_partition_info_num = SP_PARTITION_INFO_NUM;
++	struct sp_uuid ras_lsp = {.uuid = TS_RAS_LSP_UUID};
++
++	if (serializer == NULL || req == NULL)
++		return rpc_status;
++
++	rpc_status = serializer->deserialize_ras_inject_req(&req->request, &ras_error);
++	if (rpc_status != RPC_SUCCESS)
++		return rpc_status;
++
++	rpc_status = serializer->serialize_ras_inject_resp(&req->response, result);
++	if (sp_discovery_partition_info_get(&ras_lsp, infos, &sp_partition_info_num) != SP_RESULT_OK) {
++		EMSG("partition_info_get failed:");
++		return RPC_ERROR_INTERNAL;
++	}
++
++	uint16_t own_id = 0;
++	if (sp_discovery_own_id_get(&own_id) != SP_RESULT_OK) {
++		EMSG("Failed to query own ID:");
++		return RPC_ERROR_INTERNAL;
++	}
++
++	if (ffa_rx_release() != FFA_OK) {
++		EMSG("ffa_rx_release(): not supported\n");
++		return RPC_ERROR_INTERNAL;
++	}
++
++	struct sp_msg ffa_req = { 0 };
++	struct sp_msg ffa_resp = { 0 };
++	ffa_req.source_id = own_id;
++	ffa_req.destination_id = infos[SP_PARTITION_INFO_NUM-1].partition_id;
++	ffa_req.is_64bit_message = true;
++	ffa_req.args.args64[0] = own_id;
++	ffa_req.args.args64[1] = infos[SP_PARTITION_INFO_NUM-1].partition_id;
++	ffa_req.args.args64[2] = ras_error.error_type;
++	ffa_req.args.args64[3] = ras_error.component;
++	ffa_req.args.args64[4] = ras_error.data;
++	sp_msg_send_direct_req(&ffa_req, &ffa_resp);
++	return rpc_status;
++}
++
++static const struct service_handler handler_table[] = {
++	{ TS_RAS_INJECT_OPCODE_ERROR_INJECTION, ras_inject_handler },
++};
++
++struct rpc_service_interface *ras_provider_init(struct ras_provider *context)
++{
++	const struct rpc_uuid ras_service_uuid = { .uuid = TS_RAS_EINJ_SERVICE_UUID };
++
++	if (context == NULL)
++		return NULL;
++
++	context->serializer = NULL;
++
++	service_provider_init(&context->base_provider, context, &ras_service_uuid, handler_table,
++			      ARRAY_SIZE(handler_table));
++
++	return service_provider_get_rpc_interface(&context->base_provider);
++}
++
++void ras_provider_deinit(struct ras_provider *context)
++{
++	context->serializer = NULL;
++}
++
++void ras_provider_register_serializer(struct ras_provider *context,
++				      const struct ras_serializer *serializer)
++{
++	context->serializer = serializer;
++}
+diff --git a/components/service/ras_inject/provider/ras_provider.h b/components/service/ras_inject/provider/ras_provider.h
+new file mode 100644
+index 00000000..fd9d04d6
+--- /dev/null
++++ b/components/service/ras_inject/provider/ras_provider.h
+@@ -0,0 +1,31 @@
++/*
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#ifndef RAS_PROVIDER_H
++#define RAS_PROVIDER_H
++
++#include "service/common/provider/service_provider.h"
++#include "service/ras_inject/provider/serializer/ras_serializer.h"
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++struct ras_provider {
++	struct service_provider base_provider;
++	const struct ras_serializer *serializer;
++};
++
++struct rpc_service_interface *ras_provider_init(struct ras_provider *context);
++void ras_provider_deinit(struct ras_provider *context);
++void ras_provider_register_serializer(struct ras_provider *context,
++				      const struct ras_serializer *serializer);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* RAS_PROVIDER_H */
+diff --git a/components/service/ras_inject/provider/ras_uuid.h b/components/service/ras_inject/provider/ras_uuid.h
+new file mode 100644
+index 00000000..25218e5e
+--- /dev/null
++++ b/components/service/ras_inject/provider/ras_uuid.h
+@@ -0,0 +1,24 @@
++/*
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#ifndef RAS_UUID_H
++#define RAS_UUID_H
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++/* 765361ca-748c-460c-8b8d-6a521d375882 */
++#define TS_RAS_EINJ_SERVICE_UUID \
++{ 0xca, 0x61, 0x53, 0x76, 0x8c, 0x74, 0x0c, 0x46, 0x8b, 0x8d, 0x6a, 0x52, 0x1d, 0x37, 0x58, 0x82 }
++
++/* 7011a688-4053-4dde-ac7b-a9a5d48c3bf1 */
++#define TS_RAS_LSP_UUID \
++{ 0x88, 0xa6, 0x11, 0x70, 0x53, 0x40, 0xde, 0x4d, 0xac, 0x7b, 0xa9, 0xa5, 0xd4, 0x8c, 0x3b, 0xf1 }
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* RAS_UUID_H */
+diff --git a/components/service/ras_inject/provider/serializer/packed-c/component.cmake b/components/service/ras_inject/provider/serializer/packed-c/component.cmake
+new file mode 100644
+index 00000000..9adba80b
+--- /dev/null
++++ b/components/service/ras_inject/provider/serializer/packed-c/component.cmake
+@@ -0,0 +1,13 @@
++#-------------------------------------------------------------------------------
++# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++#-------------------------------------------------------------------------------
++if (NOT DEFINED TGT)
++	message(FATAL_ERROR "mandatory parameter TGT is not defined.")
++endif()
++
++target_sources(${TGT} PRIVATE
++	"${CMAKE_CURRENT_LIST_DIR}/packedc_ras_serializer.c"
++)
+diff --git a/components/service/ras_inject/provider/serializer/packed-c/packedc_ras_serializer.c b/components/service/ras_inject/provider/serializer/packed-c/packedc_ras_serializer.c
+new file mode 100644
+index 00000000..1ec712fb
+--- /dev/null
++++ b/components/service/ras_inject/provider/serializer/packed-c/packedc_ras_serializer.c
+@@ -0,0 +1,54 @@
++/*
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include "packedc_ras_serializer.h"
++#include "protocols/service/ras_inject/packed-c/messages.h"
++#include <string.h>
++
++/* Operation: ras_inject */
++static rpc_status_t deserialize_ras_inject_req(const struct rpc_buffer *req_buf, struct ras_error_injection *ras_error)
++{
++	struct ts_ras_inject_req req_msg;
++
++	if (ras_error == NULL)
++		return RPC_ERROR_INTERNAL;
++
++	if (req_buf == NULL || req_buf->data == NULL || req_buf->data_length < sizeof(req_msg))
++		return RPC_ERROR_INVALID_REQUEST_BODY;
++
++	memcpy(&req_msg, req_buf->data, sizeof(req_msg));
++
++	ras_error->error_type = req_msg.ras_einj.error_type;
++	ras_error->component = req_msg.ras_einj.component;
++	ras_error->data = req_msg.ras_einj.data;
++
++	return RPC_SUCCESS;
++}
++
++static rpc_status_t serialize_ras_inject_resp(struct rpc_buffer *resp_buf, uint32_t result)
++{
++	struct ts_ras_inject_resp resp_msg = { 0 };
++
++	if (resp_buf == NULL || resp_buf->data == NULL || resp_buf->size < sizeof(resp_msg))
++		return RPC_ERROR_INVALID_REQUEST_BODY;
++
++	resp_msg.result = result;
++	memcpy(resp_buf->data, &resp_msg, sizeof(resp_msg));
++	resp_buf->data_length = sizeof(resp_msg);
++
++	return RPC_SUCCESS;
++}
++
++static const struct ras_serializer instance = {
++	deserialize_ras_inject_req,
++	serialize_ras_inject_resp,
++};
++
++/* Singleton method to provide access to the serializer instance */
++const struct ras_serializer *packedc_ras_serializer_instance(void)
++{
++	return &instance;
++}
+diff --git a/components/service/ras_inject/provider/serializer/packed-c/packedc_ras_serializer.h b/components/service/ras_inject/provider/serializer/packed-c/packedc_ras_serializer.h
+new file mode 100644
+index 00000000..5df0a3c6
+--- /dev/null
++++ b/components/service/ras_inject/provider/serializer/packed-c/packedc_ras_serializer.h
+@@ -0,0 +1,26 @@
++/*
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#ifndef PACKEDC_RAS_PROVIDER_SERIALIZER_H
++#define PACKEDC_RAS_PROVIDER_SERIALIZER_H
++
++#include "service/ras_inject/provider/serializer/ras_serializer.h"
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++/*
++ * Singleton method to provide access to the packed-c serializer for the RAS service
++ * provider.
++ */
++const struct ras_serializer *packedc_ras_serializer_instance(void);
++
++#ifdef __cplusplus
++} /* extern "C" */
++#endif
++
++#endif /* PACKEDC_RAS_PROVIDER_SERIALIZER_H */
+diff --git a/components/service/ras_inject/provider/serializer/ras_serializer.h b/components/service/ras_inject/provider/serializer/ras_serializer.h
+new file mode 100644
+index 00000000..fe111e5a
+--- /dev/null
++++ b/components/service/ras_inject/provider/serializer/ras_serializer.h
+@@ -0,0 +1,26 @@
++/*
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#ifndef RAS_PROVIDER_SERIALIZER_H
++#define RAS_PROVIDER_SERIALIZER_H
++
++#include "rpc/common/endpoint/rpc_service_interface.h"
++#include "components/service/ras_inject/include/ras_types.h"
++#include <stdint.h>
++
++/*
++ * Provides a common interface for parameter serialization operations for the RAS service
++ * provider. Allows alternative serialization protocols to be used without hard-wiring a particular
++ * protocol into the service provider code. A concrete serializer must implement this interface.
++ */
++
++struct ras_serializer {
++	/* Operation: ras_inject */
++	rpc_status_t (*deserialize_ras_inject_req)(const struct rpc_buffer *req_buf, struct ras_error_injection *ras_error);
++	rpc_status_t (*serialize_ras_inject_resp)(struct rpc_buffer *resp_buf, uint32_t result);
++};
++
++#endif /* RAS_PROVIDER_SERIALIZER_H */
+diff --git a/deployments/ras_inject/config/default-opteesp/CMakeLists.txt b/deployments/ras_inject/config/default-opteesp/CMakeLists.txt
+new file mode 100644
+index 00000000..d2fd93fb
+--- /dev/null
++++ b/deployments/ras_inject/config/default-opteesp/CMakeLists.txt
+@@ -0,0 +1,73 @@
++#-------------------------------------------------------------------------------
++# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++#-------------------------------------------------------------------------------
++cmake_minimum_required(VERSION 3.18 FATAL_ERROR)
++include(../../../deployment.cmake REQUIRED)
++
++include(${TS_ROOT}/environments/opteesp/env.cmake)
++project(trusted-services LANGUAGES C ASM)
++add_executable(ras-inject)
++target_include_directories(ras-inject PRIVATE "${TOP_LEVEL_INCLUDE_DIRS}")
++
++set(SP_BIN_UUID_CANON "765361ca-748c-460c-8b8d-6a521d375882")
++set(SP_FFA_UUID_CANON "${TS_RPC_UUID_CANON}")
++set(SP_HEAP_SIZE "32 * 1024" CACHE STRING "SP heap size in bytes")
++set(SP_BOOT_ORDER "99" CACHE STRING "Boot order of the SP")
++set(TRACE_PREFIX "RAS EINJ" CACHE STRING "Trace prefix")
++set(TRACE_LEVEL "TRACE_LEVEL_DEBUG" CACHE STRING "Trace level")
++
++target_include_directories(ras-inject PRIVATE
++	${CMAKE_CURRENT_LIST_DIR}
++)
++
++add_components(TARGET "ras-inject"
++	BASE_DIR ${TS_ROOT}
++	COMPONENTS
++		environments/opteesp
++)
++
++include(../../env/commonsp/ras_inject_sp.cmake REQUIRED)
++include(../../ras_inject.cmake REQUIRED)
++
++#-------------------------------------------------------------------------------
++#  Deployment specific build options
++#
++#-------------------------------------------------------------------------------
++target_compile_definitions(ras-inject PRIVATE
++	ARM64=1
++)
++
++if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
++	target_compile_options(ras-inject PRIVATE
++		-std=c99
++	)
++endif()
++
++compiler_generate_stripped_elf(TARGET ras-inject NAME "${SP_UUID_CANON}.stripped.elf" RES STRIPPED_ELF)
++
++#-------------------------------------------------------------------------------
++#  Deployment specific install options
++#
++#-------------------------------------------------------------------------------
++if (CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
++	set(CMAKE_INSTALL_PREFIX ${CMAKE_BINARY_DIR}/install CACHE PATH "location to install build output to." FORCE)
++endif()
++install(TARGETS ras-inject
++		PUBLIC_HEADER DESTINATION ${TS_ENV}/include
++		RUNTIME DESTINATION ${TS_ENV}/bin
++	)
++install(FILES ${STRIPPED_ELF} DESTINATION ${TS_ENV}/bin)
++
++include(${TS_ROOT}/tools/cmake/common/ExportSp.cmake)
++export_sp(
++	SP_FFA_UUID_CANON ${SP_FFA_UUID_CANON}
++	SP_BIN_UUID_CANON ${SP_BIN_UUID_CANON}
++	SP_BOOT_ORDER ${SP_BOOT_ORDER}
++	SP_NAME "ras-inject"
++	MK_IN ${TS_ROOT}/environments/opteesp/sp.mk.in
++	DTS_IN ${CMAKE_CURRENT_LIST_DIR}/default_ras_inject.dts.in
++	JSON_IN ${TS_ROOT}/environments/opteesp/sp_pkg.json.in
++)
+diff --git a/deployments/ras_inject/config/default-opteesp/default_ras_inject.dts.in b/deployments/ras_inject/config/default-opteesp/default_ras_inject.dts.in
+new file mode 100644
+index 00000000..47e4c820
+--- /dev/null
++++ b/deployments/ras_inject/config/default-opteesp/default_ras_inject.dts.in
+@@ -0,0 +1,22 @@
++/*
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++@DTS_TAG@
++
++@DTS_NODE@ {
++	compatible = "arm,ffa-manifest-1.0";
++	ffa-version = <@CFG_FFA_VERSION@>; /* 31:16 - Major, 15:0 - Minor */
++	uuid = <@EXPORT_SP_UUID_DT@>;
++	description = "RAS EINJ";
++	execution-ctx-count = <1>;
++	exception-level = <1>; /* S-EL0 */
++	execution-state = <0>; /* AArch64 */
++	xlat-granule = <0>; /* 4KiB */
++	boot-order = /bits/ 16 <@EXPORT_SP_BOOT_ORDER@>;
++	messaging-method = <3>; /* Direct messaging only */
++	ns-interrupts-action = <2>; /* Non-secure interrupts are signaled */
++	elf-format = <1>;
++};
+diff --git a/deployments/ras_inject/config/default-opteesp/optee_sp_user_defines.h b/deployments/ras_inject/config/default-opteesp/optee_sp_user_defines.h
+new file mode 100644
+index 00000000..045c83cb
+--- /dev/null
++++ b/deployments/ras_inject/config/default-opteesp/optee_sp_user_defines.h
+@@ -0,0 +1,12 @@
++/* SPDX-License-Identifier: BSD-3-Clause */
++/*
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ */
++
++#ifndef OPTEE_SP_USER_DEFINES_H
++#define OPTEE_SP_USER_DEFINES_H
++
++#define OPTEE_SP_FLAGS		0
++#define OPTEE_SP_STACK_SIZE	(64 * 1024)
++
++#endif /* SP_HEADER_DEFINES_H */
+diff --git a/deployments/ras_inject/config/default-sp/CMakeLists.txt b/deployments/ras_inject/config/default-sp/CMakeLists.txt
+new file mode 100644
+index 00000000..46d1526c
+--- /dev/null
++++ b/deployments/ras_inject/config/default-sp/CMakeLists.txt
+@@ -0,0 +1,75 @@
++#-------------------------------------------------------------------------------
++# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++#-------------------------------------------------------------------------------
++cmake_minimum_required(VERSION 3.18 FATAL_ERROR)
++include(../../../deployment.cmake REQUIRED)
++
++include(${TS_ROOT}/environments/sp/env.cmake)
++set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "Build type")
++project(trusted-services LANGUAGES C ASM)
++add_executable(ras-inject)
++target_include_directories(ras-inject PRIVATE "${TOP_LEVEL_INCLUDE_DIRS}")
++
++set(SP_NAME "ras-inject")
++set(SP_BIN_UUID_CANON "765361ca-748c-460c-8b8d-6a521d375882")
++set(SP_FFA_UUID_CANON "${TS_RPC_UUID_CANON}")
++set(SP_STACK_SIZE "64 * 1024" CACHE STRING "Stack size")
++set(SP_HEAP_SIZE "32 * 1024" CACHE STRING "Heap size")
++set(SP_BOOT_ORDER "99" CACHE STRING "Boot order of the SP")
++set(TRACE_PREFIX "RAS EINJ" CACHE STRING "Trace prefix")
++set(TRACE_LEVEL "TRACE_LEVEL_DEBUG" CACHE STRING "Trace level")
++
++add_components(TARGET "ras-inject"
++	BASE_DIR ${TS_ROOT}
++	COMPONENTS
++		environments/sp
++)
++
++include(../../env/commonsp/ras_sp_inject.cmake REQUIRED)
++include(../../ras-inject.cmake REQUIRED)
++
++#-------------------------------------------------------------------------------
++#  Deployment specific build options
++#
++#-------------------------------------------------------------------------------
++target_compile_definitions(ras-inject PRIVATE
++	ARM64=1
++)
++
++if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
++	target_compile_options(ras-inject PRIVATE
++		-std=c99
++	)
++endif()
++
++compiler_generate_binary_output(TARGET ras-inject NAME "${SP_UUID_CANON}.bin" SP_BINARY)
++install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${SP_UUID_CANON}.bin DESTINATION ${TS_ENV}/bin)
++
++include(${TS_ROOT}/tools/cmake/common/ExportMemoryRegionsToManifest.cmake REQUIRED)
++export_memory_regions_to_manifest(TARGET ras-inject NAME "${SP_UUID_CANON}_memory_regions.dtsi" RES EXPORT_MEMORY_REGIONS_DTSI)
++
++#-------------------------------------------------------------------------------
++#  Deployment specific install options
++#
++#-------------------------------------------------------------------------------
++if (CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
++	set(CMAKE_INSTALL_PREFIX ${CMAKE_BINARY_DIR}/install CACHE PATH "location to install build output to." FORCE)
++endif()
++install(TARGETS ras-inject
++		PUBLIC_HEADER DESTINATION ${TS_ENV}/include
++		RUNTIME DESTINATION ${TS_ENV}/bin
++	)
++
++include(${TS_ROOT}/tools/cmake/common/ExportSp.cmake REQUIRED)
++export_sp(
++	SP_FFA_UUID_CANON ${SP_FFA_UUID_CANON}
++	SP_BIN_UUID_CANON ${SP_BIN_UUID_CANON}
++	SP_BOOT_ORDER ${SP_BOOT_ORDER}
++	SP_NAME ${SP_NAME}
++	DTS_IN ${CMAKE_CURRENT_LIST_DIR}/default_ras_inject.dts.in
++	DTS_MEM_REGIONS ${SP_UUID_CANON}_memory_regions.dtsi
++	JSON_IN ${TS_ROOT}/environments/sp/sp_pkg.json.in
++)
+diff --git a/deployments/ras_inject/config/default-sp/default_ras_inject.dts.in b/deployments/ras_inject/config/default-sp/default_ras_inject.dts.in
+new file mode 100644
+index 00000000..4e867ede
+--- /dev/null
++++ b/deployments/ras_inject/config/default-sp/default_ras_inject.dts.in
+@@ -0,0 +1,27 @@
++/*
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++@DTS_TAG@
++
++@DTS_NODE@ {
++	compatible = "arm,ffa-manifest-1.0";
++	ffa-version = <@CFG_FFA_VERSION@>; /* 31:16 - Major, 15:0 - Minor */
++	uuid = <@EXPORT_SP_UUID_DT@>;
++	description = "RAS EINJ";
++	execution-ctx-count = <1>;
++	exception-level = <1>; /* S-EL0 */
++	execution-state = <0>; /* AArch64 */
++	xlat-granule = <0>; /* 4KiB */
++	boot-order = /bits/ 16 <@EXPORT_SP_BOOT_ORDER@>;
++	messaging-method = <3>; /* Direct messaging only */
++	ns-interrupts-action = <2>; /* Non-secure interrupts are signaled */
++
++	memory-regions {
++		compatible = "arm,ffa-manifest-memory-regions";
++
++		#include "@EXPORT_DTS_MEM_REGIONS@"
++	};
++};
+diff --git a/deployments/ras_inject/env/commonsp/ras_inject_sp.c b/deployments/ras_inject/env/commonsp/ras_inject_sp.c
+new file mode 100644
+index 00000000..03aadb50
+--- /dev/null
++++ b/deployments/ras_inject/env/commonsp/ras_inject_sp.c
+@@ -0,0 +1,110 @@
++/*
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include "common/trace/include/trace.h"
++#include "rpc/common/endpoint/rpc_service_interface.h"
++#include "rpc/ts_rpc/endpoint/sp/ts_rpc_endpoint_sp.h"
++#include "service/ras_inject/provider/ras_provider.h"
++#include "service/ras_inject/provider/serializer/packed-c/packedc_ras_serializer.h"
++#include "sp_api.h"
++#include "sp_discovery.h"
++#include "sp_messaging.h"
++#include "sp_rxtx.h"
++
++static uint8_t tx_buffer[4096] __aligned(4096);
++static uint8_t rx_buffer[4096] __aligned(4096);
++
++void __noreturn sp_main(union ffa_boot_info *boot_info)
++{
++	struct ras_provider service_provider = { 0 };
++	struct rpc_service_interface *rpc_iface = NULL;
++	struct ts_rpc_endpoint_sp rpc_endpoint = { 0 };
++	rpc_status_t rpc_status = RPC_ERROR_INTERNAL;
++	sp_result sp_res = SP_RESULT_INTERNAL_ERROR;
++	struct sp_msg resp_msg = { 0 };
++	struct sp_msg req_msg = { 0 };
++	uint16_t own_id = 0;
++
++	/* Boot phase */
++	(void)boot_info;
++
++	sp_res = sp_rxtx_buffer_map(tx_buffer, rx_buffer, sizeof(rx_buffer));
++	if (sp_res != SP_RESULT_OK) {
++		EMSG("Failed to map RXTX buffers: %d", sp_res);
++		goto fatal_error;
++	}
++
++	sp_res = sp_discovery_own_id_get(&own_id);
++	if (sp_res != SP_RESULT_OK) {
++		EMSG("Failed to query own ID: %d", sp_res);
++		goto fatal_error;
++	}
++
++	rpc_iface = ras_provider_init(&service_provider);
++	if (!rpc_iface) {
++		EMSG("Failed to init RAS error injection provider");
++		goto fatal_error;
++	}
++
++	ras_provider_register_serializer(&service_provider,
++						 packedc_ras_serializer_instance());
++
++	rpc_status = ts_rpc_endpoint_sp_init(&rpc_endpoint, 1, 16);
++	if (rpc_status != RPC_SUCCESS) {
++		EMSG("Failed to initialize RPC endpoint: %d", rpc_status);
++		goto fatal_error;
++	}
++
++	rpc_status = ts_rpc_endpoint_sp_add_service(&rpc_endpoint, rpc_iface);
++	if (rpc_status != RPC_SUCCESS) {
++		EMSG("Failed to add service to RPC endpoint: %d", rpc_status);
++		goto fatal_error;
++	}
++	/* End of boot phase */
++	sp_res = sp_msg_wait(&req_msg);
++	if (sp_res != SP_RESULT_OK) {
++		EMSG("Failed to send message wait %d", sp_res);
++		goto fatal_error;
++	}
++
++	while (1) {
++		ts_rpc_endpoint_sp_receive(&rpc_endpoint, &req_msg, &resp_msg);
++
++		sp_res = sp_msg_send_direct_resp(&resp_msg, &req_msg);
++		if (sp_res != SP_RESULT_OK) {
++			EMSG("Failed to send direct response %d", sp_res);
++			sp_res = sp_msg_wait(&req_msg);
++			if (sp_res != SP_RESULT_OK) {
++				EMSG("Failed to send message wait %d", sp_res);
++				goto fatal_error;
++			}
++		}
++	}
++
++fatal_error:
++	EMSG("RAS EINJ SP error");
++	while (1) {
++	}
++}
++
++ffa_result ffa_vm_created_handler(uint16_t vm_id, uint64_t handle)
++{
++	(void)vm_id;
++	(void)handle;
++	return FFA_OK;
++}
++
++void sp_interrupt_handler(uint32_t interrupt_id)
++{
++	(void)interrupt_id;
++}
++
++ffa_result ffa_vm_destroyed_handler(uint16_t vm_id, uint64_t handle)
++{
++	(void)vm_id;
++	(void)handle;
++	return FFA_OK;
++}
+diff --git a/deployments/ras_inject/env/commonsp/ras_inject_sp.cmake b/deployments/ras_inject/env/commonsp/ras_inject_sp.cmake
+new file mode 100644
+index 00000000..7681fa2c
+--- /dev/null
++++ b/deployments/ras_inject/env/commonsp/ras_inject_sp.cmake
+@@ -0,0 +1,25 @@
++#-------------------------------------------------------------------------------
++# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++#-------------------------------------------------------------------------------
++
++add_components(TARGET "ras-inject"
++	BASE_DIR ${TS_ROOT}
++	COMPONENTS
++		"components/common/fdt"
++		"components/common/trace"
++		"components/common/utils"
++		"components/config/ramstore"
++		"components/config/loader/sp"
++		"components/messaging/ffa/libsp"
++		"components/rpc/common/endpoint"
++		"components/rpc/common/interface"
++		"components/rpc/ts_rpc/common"
++		"components/rpc/ts_rpc/endpoint/sp"
++)
++
++target_sources(ras-inject PRIVATE
++	${CMAKE_CURRENT_LIST_DIR}/ras_inject_sp.c
++)
+diff --git a/deployments/ras_inject/ras_inject.cmake b/deployments/ras_inject/ras_inject.cmake
+new file mode 100644
+index 00000000..7f396136
+--- /dev/null
++++ b/deployments/ras_inject/ras_inject.cmake
+@@ -0,0 +1,20 @@
++#-------------------------------------------------------------------------------
++# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++#-------------------------------------------------------------------------------
++
++add_components(TARGET "ras-inject"
++	BASE_DIR ${TS_ROOT}
++	COMPONENTS
++		"components/service/common/include"
++		"components/service/common/provider"
++		"components/service/ras_inject/provider"
++		"components/service/ras_inject/provider/serializer/packed-c"
++)
++
++target_include_directories("ras-inject" PRIVATE
++	${TS_ROOT}
++	${TS_ROOT}/components
++)
+diff --git a/deployments/ts-ras-inject/arm-linux/CMakeLists.txt b/deployments/ts-ras-inject/arm-linux/CMakeLists.txt
+new file mode 100644
+index 00000000..2ec0572f
+--- /dev/null
++++ b/deployments/ts-ras-inject/arm-linux/CMakeLists.txt
+@@ -0,0 +1,24 @@
++#-------------------------------------------------------------------------------
++# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++#-------------------------------------------------------------------------------
++cmake_minimum_required(VERSION 3.18 FATAL_ERROR)
++include(../../deployment.cmake REQUIRED)
++
++#-------------------------------------------------------------------------------
++#  The CMakeLists.txt for building the ts-ras-inject deployment for arm-linux
++#
++#-------------------------------------------------------------------------------
++include(${TS_ROOT}/environments/arm-linux/env.cmake)
++project(trusted-services LANGUAGES C)
++add_executable(ts-ras-inject)
++target_include_directories(ts-ras-inject PRIVATE "${TOP_LEVEL_INCLUDE_DIRS}")
++
++#-------------------------------------------------------------------------------
++#  Extend with components that are common across all deployments of
++#  ts-ras-inject
++#
++#-------------------------------------------------------------------------------
++include(../ts-ras-inject.cmake REQUIRED)
+diff --git a/deployments/ts-ras-inject/ts-ras-inject.c b/deployments/ts-ras-inject/ts-ras-inject.c
+new file mode 100644
+index 00000000..4454021c
+--- /dev/null
++++ b/deployments/ts-ras-inject/ts-ras-inject.c
+@@ -0,0 +1,182 @@
++/*
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include <protocols/service/ras_inject/packed-c/messages.h>
++#include <rpc_caller.h>
++#include <service/ras_inject/client/ras_client.h>
++#include <components/service/ras_inject/include/ras_types.h>
++#include <components/service/common/include/psa/error.h>
++#include <service_locator.h>
++#include <stdbool.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++/* ACPI EINJ-style error type encodings */
++#define RAS_ERROR_PROCESSOR_CORRECTABLE		   0x00
++#define RAS_ERROR_PROCESSOR_UNCORRECTABLE_NONFATAL 0x01
++#define RAS_ERROR_PROCESSOR_UNCORRECTABLE_FATAL	   0x02
++#define RAS_ERROR_MEMORY_CORRECTABLE		   0x10
++#define RAS_ERROR_MEMORY_UNCORRECTABLE		   0x11
++#define RAS_ERROR_PCI_CORRECTABLE		   0x20
++#define RAS_ERROR_PCI_UNCORRECTABLE_NONFATAL	   0x21
++#define RAS_ERROR_PCI_UNCORRECTABLE_FATAL	   0x22
++#define RAS_ERROR_PLATFORM_CORRECTABLE		   0x30
++#define RAS_ERROR_PLATFORM_UNCORRECTABLE_FATAL	   0x31
++#define RAS_ERROR_FW_COMMUNICATION_ERROR	   0x40
++#define RAS_ERROR_DEFERRED_ERROR		   0xB0
++#define RAS_ERROR_VENDOR_DEFINED_START		   0x80
++
++/* Supported RAS components */
++#define RAS_COMPONENT_CPU 0x01
++
++struct ras_err_map {
++	const char *error_description;
++	uint32_t error_type_value;
++};
++static const struct ras_err_map supported_err[] = {
++	{ "CorrectableCpuError", RAS_ERROR_PROCESSOR_CORRECTABLE },
++	{ "UncorrectableFatalCpuError", RAS_ERROR_PROCESSOR_UNCORRECTABLE_FATAL },
++	{ "DeferredCpuError", RAS_ERROR_DEFERRED_ERROR },
++};
++
++static void print_list(void)
++{
++	for (size_t i = 0; i < sizeof(supported_err) / sizeof(supported_err[0]); ++i)
++		printf("%s%s", supported_err[i].error_description,
++		       (i + 1 == sizeof(supported_err) / sizeof(supported_err[0])) ? "\n" : " ");
++}
++
++static const struct ras_err_map *find_err(const char *error_description)
++{
++	for (size_t i = 0; i < sizeof(supported_err) / sizeof(supported_err[0]); ++i)
++		if (strcmp(error_description, supported_err[i].error_description) == 0)
++			return &supported_err[i];
++	return NULL;
++}
++
++static void usage(const char *p)
++{
++	printf("Usage:\n");
++	printf("  %s --list\n", p);
++	printf("  %s <ErrorName> [--component 0x01] [--data 0xHEX|DEC]\n", p);
++	printf("\nErrorName is one of: ");
++	print_list();
++}
++
++static bool parse_u32(const char *s, uint32_t *out)
++{
++	char *end = NULL;
++	unsigned long v;
++	if (!s || !out)
++		return false;
++	v = strtoul(s, &end, (s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) ? 16 : 10);
++	if (!end || *end)
++		return false;
++	*out = (uint32_t)v;
++	return true;
++}
++
++int main(int argc, char **argv)
++{
++	if (argc < 2) {
++		usage(argv[0]);
++		return 1;
++	}
++
++	const char *error_type = NULL;
++	uint32_t component = RAS_COMPONENT_CPU;
++	uint32_t data = 0xAABBCCDD;
++
++	for (int i = 1; i < argc; ++i) {
++		if (!strcmp(argv[i], "--list")) {
++			print_list();
++			return 0;
++		} else if (!strcmp(argv[i], "--component")) {
++			if (++i >= argc || !parse_u32(argv[i], &component)) {
++				usage(argv[0]);
++				return 1;
++			}
++		} else if (!strcmp(argv[i], "--data")) {
++			if (++i >= argc || !parse_u32(argv[i], &data)) {
++				usage(argv[0]);
++				return 1;
++			}
++		} else if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) {
++			usage(argv[0]);
++			return 0;
++		} else {
++			if (error_type) {
++				usage(argv[0]);
++				return 1;
++			}
++			error_type = argv[i];
++		}
++	}
++	if (!error_type) {
++		usage(argv[0]);
++		return 1;
++	}
++
++	const struct ras_err_map *input = find_err(error_type);
++	if (!input) {
++		printf("Unknown error type: %s\n", error_type);
++		printf("Use --list to see supported error descriptions.\n");
++		print_list();
++		return 1;
++	}
++
++	/* Construct request */
++	struct ras_error_injection ras_error = {0};
++	ras_error.error_type = input->error_type_value;
++	ras_error.component = component;
++	ras_error.data = data;
++
++	uint32_t result = 0;
++	int service_status = -1;
++	int rc;
++
++	/* TS RPC */
++	service_locator_init();
++	struct service_context *ctx = service_locator_query("sn:trustedfirmware.org:ras-inject:0");
++	if (!ctx) {
++		printf("Failed to discover ras service\n");
++		return 2;
++	}
++
++	struct rpc_caller_session *sess = service_context_open(ctx);
++	if (!sess) {
++		printf("Failed to open RPC session\n");
++		service_context_relinquish(ctx);
++		return 2;
++	}
++
++	if (ras_client_init(sess) != PSA_SUCCESS) {
++		printf("Failed to init ras client\n");
++		service_context_close(ctx, sess);
++		service_context_relinquish(ctx);
++		return 2;
++	}
++
++	printf("Calling ras service to inject %s (error_type=0x%X, comp=0x%X, data=0x%X)\n",
++	       input->error_description, ras_error.error_type, ras_error.component, ras_error.data);
++
++	rc = ras_error_inject(ras_error, &result, &service_status);
++
++	if (rc)
++		printf("Error calling ras service: %d\n", rc);
++
++	if (service_status == 0)
++		printf("Call to ras service finished with status: Success\n");
++	else
++		printf("Call to ras service finished with status: %d\n", service_status);
++
++	ras_client_deinit();
++	service_context_close(ctx, sess);
++	service_context_relinquish(ctx);
++	return (rc == 0 && service_status == 0) ? 0 : 3;
++}
+diff --git a/deployments/ts-ras-inject/ts-ras-inject.cmake b/deployments/ts-ras-inject/ts-ras-inject.cmake
+new file mode 100644
+index 00000000..f24e2fe5
+--- /dev/null
++++ b/deployments/ts-ras-inject/ts-ras-inject.cmake
+@@ -0,0 +1,45 @@
++#-------------------------------------------------------------------------------
++# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++#-------------------------------------------------------------------------------
++
++#-------------------------------------------------------------------------------
++#  Use libts for locating and accessing services. An appropriate version of
++#  libts will be imported for the environment in which tests are
++#  deployed.
++#-------------------------------------------------------------------------------
++include(${TS_ROOT}/deployments/libts/libts-import.cmake)
++target_link_libraries(ts-ras-inject PRIVATE libts::ts)
++
++#-------------------------------------------------------------------------------
++#  Common main for all deployments
++#
++#-------------------------------------------------------------------------------
++target_sources(ts-ras-inject PRIVATE
++	"${CMAKE_CURRENT_LIST_DIR}/ts-ras-inject.c"
++)
++
++#-------------------------------------------------------------------------------
++#  Components that are common across all deployments
++#
++#-------------------------------------------------------------------------------
++add_components(
++	TARGET "ts-ras-inject"
++	BASE_DIR ${TS_ROOT}
++	COMPONENTS
++		"components/service/common/client"
++		"components/service/common/include"
++		"components/service/ras_inject/client"
++)
++
++#-------------------------------------------------------------------------------
++#  Define install content.
++#
++#-------------------------------------------------------------------------------
++if (CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
++	set(CMAKE_INSTALL_PREFIX ${CMAKE_BINARY_DIR}/install CACHE PATH
++		"location to install build output" FORCE)
++endif()
++install(TARGETS ts-ras-inject RUNTIME DESTINATION ${TS_ENV}/bin)
+diff --git a/protocols/service/ras_inject/packed-c/messages.h b/protocols/service/ras_inject/packed-c/messages.h
+new file mode 100644
+index 00000000..ccaa6ed0
+--- /dev/null
++++ b/protocols/service/ras_inject/packed-c/messages.h
+@@ -0,0 +1,32 @@
++/*
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#ifndef TS_RAS_INJECT_PACKEDC_MESSAGES_H
++#define TS_RAS_INJECT_PACKEDC_MESSAGES_H
++
++#include <stddef.h>
++#include <stdint.h>
++#include "components/service/ras_inject/include/ras_types.h"
++
++/*
++ * \brief ras_inject operation
++ *
++ * Send the attached payload to the backend
++ */
++
++/* Mandatory fixed sized input parameters */
++struct __attribute__ ((__packed__)) ts_ras_inject_req
++{
++	struct ras_error_injection ras_einj;
++};
++
++/* Mandatory fixed sized output parameters */
++struct __attribute__ ((__packed__)) ts_ras_inject_resp
++{
++	uint64_t result;
++};
++
++#endif /* TS_RAS_INJECT_PACKEDC_MESSAGES_H */
+diff --git a/protocols/service/ras_inject/packed-c/opcodes.h b/protocols/service/ras_inject/packed-c/opcodes.h
+new file mode 100644
+index 00000000..61a2ed39
+--- /dev/null
++++ b/protocols/service/ras_inject/packed-c/opcodes.h
+@@ -0,0 +1,15 @@
++/*
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#ifndef TS_RAS_INJECT_OPCODES_H
++#define TS_RAS_INJECT_OPCODES_H
++
++/* C definition of RAS service opcodes */
++
++#define TS_RAS_INJECT_OPCODE_BASE		(0x0100)
++#define TS_RAS_INJECT_OPCODE_ERROR_INJECTION	(TS_RAS_INJECT_OPCODE_BASE + 1)
++
++#endif /* TS_RAS_INJECT_OPCODES_H */
+-- 
+2.43.0
+

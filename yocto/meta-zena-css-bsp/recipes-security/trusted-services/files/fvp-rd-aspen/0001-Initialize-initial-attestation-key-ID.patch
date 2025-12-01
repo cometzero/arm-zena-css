@@ -1,0 +1,51 @@
+From a0e0ac3c5aff7c80e7494d48a9dcb5e9dcf7684e Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Thu, 22 May 2025 23:16:40 +0100
+Subject: [PATCH] Initialize initial attestation key ID
+
+In the RSE, the initial attestation key pair is generated
+dynamically for the life-cycle of the platform and it varies
+from one build to another.
+
+PSA-Arch-Tests requests the public key using Trusted Services
+crypto proxy to verify the signature of the token.
+
+Set the initial attestation key ID correctly in Trusted Services
+so the correct public key is received until TF-M supports
+a way to have constant Initial Attestation key pair
+
+Upstream-Status: Inappropriate [IAK varies with each build]
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Signed-off-by: Sadashiv Magadum <Sadashiv.Magadum@arm.com>
+---
+ deployments/se-proxy/infra/rse/spf_iat.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/deployments/se-proxy/infra/rse/spf_iat.c b/deployments/se-proxy/infra/rse/spf_iat.c
+index 4a25c3e5..7d379b87 100644
+--- a/deployments/se-proxy/infra/rse/spf_iat.c
++++ b/deployments/se-proxy/infra/rse/spf_iat.c
+@@ -13,9 +13,12 @@
+ #include "rpc/rse_comms/caller/sp/rse_comms_caller.h"
+ 
+ #include "service/attestation/client/psa/iat_client.h"
++#include "service/attestation/key_mngr/local/local_attest_key_mngr.h"
+ #include "service/attestation/provider/attest_provider.h"
+ #include "service/attestation/provider/serializer/packed-c/packedc_attest_provider_serializer.h"
+ 
++#define LOCAL_ATTEST_KEY_MNGR_IAK            (0x7FFF815D)
++
+ struct rpc_service_interface *attest_proxy_create(void)
+ {
+ 	static struct attest_provider attest_provider = { 0 };
+@@ -37,6 +40,7 @@ struct rpc_service_interface *attest_proxy_create(void)
+ 		return NULL;
+ 
+ 	/* Initialize the service provider */
++	local_attest_key_mngr_init(LOCAL_ATTEST_KEY_MNGR_IAK);
+ 	attest_iface = attest_provider_init(&attest_provider);
+ 	psa_iat_client_init(&rpc_session);
+ 
+-- 
+2.34.1
+

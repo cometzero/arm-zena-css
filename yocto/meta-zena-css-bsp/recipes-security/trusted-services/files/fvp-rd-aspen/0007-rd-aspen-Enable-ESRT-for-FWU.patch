@@ -1,0 +1,480 @@
+From 4f9e883051ef83b06c327ea4c621c4b631424837 Mon Sep 17 00:00:00 2001
+From: Meet Patel <meet.patel2@arm.com>
+Date: Sat, 25 Oct 2025 15:13:45 +0100
+Subject: [PATCH] rd-aspen: Enable ESRT for FWU
+
+Enable EFI System Resource Table for Firmware Update on RD-Aspen.
+
+- Move structures and macros from psa_fwu_m_update_agent.c to
+  psa_fwu_m_update_agent.h.
+- Introduce PLAT_HAS_ESRT_READ CMake variable to define platform
+  specific ESRT read function.
+- Since RD-Aspen don't consider ESRT as a separate image, decrease the
+  image_count by 1 more in image_directory_read().
+- Introduce FWU_DEVICE_IMPL_INFO_DEF_FILE CMake variable to define
+  platform specific psa_fwu_impl_info_t structure.
+- Add rdaspen_fwu_esrt.c that implements RD-Aspen specific ESRT related
+  functions.
+
+Upstream-Status: Pending
+
+Signed-off-by: Meet Patel <meet.patel2@arm.com>
+Signed-off-by: David Hu <david.hu2@arm.com>
+---
+ .../fwu/psa_fwu_m/agent/component.cmake       |  6 ++
+ .../psa_fwu_m/agent/psa_fwu_m_update_agent.c  | 80 +++++++-----------
+ .../psa_fwu_m/agent/psa_fwu_m_update_agent.h  | 47 +++++++++++
+ .../psa_fwu_m/interface/psa_fwu_impl_info_t.h | 24 ++++++
+ .../service/fwu/psa_fwu_m/interface/update.h  | 15 +---
+ .../infra/automotive-rd/rdaspen/infra.cmake   |  1 +
+ .../automotive-rd/rdaspen/rdaspen_config.c    |  6 +-
+ .../automotive-rd/rdaspen/rdaspen_fwu_esrt.c  | 84 +++++++++++++++++++
+ .../arm/automotive-rd/rdaspen/platform.cmake  |  2 +
+ 9 files changed, 202 insertions(+), 63 deletions(-)
+ create mode 100644 components/service/fwu/psa_fwu_m/interface/psa_fwu_impl_info_t.h
+ create mode 100644 deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_fwu_esrt.c
+
+diff --git a/components/service/fwu/psa_fwu_m/agent/component.cmake b/components/service/fwu/psa_fwu_m/agent/component.cmake
+index adffc440..7da4bbb4 100644
+--- a/components/service/fwu/psa_fwu_m/agent/component.cmake
++++ b/components/service/fwu/psa_fwu_m/agent/component.cmake
+@@ -11,3 +11,9 @@ endif()
+ target_sources(${TGT} PRIVATE
+ 	"${CMAKE_CURRENT_LIST_DIR}/psa_fwu_m_update_agent.c"
+ )
++
++set(FWU_DEVICE_IMPL_INFO_DEF_FILE "psa_fwu_impl_info_t.h" CACHE PATH "The platform specific header file defining psa_fwu_impl_info_t structure.")
++
++target_compile_definitions(${TGT} PRIVATE
++	FWU_DEVICE_IMPL_INFO_DEF_FILE="${FWU_DEVICE_IMPL_INFO_DEF_FILE}"
++)
+diff --git a/components/service/fwu/psa_fwu_m/agent/psa_fwu_m_update_agent.c b/components/service/fwu/psa_fwu_m/agent/psa_fwu_m_update_agent.c
+index 650a6d04..0928a668 100644
+--- a/components/service/fwu/psa_fwu_m/agent/psa_fwu_m_update_agent.c
++++ b/components/service/fwu/psa_fwu_m/agent/psa_fwu_m_update_agent.c
+@@ -16,49 +16,12 @@
+ #include <stdlib.h>
+ #include <string.h>
+ 
+-#ifndef PSA_FWU_M_MAX_HANDLES
+-#define PSA_FWU_M_MAX_HANDLES	(8)
+-#endif /* PSA_FWU_M_MAX_HANDLES */
+-
+ #define FWU_INVALID_HANDLE	(0xffffffff)
+ 
+-enum psa_fwu_m_state {
+-	regular,
+-	staging,
+-	trial,
+-};
+-
+-struct psa_fwu_m_update_agent;
+-
+-struct psa_fwu_m_image {
+-	struct uuid_octets uuid;
+-	psa_fwu_component_t component;
+-	bool selected_for_staging;
+-	bool accepted;
+-	int (*read)(struct psa_fwu_m_update_agent *agent, struct psa_fwu_m_image *image,
+-		    uint8_t *buf, size_t buf_size, size_t *read_len, size_t *total_len);
+-	int (*write)(struct psa_fwu_m_update_agent *agent, struct psa_fwu_m_image *image,
+-		     size_t data_offset, const uint8_t *data, size_t data_len);
+-};
+-
+-struct psa_fwu_m_handle {
+-	bool used;
+-	size_t current_offset;
+-	uint8_t op_type;
+-	struct psa_fwu_m_image *image;
+-};
+-
+-struct psa_fwu_m_update_agent {
+-	struct psa_fwu_m_image *images;
+-	size_t image_count;
+-	uint32_t max_payload_size;
+-	enum psa_fwu_m_state state;
+-	struct psa_fwu_m_handle handles[PSA_FWU_M_MAX_HANDLES];
+-};
+ 
+ static int cancel_staging(void *context);
+ 
+-static int psa_status_to_fwu_status(psa_status_t psa_status)
++int psa_status_to_fwu_status(psa_status_t psa_status)
+ {
+ 	switch (psa_status) {
+ 	case PSA_SUCCESS:
+@@ -128,12 +91,16 @@ int image_directory_read(struct psa_fwu_m_update_agent *agent, struct psa_fwu_m_
+ 	psa_status_t psa_status = PSA_ERROR_GENERIC_ERROR;
+ 	psa_fwu_component_info_t component_info = { 0 };
+ 	struct fwu_image_directory *directory = NULL;
++
++#ifndef PLAT_HAS_ESRT_READ
+ 	uint8_t esrt_image_uuid[OSF_UUID_OCTET_LEN];
++#endif
+ 	/* Do not return Image directory
+ 	 * If update client uses ESRT UUID for ESRT data, then ESRT image UUID
+ 	 * is considered as a separate image included in this count
+ 	 */
+ 	size_t image_count = agent->image_count - 1;
++
+ 	size_t image_info_size = 0;
+ 	size_t i = 0;
+ 
+@@ -154,6 +121,7 @@ int image_directory_read(struct psa_fwu_m_update_agent *agent, struct psa_fwu_m_
+ 	if (*total_len > buf_size)
+ 		return FWU_STATUS_SUCCESS;
+ 
++#ifndef PLAT_HAS_ESRT_READ
+ 	/* Query ESRT data from Secure Enclave and Copy the ESRT entries
+ 	 * from component_info.impl.candidate_digest to buf in case of ESRT image UUID.
+ 	 * This is needed because Secure Enclave fills component_info.impl.candidate_digest
+@@ -181,6 +149,7 @@ int image_directory_read(struct psa_fwu_m_update_agent *agent, struct psa_fwu_m_
+ 		*read_len = *total_len;
+ 		return FWU_STATUS_SUCCESS;
+ 	}
++#endif
+ 
+ 	directory = (struct fwu_image_directory *)buf;
+ 	directory->directory_version = FWU_IMAGE_DIRECTORY_VERSION;
+@@ -190,7 +159,7 @@ int image_directory_read(struct psa_fwu_m_update_agent *agent, struct psa_fwu_m_
+ 	directory->img_info_size = sizeof(struct fwu_image_info_entry);
+ 	directory->reserved = 0;
+ 
+-	for (i = 0; i < image_count; i++) {
++	for (i = 0; i < image_count - 1; i++) {
+ 		struct fwu_image_info_entry *entry = &directory->img_info_entry[i];
+ 		struct psa_fwu_m_image *image = &agent->images[i];
+ 
+@@ -645,6 +614,14 @@ static const struct update_agent_interface interface = {
+ 	.select_previous = select_previous,
+ };
+ 
++#ifndef PLAT_HAS_ESRT_READ
++int plat_init_esrt_image(struct psa_fwu_m_image *esrt_image)
++{
++	esrt_image->read = image_directory_read;
++	return 0;
++}
++#endif
++
+ struct update_agent *psa_fwu_m_update_agent_init(
+ 	const struct psa_fwu_m_image_mapping *image_mapping,
+ 	uint32_t max_payload_size)
+@@ -683,7 +660,20 @@ struct update_agent *psa_fwu_m_update_agent_init(
+ 		/* LCOV_EXCL_STOP */
+ 	}
+ 
++	uuid_octets_from_canonical((struct uuid_octets *)&esrt_image_uuid,
++					EFI_SYSTEM_RESOURCE_TABLE_CANONICAL_UUID);
++
+ 	for (i = 0; i < image_mapping->count; i++) {
++		if (!memcmp(&esrt_image_uuid, &image_mapping->images[i].uuid, sizeof(esrt_image_uuid))) {
++			plat_init_esrt_image(&images[i]);
++			images[i].uuid = image_mapping->images[i].uuid;
++			images[i].component = image_mapping->images[i].component;
++			images[i].write = NULL;
++			images[i].selected_for_staging = false;
++			/* Skip psa_fwu_query() if image is esrt */
++			continue;
++		}
++
+ 		psa_status = psa_fwu_query(image_mapping->images[i].component, &info);
+ 		if (psa_status != PSA_SUCCESS) {
+ 			free(images);
+@@ -701,16 +691,8 @@ struct update_agent *psa_fwu_m_update_agent_init(
+ 			images[i].selected_for_staging = false;
+ 		}
+ 
+-		uuid_octets_from_canonical((struct uuid_octets *)&esrt_image_uuid,
+-					   EFI_SYSTEM_RESOURCE_TABLE_CANONICAL_UUID);
+-		if (!memcmp(&esrt_image_uuid, &images[i].uuid, sizeof(esrt_image_uuid))) {
+-			images[i].read = image_directory_read;
+-			images[i].write = NULL;
+-			images[i].selected_for_staging = false;
+-		} else {
+-			images[i].read = NULL; /* Cannot read images */
+-			images[i].write = image_write;
+-		}
++		images[i].read = NULL; /* Cannot read images */
++		images[i].write = image_write;
+ 	}
+ 
+ 	/* Insert Image directory as the last image */
+diff --git a/components/service/fwu/psa_fwu_m/agent/psa_fwu_m_update_agent.h b/components/service/fwu/psa_fwu_m/agent/psa_fwu_m_update_agent.h
+index ca5f9949..daaa460e 100644
+--- a/components/service/fwu/psa_fwu_m/agent/psa_fwu_m_update_agent.h
++++ b/components/service/fwu/psa_fwu_m/agent/psa_fwu_m_update_agent.h
+@@ -16,6 +16,44 @@
+ extern "C" {
+ #endif
+ 
++struct psa_fwu_m_update_agent;
++
++#ifndef PSA_FWU_M_MAX_HANDLES
++#define PSA_FWU_M_MAX_HANDLES	(8)
++#endif /* PSA_FWU_M_MAX_HANDLES */
++
++enum psa_fwu_m_state {
++	regular,
++	staging,
++	trial,
++};
++
++struct psa_fwu_m_image {
++	struct uuid_octets uuid;
++	psa_fwu_component_t component;
++	bool selected_for_staging;
++	bool accepted;
++	int (*read)(struct psa_fwu_m_update_agent *agent, struct psa_fwu_m_image *image,
++		    uint8_t *buf, size_t buf_size, size_t *read_len, size_t *total_len);
++	int (*write)(struct psa_fwu_m_update_agent *agent, struct psa_fwu_m_image *image,
++		     size_t data_offset, const uint8_t *data, size_t data_len);
++};
++
++struct psa_fwu_m_handle {
++	bool used;
++	size_t current_offset;
++	uint8_t op_type;
++	struct psa_fwu_m_image *image;
++};
++
++struct psa_fwu_m_update_agent {
++	struct psa_fwu_m_image *images;
++	size_t image_count;
++	uint32_t max_payload_size;
++	enum psa_fwu_m_state state;
++	struct psa_fwu_m_handle handles[PSA_FWU_M_MAX_HANDLES];
++};
++
+ struct psa_fwu_m_image_mapping {
+ 	size_t count;
+ 	struct {
+@@ -24,6 +62,15 @@ struct psa_fwu_m_image_mapping {
+ 	} images[];
+ };
+ 
++/**
++ * \brief Convert the PSA FWU M status code to FWU service-level status code
++ *
++ * \param[in]  psa_status        PSA FWU M status
++ *
++ * \return  The FWU service-level status code
++ */
++int psa_status_to_fwu_status(psa_status_t psa_status);
++
+ /**
+  * \brief Initialise the PSA FWU M update_agent
+  *
+diff --git a/components/service/fwu/psa_fwu_m/interface/psa_fwu_impl_info_t.h b/components/service/fwu/psa_fwu_m/interface/psa_fwu_impl_info_t.h
+new file mode 100644
+index 00000000..61fc13ae
+--- /dev/null
++++ b/components/service/fwu/psa_fwu_m/interface/psa_fwu_impl_info_t.h
+@@ -0,0 +1,24 @@
++/*
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ */
++
++#ifndef PSA_FWU_IMPL_INFO_H
++#define PSA_FWU_IMPL_INFO_H
++
++#ifndef TFM_FWU_MAX_DIGEST_SIZE
++#define TFM_FWU_MAX_DIGEST_SIZE              32
++#endif /* TFM_FWU_MAX_DIGEST_SIZE */
++
++/**
++ * @brief The implementation-specific data in the component information
++ *        structure.
++ */
++typedef struct {
++    /* The digest of second image when store state is CANDIDATE. */
++    uint8_t candidate_digest[TFM_FWU_MAX_DIGEST_SIZE];
++ } psa_fwu_impl_info_t;
++
++#endif /* PSA_FWU_IMPL_INFO_H */
+diff --git a/components/service/fwu/psa_fwu_m/interface/update.h b/components/service/fwu/psa_fwu_m/interface/update.h
+index c11c07f6..7a6a08dd 100644
+--- a/components/service/fwu/psa_fwu_m/interface/update.h
++++ b/components/service/fwu/psa_fwu_m/interface/update.h
+@@ -16,14 +16,12 @@
+ #include "psa/error.h"
+ #include "tfm_fwu_defs.h"
+ 
+-#ifndef TFM_FWU_MAX_DIGEST_SIZE
+-#define TFM_FWU_MAX_DIGEST_SIZE              32
+-#endif /* TFM_FWU_MAX_DIGEST_SIZE */
+-
+ #ifdef __cplusplus
+ extern "C" {
+ #endif
+ 
++#include FWU_DEVICE_IMPL_INFO_DEF_FILE
++
+ /**
+  * @brief The major version of this implementation of the Firmware Update API.
+  */
+@@ -139,15 +137,6 @@ typedef struct psa_fwu_image_version_t {
+  */
+ #define PSA_FWU_FLAG_ENCRYPTION 0x00000002u
+ 
+-/**
+- * @brief The implementation-specific data in the component information
+- *        structure.
+- */
+-typedef struct {
+-    /* The digest of second image when store state is CANDIDATE. */
+-    uint8_t candidate_digest[TFM_FWU_MAX_DIGEST_SIZE];
+- } psa_fwu_impl_info_t;
+-
+ /**
+  * @brief Information about the firmware store for a firmware component.
+  */
+diff --git a/deployments/se-proxy/infra/automotive-rd/rdaspen/infra.cmake b/deployments/se-proxy/infra/automotive-rd/rdaspen/infra.cmake
+index dcd8fee7..ff749af8 100644
+--- a/deployments/se-proxy/infra/automotive-rd/rdaspen/infra.cmake
++++ b/deployments/se-proxy/infra/automotive-rd/rdaspen/infra.cmake
+@@ -31,6 +31,7 @@ add_components(TARGET "se-proxy"
+ if (CFG_ENABLE_FWU)
+ 	target_sources(se-proxy PRIVATE
+ 		${CMAKE_CURRENT_LIST_DIR}/rdaspen_config.c
++		${CMAKE_CURRENT_LIST_DIR}/rdaspen_fwu_esrt.c
+ 	)
+ endif()
+ 
+diff --git a/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_config.c b/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_config.c
+index f2e1df76..4ee78b2b 100644
+--- a/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_config.c
++++ b/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_config.c
+@@ -10,7 +10,7 @@
+ #include "rdaspen_config.h"
+ 
+ struct psa_fwu_m_image_mapping img_mapping = {
+-	.count = FWU_IMAGE_COUNT,
++	.count = FWU_IMAGE_COUNT + 1,
+ 	.images = {
+ 		{
+ 			.uuid = RDASPEN_TFM_BL2_IMAGE_UUID,
+@@ -28,5 +28,9 @@ struct psa_fwu_m_image_mapping img_mapping = {
+ 			.uuid = RDASPEN_TFA_FIP_IMAGE_UUID,
+ 			.component = RDASPEN_TFA_FIP_IMAGE_INDEX
+ 		},
++		{
++			/* ESRT entry.
++			 * Will be populated at runtime by define_esrt_image_mapping(). */
++		},
+ 	}
+ };
+diff --git a/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_fwu_esrt.c b/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_fwu_esrt.c
+new file mode 100644
+index 00000000..103b2ce0
+--- /dev/null
++++ b/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_fwu_esrt.c
+@@ -0,0 +1,84 @@
++/*
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ */
++
++#include <stdlib.h>
++#include "service/fwu/psa_fwu_m/agent/psa_fwu_m_update_agent.h"
++#include "protocols/service/fwu/fwu_proto.h"
++#include "common/uuid/uuid.h"
++#include "psa/error.h"
++#include "protocols/service/fwu/status.h"
++#include "service/fwu/psa_fwu_m/interface/update.h"
++
++#define EFI_SYSTEM_RESOURCE_TABLE_FIRMWARE_RESOURCE_VERSION	1
++
++#define ESRT_SIZE		(sizeof(struct efi_system_resource_table) + \
++				 (FWU_IMAGE_COUNT * \
++				  sizeof(struct efi_system_resource_entry)))
++
++extern struct psa_fwu_m_image_mapping img_mapping;
++
++/* Convert the image version into uint32_t type. */
++#define CONVERT_FWU_VERSION(major, minor, revision)    \
++                            ((uint32_t)((((uint32_t)(major) & 0xFF) << 24) | \
++                                        (((uint32_t)(minor) & 0xFF) << 16) | \
++                                        (revision & 0xFFFF)))
++
++static int esrt_read(struct psa_fwu_m_update_agent *agent, struct psa_fwu_m_image *image,
++			uint8_t *buf, size_t buf_size, size_t *read_len, size_t *total_len)
++{
++	int i;
++	psa_status_t psa_status = PSA_ERROR_GENERIC_ERROR;
++	psa_fwu_component_info_t component_info = { 0 };
++	struct efi_system_resource_table *esrt;
++
++	(void)image;
++
++	if (buf_size < ESRT_SIZE)
++		return FWU_STATUS_OUT_OF_BOUNDS;
++
++	esrt = (struct efi_system_resource_table *)malloc(ESRT_SIZE);
++	if (!esrt)
++		return FWU_STATUS_OUT_OF_BOUNDS;
++
++	esrt->fw_resource_count = FWU_IMAGE_COUNT;
++	esrt->fw_resource_count_max = FWU_IMAGE_COUNT;
++	esrt->fw_resource_version = EFI_SYSTEM_RESOURCE_TABLE_FIRMWARE_RESOURCE_VERSION;
++
++	for (i = 0; i < FWU_IMAGE_COUNT; i++) {
++		struct psa_fwu_m_image *image = &agent->images[i];
++		psa_status = psa_fwu_query(image->component, &component_info);
++		if (psa_status != PSA_SUCCESS) {
++			free(esrt);
++			return psa_status_to_fwu_status(psa_status);
++		}
++
++		memcpy(esrt->entries[i].fw_class, img_mapping.images[i].uuid.octets, UUID_OCTETS_LEN);
++		esrt->entries[i].fw_type = component_info.impl.fw_type;
++		esrt->entries[i].fw_version = CONVERT_FWU_VERSION(component_info.version.major,
++								  component_info.version.minor,
++								  component_info.version.patch);
++		esrt->entries[i].lowest_supported_fw_version = component_info.impl.lowest_supported_fw_version;
++		/* No customized flags */
++		esrt->entries[i].capsule_flags = 0x0;
++		esrt->entries[i].last_attempt_version = component_info.impl.last_attempt_version;
++		esrt->entries[i].last_attempt_status = component_info.impl.last_attempt_status;
++	}
++
++	memcpy(buf, esrt, ESRT_SIZE);
++	*total_len = ESRT_SIZE;
++	*read_len = *total_len;
++
++	free(esrt);
++
++	return FWU_STATUS_SUCCESS;
++}
++
++int plat_init_esrt_image(struct psa_fwu_m_image *esrt_image)
++{
++	esrt_image->read = esrt_read;
++	return FWU_STATUS_SUCCESS;
++}
+diff --git a/platform/providers/arm/automotive-rd/rdaspen/platform.cmake b/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
+index 38e374fb..42577862 100644
+--- a/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
++++ b/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
+@@ -10,11 +10,13 @@ set(SMM_GATEWAY_MAX_UEFI_VARIABLES 60 CACHE STRING "Maximum UEFI variable count"
+ set(SMM_RPC_CALLER_SESSION_SHARED_MEMORY_SIZE 18*4096 CACHE STRING "RPC caller buffer size in SMMGW")
+ set(SMM_SP_HEAP_SIZE 256*1024 CACHE STRING "SMM gateway SP heap size")
+ set(FWU_IMAGE_COUNT 4 CACHE STRING "Number of updatable images in FWU")
++set(PLAT_HAS_ESRT_READ TRUE CACHE BOOL "Platform specific ESRT read support")
+ 
+ target_compile_definitions(${TGT} PRIVATE
+ 	PLAT_RSE_COMMS_PAYLOAD_MAX_SIZE=0x2080
+ 	COMMS_MHU_MSG_SIZE=0xC
+ 	FWU_IMAGE_COUNT=${FWU_IMAGE_COUNT}
++	PLAT_HAS_ESRT_READ=${PLAT_HAS_ESRT_READ}
+ )
+ 
+ get_property(_platform_driver_dependencies TARGET ${TGT}
+-- 
+2.34.1
+

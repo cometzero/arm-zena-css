@@ -1,0 +1,141 @@
+From 04414457bd6372b377e38430d5c7267205a8058b Mon Sep 17 00:00:00 2001
+From: Muhammad Hamza <muhammad.hamza@arm.com>
+Date: Wed, 10 Sep 2025 14:38:46 +0100
+Subject: [PATCH] FWU: Enable Trusted Services Proxy for Aspen
+
+Introduce UUID and mapping and enable FWU proxy
+support for Aspen.
+
+Upstream-Status: Pending
+
+Signed-off-by: Muhammad Hamza <muhammad.hamza@arm.com>
+Signed-off-by: David Hu <david.hu2@arm.com>
+---
+ .../infra/automotive-rd/rdaspen/infra.cmake   |  8 ++++-
+ .../automotive-rd/rdaspen/rdaspen_config.c    | 32 +++++++++++++++++++
+ .../automotive-rd/rdaspen/rdaspen_config.h    | 32 +++++++++++++++++++
+ .../arm/automotive-rd/rdaspen/platform.cmake  |  2 ++
+ 4 files changed, 73 insertions(+), 1 deletion(-)
+ create mode 100644 deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_config.c
+ create mode 100644 deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_config.h
+
+diff --git a/deployments/se-proxy/infra/automotive-rd/rdaspen/infra.cmake b/deployments/se-proxy/infra/automotive-rd/rdaspen/infra.cmake
+index 395149fe..dcd8fee7 100644
+--- a/deployments/se-proxy/infra/automotive-rd/rdaspen/infra.cmake
++++ b/deployments/se-proxy/infra/automotive-rd/rdaspen/infra.cmake
+@@ -13,7 +13,7 @@ set(CFG_ENABLE_PS            On)
+ set(CFG_ENABLE_CRYPTO        On)
+ set(CFG_ENABLE_CRYPTO_NANO   On)
+ set(CFG_ENABLE_IAT           On)
+-set(CFG_ENABLE_FWU           Off)
++set(CFG_ENABLE_FWU           On)
+ 
+ #-------------------------------------------------------------------------------
+ # Infrastructure components
+@@ -28,4 +28,10 @@ add_components(TARGET "se-proxy"
+ 		"components/messaging/rse_comms/sp"
+ )
+ 
++if (CFG_ENABLE_FWU)
++	target_sources(se-proxy PRIVATE
++		${CMAKE_CURRENT_LIST_DIR}/rdaspen_config.c
++	)
++endif()
++
+ include(../../infra/rse/service_proxy_factory.cmake REQUIRED)
+diff --git a/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_config.c b/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_config.c
+new file mode 100644
+index 00000000..f2e1df76
+--- /dev/null
++++ b/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_config.c
+@@ -0,0 +1,32 @@
++/*
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ */
++
++#include "service/fwu/psa_fwu_m/agent/psa_fwu_m_update_agent.h"
++
++#include "rdaspen_config.h"
++
++struct psa_fwu_m_image_mapping img_mapping = {
++	.count = FWU_IMAGE_COUNT,
++	.images = {
++		{
++			.uuid = RDASPEN_TFM_BL2_IMAGE_UUID,
++			.component = RDASPEN_TFM_BL2_IMAGE_INDEX
++		},
++		{
++			.uuid = RDASPEN_TFM_RUNTIME_IMAGE_UUID,
++			.component = RDASPEN_TFM_RUNTIME_IMAGE_INDEX
++		},
++		{
++			.uuid = RDASPEN_SCP_FIRMWARE_IMAGE_UUID,
++			.component = RDASPEN_SCP_FIRMWARE_IMAGE_INDEX
++		},
++		{
++			.uuid = RDASPEN_TFA_FIP_IMAGE_UUID,
++			.component = RDASPEN_TFA_FIP_IMAGE_INDEX
++		},
++	}
++};
+diff --git a/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_config.h b/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_config.h
+new file mode 100644
+index 00000000..5601eebc
+--- /dev/null
++++ b/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_config.h
+@@ -0,0 +1,32 @@
++/*
++ * Copyright (c) 2025, Arm Limited. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ */
++
++/* TF-M BL2 */
++#define RDASPEN_TFM_BL2_IMAGE_UUID \
++{ { 0x51, 0x20, 0x31, 0x4b, 0x0a, 0x85, 0x17, 0x5b, \
++  0xa3, 0xcf, 0x29, 0x95, 0xba, 0xa4, 0xbe, 0xd4 } }
++
++/* TF-M Runtime */
++#define RDASPEN_TFM_RUNTIME_IMAGE_UUID \
++{ { 0x48, 0xe7, 0x81, 0xb1, 0x62, 0xc3, 0xe6, 0x55, \
++  0x85, 0x2c, 0x66, 0x2d, 0x15, 0x44, 0xf4, 0x14 } }
++
++/* SCP-Firmware */
++#define RDASPEN_SCP_FIRMWARE_IMAGE_UUID \
++{ { 0xf3, 0xef, 0x1c, 0x77, 0x86, 0xf1, 0x56, 0x5d, \
++  0x80, 0xcb, 0x15, 0xa2, 0xa0, 0x6d, 0xfe, 0x81 } }
++
++/* TF-A FIP */
++#define RDASPEN_TFA_FIP_IMAGE_UUID \
++{ { 0x17, 0x47, 0x90, 0x5d, 0x04, 0x09, 0xcd, 0x53, \
++  0xb2, 0x40, 0xdf, 0x7c, 0x91, 0xef, 0x49, 0x18 } }
++
++/* Image indices */
++#define RDASPEN_TFM_BL2_IMAGE_INDEX		(psa_fwu_component_t)0
++#define RDASPEN_TFM_RUNTIME_IMAGE_INDEX		(psa_fwu_component_t)1
++#define RDASPEN_SCP_FIRMWARE_IMAGE_INDEX	(psa_fwu_component_t)2
++#define RDASPEN_TFA_FIP_IMAGE_INDEX		(psa_fwu_component_t)3
+diff --git a/platform/providers/arm/automotive-rd/rdaspen/platform.cmake b/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
+index c8760423..38e374fb 100644
+--- a/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
++++ b/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
+@@ -9,10 +9,12 @@
+ set(SMM_GATEWAY_MAX_UEFI_VARIABLES 60 CACHE STRING "Maximum UEFI variable count")
+ set(SMM_RPC_CALLER_SESSION_SHARED_MEMORY_SIZE 18*4096 CACHE STRING "RPC caller buffer size in SMMGW")
+ set(SMM_SP_HEAP_SIZE 256*1024 CACHE STRING "SMM gateway SP heap size")
++set(FWU_IMAGE_COUNT 4 CACHE STRING "Number of updatable images in FWU")
+ 
+ target_compile_definitions(${TGT} PRIVATE
+ 	PLAT_RSE_COMMS_PAYLOAD_MAX_SIZE=0x2080
+ 	COMMS_MHU_MSG_SIZE=0xC
++	FWU_IMAGE_COUNT=${FWU_IMAGE_COUNT}
+ )
+ 
+ get_property(_platform_driver_dependencies TARGET ${TGT}
+-- 
+2.34.1
+

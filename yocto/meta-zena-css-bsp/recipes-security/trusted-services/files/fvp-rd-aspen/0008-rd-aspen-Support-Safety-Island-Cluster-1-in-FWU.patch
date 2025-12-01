@@ -1,0 +1,128 @@
+From 2d8303db701af1dd7911bdad057e89b71c8bcf7f Mon Sep 17 00:00:00 2001
+From: Muhammad Hamza <muhammad.hamza@arm.com>
+Date: Tue, 25 Nov 2025 11:05:36 +0000
+Subject: [PATCH] rd-aspen: Support Safety Island Cluster 1 in FWU
+
+Support Safety Island (SI) Cluster 1 (CL1) in FWU.
+
+ - Add image UUID and index for SI CL1 and add it to img_mapping.
+ - Increase FWU_PROVIDER_MAX_PARTIAL_UPDATE_COUNT value to align the
+   number of FWU components.
+ - Introduce config RD_ASPEN_VARIANT_CFG2 to activate SI CL1 image in
+   img_mapping in RD-Aspen cfg2.
+
+Upstream-Status: Pending
+
+Signed-off-by: Muhammad Hamza <muhammad.hamza@arm.com>
+Signed-off-by: David Hu <david.hu2@arm.com>
+---
+ .../automotive-rd/rdaspen/rdaspen_config.c    |  9 +++++--
+ .../automotive-rd/rdaspen/rdaspen_config.h    | 27 ++++++++++---------
+ .../arm/automotive-rd/rdaspen/platform.cmake  | 10 ++++++-
+ 3 files changed, 31 insertions(+), 15 deletions(-)
+
+diff --git a/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_config.c b/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_config.c
+index 4ee78b2b..c3cc9b10 100644
+--- a/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_config.c
++++ b/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_config.c
+@@ -5,9 +5,8 @@
+  *
+  */
+ 
+-#include "service/fwu/psa_fwu_m/agent/psa_fwu_m_update_agent.h"
+-
+ #include "rdaspen_config.h"
++#include "service/fwu/psa_fwu_m/agent/psa_fwu_m_update_agent.h"
+ 
+ struct psa_fwu_m_image_mapping img_mapping = {
+ 	.count = FWU_IMAGE_COUNT + 1,
+@@ -28,6 +27,12 @@ struct psa_fwu_m_image_mapping img_mapping = {
+ 			.uuid = RDASPEN_TFA_FIP_IMAGE_UUID,
+ 			.component = RDASPEN_TFA_FIP_IMAGE_INDEX
+ 		},
++#if RD_ASPEN_VARIANT_CFG2
++		{
++			.uuid = RDASPEN_SI_CL1_IMAGE_UUID,
++			.component = RDASPEN_SI_CL1_IMAGE_INDEX
++		},
++#endif
+ 		{
+ 			/* ESRT entry.
+ 			 * Will be populated at runtime by define_esrt_image_mapping(). */
+diff --git a/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_config.h b/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_config.h
+index 5601eebc..13e289c3 100644
+--- a/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_config.h
++++ b/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_config.h
+@@ -7,26 +7,29 @@
+ 
+ /* TF-M BL2 */
+ #define RDASPEN_TFM_BL2_IMAGE_UUID \
+-{ { 0x51, 0x20, 0x31, 0x4b, 0x0a, 0x85, 0x17, 0x5b, \
+-  0xa3, 0xcf, 0x29, 0x95, 0xba, 0xa4, 0xbe, 0xd4 } }
++{{ 0x51, 0x20, 0x31, 0x4b, 0x0a, 0x85, 0x17, 0x5b, 0xa3, 0xcf, 0x29, 0x95, 0xba, 0xa4, 0xbe, 0xd4 }}
+ 
+ /* TF-M Runtime */
+ #define RDASPEN_TFM_RUNTIME_IMAGE_UUID \
+-{ { 0x48, 0xe7, 0x81, 0xb1, 0x62, 0xc3, 0xe6, 0x55, \
+-  0x85, 0x2c, 0x66, 0x2d, 0x15, 0x44, 0xf4, 0x14 } }
++{{ 0x48, 0xe7, 0x81, 0xb1, 0x62, 0xc3, 0xe6, 0x55, 0x85, 0x2c, 0x66, 0x2d, 0x15, 0x44, 0xf4, 0x14 }}
+ 
+ /* SCP-Firmware */
+ #define RDASPEN_SCP_FIRMWARE_IMAGE_UUID \
+-{ { 0xf3, 0xef, 0x1c, 0x77, 0x86, 0xf1, 0x56, 0x5d, \
+-  0x80, 0xcb, 0x15, 0xa2, 0xa0, 0x6d, 0xfe, 0x81 } }
++{{ 0xf3, 0xef, 0x1c, 0x77, 0x86, 0xf1, 0x56, 0x5d, 0x80, 0xcb, 0x15, 0xa2, 0xa0, 0x6d, 0xfe, 0x81 }}
+ 
+ /* TF-A FIP */
+ #define RDASPEN_TFA_FIP_IMAGE_UUID \
+-{ { 0x17, 0x47, 0x90, 0x5d, 0x04, 0x09, 0xcd, 0x53, \
+-  0xb2, 0x40, 0xdf, 0x7c, 0x91, 0xef, 0x49, 0x18 } }
++{{ 0x17, 0x47, 0x90, 0x5d, 0x04, 0x09, 0xcd, 0x53, 0xb2, 0x40, 0xdf, 0x7c, 0x91, 0xef, 0x49, 0x18 }}
++
++#if RD_ASPEN_VARIANT_CFG2
++/* SI CL1 */
++#define RDASPEN_SI_CL1_IMAGE_UUID \
++{{ 0xc9, 0x3f, 0x08, 0x46, 0x43, 0x3d, 0x66, 0x57, 0xa5, 0x83, 0xae, 0x8e, 0x0a, 0x19, 0x9a, 0x85 }}
++#endif
+ 
+ /* Image indices */
+-#define RDASPEN_TFM_BL2_IMAGE_INDEX		(psa_fwu_component_t)0
+-#define RDASPEN_TFM_RUNTIME_IMAGE_INDEX		(psa_fwu_component_t)1
+-#define RDASPEN_SCP_FIRMWARE_IMAGE_INDEX	(psa_fwu_component_t)2
+-#define RDASPEN_TFA_FIP_IMAGE_INDEX		(psa_fwu_component_t)3
++#define RDASPEN_TFM_BL2_IMAGE_INDEX		((psa_fwu_component_t)0)
++#define RDASPEN_TFM_RUNTIME_IMAGE_INDEX		((psa_fwu_component_t)1)
++#define RDASPEN_SCP_FIRMWARE_IMAGE_INDEX	((psa_fwu_component_t)2)
++#define RDASPEN_TFA_FIP_IMAGE_INDEX		((psa_fwu_component_t)3)
++#define RDASPEN_SI_CL1_IMAGE_INDEX		((psa_fwu_component_t)4)
+diff --git a/platform/providers/arm/automotive-rd/rdaspen/platform.cmake b/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
+index 42577862..450d49e1 100644
+--- a/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
++++ b/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
+@@ -9,14 +9,22 @@
+ set(SMM_GATEWAY_MAX_UEFI_VARIABLES 60 CACHE STRING "Maximum UEFI variable count")
+ set(SMM_RPC_CALLER_SESSION_SHARED_MEMORY_SIZE 18*4096 CACHE STRING "RPC caller buffer size in SMMGW")
+ set(SMM_SP_HEAP_SIZE 256*1024 CACHE STRING "SMM gateway SP heap size")
+-set(FWU_IMAGE_COUNT 4 CACHE STRING "Number of updatable images in FWU")
+ set(PLAT_HAS_ESRT_READ TRUE CACHE BOOL "Platform specific ESRT read support")
++set(RD_ASPEN_VARIANT_CFG2 FALSE CACHE BOOL "RD-Aspen FVP variant cfg2")
++
++if (RD_ASPEN_VARIANT_CFG2)
++	set(FWU_IMAGE_COUNT 5 CACHE STRING "Number of updatable images in FWU")
++else()
++	set(FWU_IMAGE_COUNT 4 CACHE STRING "Number of updatable images in FWU")
++endif()
+ 
+ target_compile_definitions(${TGT} PRIVATE
+ 	PLAT_RSE_COMMS_PAYLOAD_MAX_SIZE=0x2080
+ 	COMMS_MHU_MSG_SIZE=0xC
+ 	FWU_IMAGE_COUNT=${FWU_IMAGE_COUNT}
++	FWU_PROVIDER_MAX_PARTIAL_UPDATE_COUNT=${FWU_IMAGE_COUNT}
+ 	PLAT_HAS_ESRT_READ=${PLAT_HAS_ESRT_READ}
++	RD_ASPEN_VARIANT_CFG2=${RD_ASPEN_VARIANT_CFG2}
+ )
+ 
+ get_property(_platform_driver_dependencies TARGET ${TGT}
+-- 
+2.34.1
+

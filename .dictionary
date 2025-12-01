@@ -6,6 +6,7 @@ addpylib
 addtask
 ahci
 AMBA
+apitest
 ARMMMCI
 armv
 Asciinema
@@ -114,6 +115,7 @@ layerconf
 layerdepends
 layerdir
 layerseries
+libpsats
 licenseremotefile
 linuxboot
 loadaddr
@@ -149,13 +151,15 @@ OPTEEMACHINE
 opteesp
 orsource
 OSINDICATIONS
+patchdir
 periph
 PFDI
 PLTFM
 postfuncs
 POWERSAVE
-prefuncs
 pregen
+prefuncs
+psatest
 PSCI
 pseudodb
 pswd
