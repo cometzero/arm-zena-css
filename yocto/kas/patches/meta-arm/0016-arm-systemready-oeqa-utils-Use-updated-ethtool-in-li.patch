@@ -1,0 +1,53 @@
+From 4e354957d14c5b84aa3b6344512cdfd845d2756d Mon Sep 17 00:00:00 2001
+From: Muhammad Hamza <muhammad.hamza@arm.com>
+Date: Tue, 30 Sep 2025 13:46:47 +0100
+Subject: [PATCH] arm-systemready/oeqa/utils: Use updated ethtool in
+ linux_sniff_utils
+
+A workaround is introduced to the Linux sniff test script which
+refreshes the DHCP lease to avoid a failure in the ping to gateway
+test.
+This commit also changes the source URL of ethtool script to fetch
+python script from main systemready repository instead of bash
+script in systemready scripts repository.
+This is because fixes such as enhanced error handling have been
+committed to the latter, and the integration guide will be updated
+to point towards it in the upcoming 3.1 release.
+The ping timeout update is removed because the DHCP lease refresh
+fixes the root cause of the ping hang and the script has been
+updated for this fix.
+
+Upstream-Status: Pending
+Signed-off-by: Muhammad Hamza <muhammad.hamza@arm.com>
+---
+ meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py | 7 +++----
+ 1 file changed, 3 insertions(+), 4 deletions(-)
+
+diff --git a/meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py b/meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py
+index 482c2728..40d20505 100644
+--- a/meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py
++++ b/meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py
+@@ -30,7 +30,7 @@ class LinuxSniffUtils:
+         self.target.sendline(self.console, 'unsafe')
+         self.target.expect(self.console, self.prompt, timeout=30)
+ 
+-        self._run_cmd(f'{self.pkg_mgr} install -y python3 ca-certificates curl efibootmgr', True, timeout=(20*60))
++        self._run_cmd(f'{self.pkg_mgr} install -y python3 ca-certificates curl efibootmgr net-tools ethtool', True, timeout=(20*60))
+ 
+         self._run_cmd('mkdir -p ~/os-logs', False, timeout=30)
+ 
+@@ -48,9 +48,8 @@ class LinuxSniffUtils:
+             ('tar czf ~/sys-firmware.tar.gz ~/firmware', True),
+             (f'curl -L -o read_write_check_blk_devices.py "https://github.com/ARM-software/arm-systemready/raw/{self.systemready_acs_tag}/SystemReady-devicetree-band/Yocto/meta-woden/recipes-acs/install-files/files/read_write_check_blk_devices.py"', False),
+             ('python3 -u read_write_check_blk_devices.py | tee ~/boot_sources.log', False),
+-            (f'curl "https://gitlab.arm.com/systemready/systemready-scripts/-/raw/{self.systemready_acs_version}/ethtool-test.sh" | sed "s/ping -w 10000/ping -w 10/" > ethtool-test.sh', False),
+-            ('chmod +x ethtool-test.sh', False),
+-            ('./ethtool-test.sh | tee ~/ethtool_test.log', True),
++            ('curl -L "https://github.com/ARM-software/arm-systemready/raw/main/SystemReady-devicetree-band/Yocto/meta-woden/recipes-acs/install-files/files/ethtool-test.py" | sed \'s/"ip route get 8.8.8.8"/f"dhclient -r {intrf}; dhclient {intrf}; ip route get 8.8.8.8"/g\' > ethtool-test.py', False),
++            ('python3 -u ethtool-test.py | tee ~/ethtool_test.log', True),
+             ('cp ~/sys-firmware.tar.gz ~/ethtool_test.log ~/boot_sources.log ~/os-logs/', False),
+             ('sync', False)
+         ]
+-- 
+2.39.5 (Apple Git-154)
+

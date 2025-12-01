@@ -1,0 +1,30 @@
+From d3c193120228143e13dfd89c77d302dda20e96d3 Mon Sep 17 00:00:00 2001
+From: Debbie Horsfall <debbie.horsfall@arm.com>
+Date: Thu, 2 Oct 2025 20:22:21 +0100
+Subject: [PATCH] arm-systemready: Install wget for sniff tests
+
+The wget test within the ethtool test script is failing because
+wget is not installed on the target.
+
+Upstream-Status: Pending
+Signed-off-by: Debbie Horsfall <debbie.horsfall@arm.com>
+---
+ meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py b/meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py
+index 85ccb347..daa3935f 100644
+--- a/meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py
++++ b/meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py
+@@ -30,7 +30,7 @@ class LinuxSniffUtils:
+         self.target.sendline(self.console, 'unsafe')
+         self.target.expect(self.console, self.prompt, timeout=30)
+ 
+-        self._run_cmd(f'{self.pkg_mgr} install -y python3 ca-certificates curl efibootmgr net-tools ethtool', True, timeout=(20*60))
++        self._run_cmd(f'{self.pkg_mgr} install -y python3 ca-certificates curl efibootmgr net-tools ethtool wget', True, timeout=(20*60))
+ 
+         self._run_cmd('mkdir -p ~/os-logs', False, timeout=30)
+ 
+-- 
+2.43.0
+

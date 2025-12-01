@@ -1,0 +1,99 @@
+From d57dd4aa14619bc248a51f32e4ea8f8a444527d3 Mon Sep 17 00:00:00 2001
+From: Debbie Horsfall <debbie.horsfall@arm.com>
+Date: Fri, 10 Oct 2025 15:45:57 +0100
+Subject: [PATCH] arm-systemready: Add BBSR testing
+
+Add the functionality to run the BBSR suites as part of the SystemReady
+Devicetree ACS testing. This is controlled by the acs-bbsr flag in
+MACHINE_FEATURES.
+
+Upstream-Status: Pending
+Signed-off-by: Debbie Horsfall <debbie.horsfall@arm.com>
+---
+ .../classes/arm-systemready-acs.bbclass       |  1 +
+ meta-arm-systemready/lib/acs/analyze.py       |  5 ++++
+ .../cases/arm_systemready_devicetree_acs.py   | 26 +++++++++++++++++++
+ 3 files changed, 32 insertions(+)
+
+diff --git a/meta-arm-systemready/classes/arm-systemready-acs.bbclass b/meta-arm-systemready/classes/arm-systemready-acs.bbclass
+index 9409ed01..d5d5f797 100644
+--- a/meta-arm-systemready/classes/arm-systemready-acs.bbclass
++++ b/meta-arm-systemready/classes/arm-systemready-acs.bbclass
+@@ -124,6 +124,7 @@ python acs_logs_handle() {
+ 
+     acs.analyze.compare_with_baseline(logdir,
+                                       d.getVar('UNPACKDIR'),
++                                      "acs-bbsr" in d.getVar('MACHINE_FEATURES'),
+                                       logger)
+ }
+ acs_logs_handle[doc] = "Extract and analyze the Arm SystemReady ACS logs"
+diff --git a/meta-arm-systemready/lib/acs/analyze.py b/meta-arm-systemready/lib/acs/analyze.py
+index 1c3b2c50..cddb20fd 100644
+--- a/meta-arm-systemready/lib/acs/analyze.py
++++ b/meta-arm-systemready/lib/acs/analyze.py
+@@ -74,6 +74,7 @@ def generate_html_diff(baseline_filepath,
+ 
+ def compare_with_baseline(acs_results_path,
+                           baseline_path,
++                          bbsr,
+                           logger):
+     """
+     Compare the ACS results with the expected baseline files.
+@@ -81,6 +82,7 @@ def compare_with_baseline(acs_results_path,
+     Parameters:
+         acs_results_path (string): Baseline directory path.
+         baseline_path (string): Results directory path.
++        bbsr (bool): Whether or not to expect BBSR results.
+         logger (logger): Logger.
+ 
+     Returns: None
+@@ -103,6 +105,9 @@ def compare_with_baseline(acs_results_path,
+         "pfdi"
+     ]
+ 
++    if bbsr:
++        json_files.extend(["bbsr_fwts", "bbsr_sct"])
++
+     matches = [
+         generate_html_diff(
+             os.path.join(baseline_path, f"{json_file}.json"),
+diff --git a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_devicetree_acs.py b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_devicetree_acs.py
+index 67f25576..a6511ea6 100644
+--- a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_devicetree_acs.py
++++ b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_devicetree_acs.py
+@@ -47,6 +47,32 @@ class SystemReadyACSTest(OERuntimeTestCase):
+         self.target.transition("off")
+         self.target.transition("on")
+ 
++        # Start BBSR test suite (the 3rd entry of Grub)
++        if 'acs-bbsr' in self.td['MACHINE_FEATURES'].split():
++            # Make sure it is in the grub menu
++            self.target.expect(self.console, r'GNU\ GRUB', timeout=90)
++
++            # Type a `c` key to open the grub console
++            self.target.sendline(self.console, 'c')
++            # Check the prompt 'grub>' to guarantee it is in the console
++            self.target.expect(self.console, r'grub>', timeout=30)
++
++            # The grub console cannot receive a long string at once.
++            # A long command has to be broken into small segments.
++            # Send the previous ones with `send`, the last one with `sendline`.
++            self.target.send(self.console, r'chainloader /EFI/BOOT/Shell.efi')
++            self.target.send(self.console, r' -nostartup')
++            self.target.sendline(self.console, r' bbsr_startup.nsh')
++
++            # After issuing the previous command, before continuing with the
++            # `boot` command, we have to wait until the shell gives some
++            # output. The last line of the output contains "\EFI\BOOT".
++            self.target.expect(self.console, r'\\EFI\\BOOT', timeout=30)
++            self.target.sendline(self.console, 'boot')
++            self.logger.info('ACS BBSR running')
++
++            self.parse_log("BBSR ACS run is completed")
++
+         # Workaround to ensure the model syncs the log files to disk
+         self.target.sendline(self.console, r"sync /mnt")
+         self.target.expect(self.console, r"root@genericarm64:~#")
+-- 
+2.43.0
+

@@ -1,0 +1,33 @@
+From c8ef9b3adc1b29a42e9953ac81db20931081ec34 Mon Sep 17 00:00:00 2001
+From: Meet Patel <meet.patel2@arm.com>
+Date: Thu, 25 Sep 2025 14:53:23 +0100
+Subject: [PATCH] arm-bsp/trusted-services: Use SRCBRANCH to assign branch in
+ SRC_URI
+
+Use SRCBRANCH in trusted-services recipe to make it easier to update
+in append files.
+
+Upstream-Status: Pending
+Signed-off-by: Meet Patel <meet.patel2@arm.com>
+---
+ .../recipes-security/trusted-services/trusted-services-src.inc | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/meta-arm/recipes-security/trusted-services/trusted-services-src.inc b/meta-arm/recipes-security/trusted-services/trusted-services-src.inc
+index b30b20b6..02c26430 100644
+--- a/meta-arm/recipes-security/trusted-services/trusted-services-src.inc
++++ b/meta-arm/recipes-security/trusted-services/trusted-services-src.inc
+@@ -2,8 +2,9 @@
+ 
+ LICENSE = "Apache-2.0 & BSD-3-Clause & BSD-2-Clause & Zlib"
+ 
+-SRC_URI = "git://git.trustedfirmware.org/TS/trusted-services.git;protocol=https;branch=main;name=trusted-services;destsuffix=git/trusted-services \
++SRC_URI = "git://git.trustedfirmware.org/TS/trusted-services.git;protocol=https;branch=${SRCBRANCH};name=trusted-services;destsuffix=git/trusted-services \
+ "
++SRCBRANCH = "main"
+ 
+ FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
+ 
+-- 
+2.34.1
+

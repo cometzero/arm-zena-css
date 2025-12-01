@@ -1,0 +1,34 @@
+From 598e91a5aabc389283a3b0b1b9d102ee8788e973 Mon Sep 17 00:00:00 2001
+From: Ross Burton <ross.burton@arm.com>
+Date: Thu, 6 Nov 2025 14:24:07 +0000
+Subject: [PATCH] arm-systemready/arm-systemready-linux-distros-fedora: update
+ ISO URL
+
+The Fedora 39 artifacts have been moved to an /archive/ directory, so
+update the SRC_URI to match.
+
+Upstream-Status: Backport
+[master:598e91a5aabc389283a3b0b1b9d102ee8788e973]
+
+Signed-off-by: Ross Burton <ross.burton@arm.com>
+Signed-off-by: Jon Mason <jon.mason@arm.com>
+---
+ .../arm-systemready-linux-distros-fedora.bb                     | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-fedora.bb b/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-fedora.bb
+index 2f7e912d..df2043b5 100644
+--- a/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-fedora.bb
++++ b/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-fedora.bb
+@@ -107,7 +107,7 @@ EFI_IMAGE = "${@oe.utils.vartrue("DISTRO_UNATTENDED_INST_TESTS", "images/efiboot
+ 
+ PV = "39.1.5"
+ SRC_URI = "\
+-    https://download.fedoraproject.org/pub/fedora/linux/releases/39/Server/aarch64/iso/Fedora-Server-dvd-aarch64-39-1.5.iso;unpack=0;downloadfilename=${ISO_IMAGE_NAME}.iso;name=fedora_iso_image \
++    https://download.fedoraproject.org/pub/archive/fedora/linux/releases/39/Server/aarch64/iso/Fedora-Server-dvd-aarch64-39-1.5.iso;unpack=0;downloadfilename=${ISO_IMAGE_NAME}.iso;name=fedora_iso_image \
+     file://unattended-boot-conf/Fedora/ks.cfg\
+     "
+ SRC_URI[fedora_iso_image.sha256sum] = "d19dc2a39758155fa53e6fd555d0d173ccc8175b55dea48002d499f39cb30ce0"
+-- 
+2.43.0
+

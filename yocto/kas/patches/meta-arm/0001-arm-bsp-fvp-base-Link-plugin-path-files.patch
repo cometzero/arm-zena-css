@@ -1,0 +1,36 @@
+From 278728550e9cb76e6296ebc21b70b08edc5a8cdb Mon Sep 17 00:00:00 2001
+From: Rama Krishna Katta <ramakrishna.katta@arm.com>
+Date: Wed, 16 Jul 2025 09:44:57 +0100
+Subject: [PATCH] arm-bsp/fvp-base: Link plugin path files
+
+In the latest FVP builds, the plugin path is not
+architecture-independent. Therefore, all plugin files
+are linked to the bin directory.
+
+Upstream-Status: Pending
+Signed-off-by: Rama Krishna Katta <ramakrishna.katta@arm.com>
+---
+ meta-arm/recipes-devtools/fvp/fvp-common.inc | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/meta-arm/recipes-devtools/fvp/fvp-common.inc b/meta-arm/recipes-devtools/fvp/fvp-common.inc
+index 477c45f4..f1685eca 100644
+--- a/meta-arm/recipes-devtools/fvp/fvp-common.inc
++++ b/meta-arm/recipes-devtools/fvp/fvp-common.inc
+@@ -55,6 +55,13 @@ fvp_link_binaries() {
+     done
+     # But not the .so files too
+     rm -f ${D}${bindir}/*.so
++
++    # Symlink all plugins
++    PLUGIN_DIR="${D}${FVPDIR}/plugins/${FVP_ARCH_DIR}*"
++    for plugin in $PLUGIN_DIR/*.so; do
++        ln -rs $plugin ${D}${bindir}/$(basename $plugin)
++    done
++
+ }
+ 
+ FILES:${PN} = "${bindir} ${FVPDIR}"
+-- 
+2.34.1
+

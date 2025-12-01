@@ -1,0 +1,38 @@
+From 5cd02aa97f936e10802f96c7c7edc2270c65f0e1 Mon Sep 17 00:00:00 2001
+From: Shivani Mundra <shivani.mundra@arm.com>
+Date: Fri, 20 Jun 2025 09:22:01 +0100
+Subject: [PATCH] arm-systemready: Increase login timeout for Debian
+
+The system clock drifts because the emulated
+hardware timer runs much faster than the real time.
+Hence some FVPs are faster than the real time.
+So, to allow the user to enter the user name and
+password for login the login time is increased to
+300 seconds for Debian distro login prompt.
+
+Upstream-Status: Pending [Not submitted to upstream yet]
+Signed-off-by: Shivani Mundra <shivani.mundra@arm.com>
+---
+ .../files/unattended-boot-conf/Debian/preseed.cfg           | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/files/unattended-boot-conf/Debian/preseed.cfg b/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/files/unattended-boot-conf/Debian/preseed.cfg
+index 47a38c2b..3cba01c4 100755
+--- a/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/files/unattended-boot-conf/Debian/preseed.cfg
++++ b/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/files/unattended-boot-conf/Debian/preseed.cfg
+@@ -69,6 +69,12 @@ d-i preseed/late_command string \
+     in-target mkdir -p /boot/efi/EFI/boot || true; \
+     in-target grub-install --target=arm64-efi --efi-directory=/boot/efi --bootloader-id=debian --removable || true; \
+     in-target update-grub || true; \
++    in-target sh -c '\
++      if grep -q "^LOGIN_TIMEOUT" /etc/login.defs; then \
++        sed -i "s/^LOGIN_TIMEOUT.*/LOGIN_TIMEOUT 300/" /etc/login.defs; \
++      else \
++        echo "LOGIN_TIMEOUT 300" >> /etc/login.defs; \
++      fi' && \
+     umount /target/boot/efi || true
+ 
+ # Reboot after installation
+-- 
+2.25.1
+

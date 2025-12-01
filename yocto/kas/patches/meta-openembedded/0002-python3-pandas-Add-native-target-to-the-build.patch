@@ -1,0 +1,27 @@
+From 0f89b8965a0d43c28dcb50276f47d725b754415c Mon Sep 17 00:00:00 2001
+From: Ambroise Vincent <ambroise.vincent@arm.com>
+Date: Thu, 18 Sep 2025 16:52:30 +0100
+Subject: [PATCH] python3-pandas: Add native target to the build
+
+Add the native target to the recipe.
+
+Upstream-Status: Backport [master:474d80f419364c260c1ec49968fdaa69f366fe5f]
+Signed-off-by: Ambroise Vincent <ambroise.vincent@arm.com>
+Signed-off-by: Khem Raj <raj.khem@gmail.com>
+---
+ meta-python/recipes-devtools/python/python3-pandas_2.2.2.bb | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/meta-python/recipes-devtools/python/python3-pandas_2.2.2.bb b/meta-python/recipes-devtools/python/python3-pandas_2.2.2.bb
+index b956f5ca2f..f5432259d4 100644
+--- a/meta-python/recipes-devtools/python/python3-pandas_2.2.2.bb
++++ b/meta-python/recipes-devtools/python/python3-pandas_2.2.2.bb
+@@ -37,3 +37,5 @@ PYTHONPATH:prepend:class-target = "${RECIPE_SYSROOT}${PYTHON_SITEPACKAGES_DIR}:"
+ export PYTHONPATH
+ 
+ EXTRA_OEMESON:append:class-target = " -Dnumpy_inc_dir=${RECIPE_SYSROOT}${PYTHON_SITEPACKAGES_DIR}/numpy/_core/include "
++
++BBCLASSEXTEND = "native"
+-- 
+2.34.1
+

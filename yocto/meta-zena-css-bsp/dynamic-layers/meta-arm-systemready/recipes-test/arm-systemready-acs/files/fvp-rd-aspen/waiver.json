@@ -1,0 +1,27 @@
+{
+    "Suites": [
+        {
+            "Suite": "Standalone",
+            "TestSuites": [
+                {
+                    "TestCase": {
+                        "SubTests": [
+                            {
+                                "sub_Test_Description": "Ping to www.arm.com on eth0",
+                                "Reason": "Ping is an accepted limitation of the FVP."
+                            },
+			    {
+			        "sub_Test_Description": "/mhu@40020000",
+				"Reason": "ACS limitation - MHUv3 is not enabled in the kernel."
+	                    },
+			    {
+			        "sub_Test_Description": "/mhu@40060000",
+			        "Reason": "ACS limitation - MHUv3 is not enabled in the kernel."
+			     }
+                        ]
+                    }
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,56 @@
+From 3368961d4a00b24317df1e5a192826daf02ddd8f Mon Sep 17 00:00:00 2001
+From: Mrinalini Singh <mrinalini.singh@arm.com>
+Date: Tue, 9 Sep 2025 06:46:40 +0000
+Subject: [PATCH] arm/trusted-services: Backport libpsats recipe for Walnascar
+
+Add libpsats_git.bb providing the PSA client library introduced in
+Trusted Services v1.2.0. This enables RD-Aspen builds on Walnascar
+that rely on libpsats. Machine-specific tuning is carried in
+libpsats_%.bbappend in the BSP extras layer.
+
+Upstream-Status: Backport [master:4884f787a2bd0ef8a214b4461683de90c7d891b0]
+
+Signed-off-by: David Hu <david.hu2@arm.com>
+Signed-off-by: Mrinalini Singh <mrinalini.singh@arm.com>
+---
+ .../trusted-services/libpsats_git.bb          | 29 +++++++++++++++++++
+ 1 file changed, 29 insertions(+)
+ create mode 100644 meta-arm/recipes-security/trusted-services/libpsats_git.bb
+
+diff --git a/meta-arm/recipes-security/trusted-services/libpsats_git.bb b/meta-arm/recipes-security/trusted-services/libpsats_git.bb
+new file mode 100644
+index 00000000..c6b9a882
+--- /dev/null
++++ b/meta-arm/recipes-security/trusted-services/libpsats_git.bb
+@@ -0,0 +1,29 @@
++DESCRIPTION = "Trusted Services libpsats library for the arm-linux enviroment. \
++               Libpsats carries psa client implementations to be used by linux user-space applications."
++
++TS_ENV = "arm-linux"
++
++require trusted-services.inc
++
++OECMAKE_SOURCEPATH = "${S}/deployments/libpsats/${TS_ENV}"
++
++DEPENDS += "libts"
++
++do_install:append () {
++    # Move the dynamic libraries into the standard place.
++    install -d ${D}${libdir}
++    mv ${D}${TS_INSTALL}/lib/libpsats* ${D}${libdir}
++
++    # Update generated cmake file to use correct paths.
++    target_cmake=$(find ${D}${TS_INSTALL}/lib/cmake/libpsats -type f -iname "libpsatsTargets-*.cmake")
++    if [ ! -z "$target_cmake" ]; then
++        sed -i -e "s#/${TS_ENV}##g" $target_cmake
++    fi
++
++    # Remove files installed by libts too.
++    rm ${D}${TS_INSTALL}/include/util.h
++    rm ${D}${TS_INSTALL}/include/compiler.h
++}
++
++FILES:${PN} = "${libdir}/libpsats*.so.* ${nonarch_base_libdir}/udev/rules.d/"
++FILES:${PN}-dev = "${TS_INSTALL}/lib/cmake ${TS_INSTALL}/include ${libdir}/libpsats*.so"
+-- 
+2.43.0

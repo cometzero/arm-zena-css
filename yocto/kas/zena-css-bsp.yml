@@ -79,10 +79,10 @@ repos:
         repo: zena-css-bsp
         path: "yocto/kas/patches/meta-arm/\
           0014-arm-systemready-Extract-distro-test-results-from-dis.patch"
-      0015-arm-systemready-Fix-broken-Fedora-Distros-download-l.patch:
+      0015-arm-systemready-arm-systemready-linux-distros-fedora.patch:
         repo: zena-css-bsp
         path: "yocto/kas/patches/meta-arm/\
-          0015-arm-systemready-Fix-broken-Fedora-Distros-download-l.patch"
+          0015-arm-systemready-arm-systemready-linux-distros-fedora.patch"
       0016-arm-systemready-oeqa-utils-Use-updated-ethtool-in-li.patch:
         repo: zena-css-bsp
         path: "yocto/kas/patches/meta-arm/\

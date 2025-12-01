@@ -1,0 +1,57 @@
+From e1010750b4ff773b62afeb729a682b737d324759 Mon Sep 17 00:00:00 2001
+From: Debbie Horsfall <debbie.horsfall@arm.com>
+Date: Wed, 29 Oct 2025 10:30:44 +0000
+Subject: [PATCH] systemready-devicetree: Add analysis enable option
+
+The HTML diffs and baseline comparisons are useful for development but
+less useful for release builds, where the dependencies are fixed and no
+variations in the diffs are expected.
+
+Add an option, ENABLE_ACS_ANALYSIS, which, unless explicitly set, will
+skip the generation of the HTML diffs and the baseline comparisons.
+
+Upstream-Status: Pending
+Signed-off-by: Peter Hoyes <peter.hoyes@arm.com>
+Signed-off-by: Shoraya Jain <shoraya.jain@arm.com>
+---
+ kas/arm-systemready-devicetree-acs.yml                |  1 +
+ .../classes/arm-systemready-acs.bbclass               | 11 ++++++-----
+ 2 files changed, 7 insertions(+), 5 deletions(-)
+
+diff --git a/kas/arm-systemready-devicetree-acs.yml b/kas/arm-systemready-devicetree-acs.yml
+index 266546dc..8bd6791b 100644
+--- a/kas/arm-systemready-devicetree-acs.yml
++++ b/kas/arm-systemready-devicetree-acs.yml
+@@ -6,6 +6,7 @@ header:
+ env:
+   TESTIMAGE_AUTO: "1"
+   PFDI_SUPPORT: "1"
++  ENABLE_ACS_ANALYSIS: "1"
+   # The full testimage run typically takes around 12-24h on fvp-base.
+   TEST_OVERALL_TIMEOUT: "${@ 24*60*60}"
+ 
+diff --git a/meta-arm-systemready/classes/arm-systemready-acs.bbclass b/meta-arm-systemready/classes/arm-systemready-acs.bbclass
+index ac78448f..3aaedfce 100644
+--- a/meta-arm-systemready/classes/arm-systemready-acs.bbclass
++++ b/meta-arm-systemready/classes/arm-systemready-acs.bbclass
+@@ -141,11 +141,12 @@ python acs_logs_handle() {
+     log_target = os.path.relpath(logdir, top_logdir)
+     os.symlink(log_target, top_link)
+ 
+-    logger = make_logger_bitbake_compatible(logging.getLogger("BitBake"))
++    if oe.utils.vartrue('ENABLE_ACS_ANALYSIS', True, False, d):
++        logger = make_logger_bitbake_compatible(logging.getLogger("BitBake"))
+ 
+-    acs.analyze.compare_with_baseline(logdir,
+-                                      d.getVar('UNPACKDIR'),
+-                                      "acs-bbsr" in d.getVar('MACHINE_FEATURES'),
+-                                      logger)
++        acs.analyze.compare_with_baseline(logdir,
++                                          d.getVar('UNPACKDIR'),
++                                          "acs-bbsr" in d.getVar('MACHINE_FEATURES'),
++                                          logger)
+ }
+ acs_logs_handle[doc] = "Extract and analyze the Arm SystemReady ACS logs"
+-- 
+2.43.0
+

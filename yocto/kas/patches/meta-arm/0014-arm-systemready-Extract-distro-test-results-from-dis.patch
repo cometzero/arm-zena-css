@@ -1,0 +1,75 @@
+From e8d2999bf52ea0160d8b08d51cfa8a7e014631ec Mon Sep 17 00:00:00 2001
+From: Isaac Perry <isaac.perry@arm.com>
+Date: Mon, 22 Sep 2025 16:50:42 +0100
+Subject: [PATCH] arm-systemready: Extract distro test results from distro wic
+
+To facilitate the inclusion of the distro installation test
+results in the ACS test results, the distro installation test
+results are extracted from the distro's wic image after the
+unattended installation is complete and placed in an
+intermediate directory under TOPDIR.
+
+Upstream-Status: Pending [Not submitted to upstream yet]
+Signed-off-by: Isaac Perry <isaac.perry@arm.com>
+---
+ .../common/arm-systemready-version.inc        |  1 +
+ .../arm-systemready-linux-distros-debian.bb   |  1 +
+ ...m-systemready-linux-distros-unattended.inc | 21 +++++++++++++++++++
+ 3 files changed, 23 insertions(+)
+
+diff --git a/meta-arm-systemready/common/arm-systemready-version.inc b/meta-arm-systemready/common/arm-systemready-version.inc
+index 10f5f009..869d075c 100644
+--- a/meta-arm-systemready/common/arm-systemready-version.inc
++++ b/meta-arm-systemready/common/arm-systemready-version.inc
+@@ -5,3 +5,4 @@ LICENSE = "MIT"
+ PV_ACS = "3.0.1"
+ PV_ACS_DATE = "25.04"
+ ARM_SYSTEMREADY_DEVICETREE_ACS_TAG ?= "v${PV_ACS_DATE}_DT_${PV_ACS}"
++DISTRO_LOGS_DIR = "${TOPDIR}/acs_distros_results/os-logs"
+diff --git a/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-debian.bb b/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-debian.bb
+index da8469f0..347dd7a6 100644
+--- a/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-debian.bb
++++ b/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-debian.bb
+@@ -100,6 +100,7 @@ file://${COMMON_LICENSE_DIR}/PD;md5=b3597d12946881e13cb3b548d1173851 \
+ "
+ 
+ PV = "12.8.0"
++DISTRO_TEST_NAME = "debian"
+ SRC_URI = "\
+     https://cdimage.debian.org/mirror/cdimage/archive/12.8.0/arm64/iso-dvd/debian-12.8.0-arm64-DVD-1.iso;unpack=0;downloadfilename=${ISO_IMAGE_NAME}.iso;name=debian_iso_image \
+     file://unattended-boot-conf/Debian/preseed.cfg \
+diff --git a/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-unattended.inc b/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-unattended.inc
+index 75951b0e..7df20dcc 100644
+--- a/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-unattended.inc
++++ b/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-unattended.inc
+@@ -37,6 +37,27 @@ repackiso() {
+     mv -f ${NEW_ISO_TEMP_DIR}/${ISO_IMAGE_NAME}.iso ${UNPACKDIR}
+ }
+ 
++# We extract the distro installation test results to be passed to the ACS job
++# via an intermediate directory under TOPDIR
++
++DEPENDS += "parted-native"
++
++DISTRO_RESULTS_HOST_TARGET_DIR = "${DISTRO_LOGS_DIR}/linux-${DISTRO_TEST_NAME}-${PV}"
++DISTRO_RESULTS_WIC_SRC_DIR = "/home/user/os-logs/"
++DISTRO_WIC_PATH = "${DEPLOY_DIR_IMAGE}/arm-systemready-linux-distros-${DISTRO_TEST_NAME}-${MACHINE}.wic"
++extract_distro_test_results() {
++    if [ -n DISTRO_TEST_NAME ]; then
++        mkdir -p ${DISTRO_RESULTS_HOST_TARGET_DIR}
++        wic cp -e ${IMAGE_BASENAME} -v ${DEPLOY_DIR_IMAGE} \
++        ${DISTRO_WIC_PATH}:2${DISTRO_RESULTS_WIC_SRC_DIR} \
++        ${DISTRO_RESULTS_HOST_TARGET_DIR}/
++        cp ${WORKDIR}/testimage/default_log \
++        ${DISTRO_RESULTS_HOST_TARGET_DIR}/console.log
++    fi
++}
++
++do_testimage[postfuncs] += "extract_distro_test_results"
++
+ # Write the test data in IMAGE_POSTPROCESS_COMMAND
+ IMAGE_POSTPROCESS_COMMAND += "write_image_test_data; "
+ 
+-- 
+2.34.1
+

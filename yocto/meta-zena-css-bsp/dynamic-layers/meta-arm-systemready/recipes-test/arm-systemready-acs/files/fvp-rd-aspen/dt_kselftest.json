@@ -1,0 +1,474 @@
+{
+    "test_results": [
+        {
+            "Test_suite": "Peripherals",
+            "Test_suite_description": "Validation for device tree",
+            "Test_case": "dt_kselftest",
+            "Test_case_description": "Device Tree kselftests",
+            "subtests": [
+                {
+                    "sub_Test_Number": "1",
+                    "sub_Test_Description": "/cpus/cpu@0",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 1,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "2",
+                    "sub_Test_Description": "/cpus/cpu@0/l2-cache0",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 1,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "3",
+                    "sub_Test_Description": "/cpus/cpu@100",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 1,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "4",
+                    "sub_Test_Description": "/cpus/cpu@100/l2-cache1",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 1,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "5",
+                    "sub_Test_Description": "/cpus/cpu@200",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 1,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "6",
+                    "sub_Test_Description": "/cpus/cpu@200/l2-cache2",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 1,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "7",
+                    "sub_Test_Description": "/cpus/cpu@300",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 1,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "8",
+                    "sub_Test_Description": "/cpus/cpu@300/l2-cache3",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 1,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "9",
+                    "sub_Test_Description": "/cpus/idle-states/cluster-sleep",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 1,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "10",
+                    "sub_Test_Description": "/cpus/idle-states/cpu-sleep",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 1,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "11",
+                    "sub_Test_Description": "/dsu-pmu-0",
+                    "sub_test_result": {
+                        "PASSED": 1,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "12",
+                    "sub_Test_Description": "/firmware/scmi",
+                    "sub_test_result": {
+                        "PASSED": 1,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "13",
+                    "sub_Test_Description": "/l3-cache0",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 1,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "14",
+                    "sub_Test_Description": "/mhu@40020000",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 1,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "waiver_reason": "ACS limitation - MHUv3 is not enabled in the kernel.",
+                        "fail_reasons": []
+                    }
+                },
+                {
+                    "sub_Test_Number": "15",
+                    "sub_Test_Description": "/mhu@40060000",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 1,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "waiver_reason": "ACS limitation - MHUv3 is not enabled in the kernel.",
+                        "fail_reasons": []
+                    }
+                },
+                {
+                    "sub_Test_Number": "16",
+                    "sub_Test_Description": "/psci",
+                    "sub_test_result": {
+                        "PASSED": 1,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "17",
+                    "sub_Test_Description": "/soc",
+                    "sub_test_result": {
+                        "PASSED": 1,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "18",
+                    "sub_Test_Description": "/soc/interrupt-controller@20000000",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 1,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "19",
+                    "sub_Test_Description": "/soc/interrupt-controller@20000000/msi-controller@20040000",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 1,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "20",
+                    "sub_Test_Description": "/soc/interrupt-controller@20000000/msi-controller@20080000",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 1,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "21",
+                    "sub_Test_Description": "/soc/rtc@300d0000",
+                    "sub_test_result": {
+                        "PASSED": 1,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "22",
+                    "sub_Test_Description": "/soc/serial@1a400000",
+                    "sub_test_result": {
+                        "PASSED": 1,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "23",
+                    "sub_Test_Description": "/soc/timer@1a810000",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 1,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "24",
+                    "sub_Test_Description": "/soc/virtio-block@30020000",
+                    "sub_test_result": {
+                        "PASSED": 1,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "25",
+                    "sub_Test_Description": "/soc/virtio-block@30030000",
+                    "sub_test_result": {
+                        "PASSED": 1,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "26",
+                    "sub_Test_Description": "/soc/virtio-block@30040000",
+                    "sub_test_result": {
+                        "PASSED": 1,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "27",
+                    "sub_Test_Description": "/soc/virtio-block@30050000",
+                    "sub_test_result": {
+                        "PASSED": 1,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "28",
+                    "sub_Test_Description": "/soc/virtio-net@30060000",
+                    "sub_test_result": {
+                        "PASSED": 1,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "29",
+                    "sub_Test_Description": "/soc/virtio-rng@30080000",
+                    "sub_test_result": {
+                        "PASSED": 1,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "30",
+                    "sub_Test_Description": "/soc/watchdog@1a420000",
+                    "sub_test_result": {
+                        "PASSED": 1,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "31",
+                    "sub_Test_Description": "/sram@104000",
+                    "sub_test_result": {
+                        "PASSED": 1,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "32",
+                    "sub_Test_Description": "/sram@104000/scpshmem-sram-section@0",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 1,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "33",
+                    "sub_Test_Description": "/sram@104000/scpshmem-sram-section@100",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 1,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "34",
+                    "sub_Test_Description": "/timer",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 1,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                }
+            ],
+            "test_suite_summary": {
+                "total_passed": 14,
+                "total_failed": 0,
+                "total_failed_with_waiver": 2,
+                "total_aborted": 0,
+                "total_skipped": 18,
+                "total_warnings": 0,
+                "total_ignored": 0
+            }
+        }
+    ],
+    "suite_summary": {
+        "total_passed": 14,
+        "total_failed": 0,
+        "total_failed_with_waiver": 2,
+        "total_aborted": 0,
+        "total_skipped": 18,
+        "total_warnings": 0,
+        "total_ignored": 0
+    }
+}

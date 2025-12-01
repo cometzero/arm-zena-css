@@ -1,0 +1,31 @@
+From 36d8d0714c82a6a4038377f84c89220b8c0f7ab6 Mon Sep 17 00:00:00 2001
+From: Shivani Mundra <shivani.mundra@arm.com>
+Date: Thu, 10 Apr 2025 08:16:40 +0100
+Subject: [PATCH] arm-systemready: Increase timeout for OpenSUSE
+
+Increase timeout for OpenSUSE to resolve login
+timeout error and get the log-in prompt after FVP reboot.
+
+Upstream-Status: Inappropriate [Arm Automotive Solutions-specific]
+
+Signed-off-by: Shivani Mundra <shivani.mundra@arm.com>
+---
+ .../oeqa/runtime/cases/arm_systemready_opensuse_unattended.py   | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_opensuse_unattended.py b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_opensuse_unattended.py
+index aea8df3e..3ef30510 100644
+--- a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_opensuse_unattended.py
++++ b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_opensuse_unattended.py
+@@ -34,7 +34,7 @@ class SystemReadyOpenSUSEUnattendedTest(OERuntimeTestCase):
+ 
+         self.target.expect(self.console,
+                            'Finishing Configuration',
+-                           timeout=(15 * 60 * 60))
++                           timeout=(24 * 60 * 60))
+         bb.plain('Installation status: Finishing Configuration...')
+ 
+         # Waiting till the installation is finished.
+-- 
+2.34.1
+

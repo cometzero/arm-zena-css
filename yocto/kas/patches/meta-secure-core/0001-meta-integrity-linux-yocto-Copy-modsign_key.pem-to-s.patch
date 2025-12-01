@@ -1,0 +1,33 @@
+From bdcf075b150b233bf7a4842bfd153c476571ee53 Mon Sep 17 00:00:00 2001
+From: Amr Mohamed <amr.mohamed@arm.com>
+Date: Mon, 17 Nov 2025 09:52:34 +0000
+Subject: [PATCH] meta-integrity/linux-yocto: Copy modsign_key.pem to
+ shared_workdir
+
+Copy modsign_key.pem into the kernel shared_workdir to allow
+out-of-tree modules built via kbuild to be signed when
+CONFIG_MODULE_SIG and CONFIG_MODULE_SIG_ALL are enabled.
+
+Upstream-Status: Pending
+Signed-off-by: Amr Mohamed <amr.mohamed@arm.com>
+---
+ meta-integrity/recipes-kernel/linux/linux-yocto-modsign.inc | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/meta-integrity/recipes-kernel/linux/linux-yocto-modsign.inc b/meta-integrity/recipes-kernel/linux/linux-yocto-modsign.inc
+index 35bf12b..97dc715 100644
+--- a/meta-integrity/recipes-kernel/linux/linux-yocto-modsign.inc
++++ b/meta-integrity/recipes-kernel/linux/linux-yocto-modsign.inc
+@@ -30,3 +30,9 @@ do_configure:prepend() {
+         true
+     fi
+ }
++
++do_shared_workdir:append() {
++    if [ ${MODSIGN_ENABLED} = "1" ]; then
++        cp modsign_key.pem $kerneldir/
++    fi
++}
+-- 
+2.43.0
+

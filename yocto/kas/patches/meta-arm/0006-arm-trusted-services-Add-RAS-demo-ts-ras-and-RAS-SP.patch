@@ -1,0 +1,93 @@
+From 72b10a68efa5595bc7275b247c3197b078035cd5 Mon Sep 17 00:00:00 2001
+From: Ahmed Tiba <ahmed.tiba@arm.com>
+Date: Fri, 17 Oct 2025 10:08:45 +0100
+Subject: [PATCH] arm/trusted-services: Add RAS demo (ts-ras) and RAS bridge SP
+
+Introduce a minimal RAS enablement path in Yocto using
+Trusted Services and the OP-TEE SPMC.
+Add ts-ras_git.bb to build the ts-ras demo deployment for arm-linux
+and ts-sp-ras-bridge_git.bb to build the RAS Secure Partition image.
+Integrate the SP into optee-os-ts.inc
+so it is bundled when MACHINE_FEATURES includes ts-ras-bridge.
+
+Upstream-Status: Pending
+Signed-off-by: Ahmed Tiba <ahmed.tiba@arm.com>
+---
+ .../recipes-security/optee/optee-os-ts.inc    |  6 ++++++
+ .../trusted-services/ts-ras-inject_git.bb     | 21 +++++++++++++++++++
+ .../ts-sp-ras-inject-bridge_git.bb            |  8 +++++++
+ .../trusted-services/ts-uuid.inc              |  1 +
+ 4 files changed, 36 insertions(+)
+ create mode 100644 meta-arm/recipes-security/trusted-services/ts-ras-inject_git.bb
+ create mode 100644 meta-arm/recipes-security/trusted-services/ts-sp-ras-inject-bridge_git.bb
+
+diff --git a/meta-arm/recipes-security/optee/optee-os-ts.inc b/meta-arm/recipes-security/optee/optee-os-ts.inc
+index 82545ccb..5a67bf9e 100644
+--- a/meta-arm/recipes-security/optee/optee-os-ts.inc
++++ b/meta-arm/recipes-security/optee/optee-os-ts.inc
+@@ -48,6 +48,12 @@ DEPENDS:append  = "${@bb.utils.contains('MACHINE_FEATURES', 'ts-se-proxy', \
+ SP_PATHS:append = "${@bb.utils.contains('MACHINE_FEATURES', 'ts-se-proxy', \
+                                         ' ${TS_BIN}/${SE_PROXY_UUID}${SP_EXT}', '', d)}"
+ 
++# RAS Bridge SP
++DEPENDS:append  = "${@bb.utils.contains('MACHINE_FEATURES', 'ts-ras-inject-bridge', \
++                                        ' ts-sp-ras-inject-bridge', '' , d)}"
++SP_PATHS:append = "${@bb.utils.contains('MACHINE_FEATURES', 'ts-ras-inject-bridge', \
++                                        ' ${TS_BIN}/${RAS_BRIDGE_UUID}${SP_EXT}', '', d)}"
++
+ # SMM Gateway
+ DEPENDS:append  = "${@bb.utils.contains('MACHINE_FEATURES', 'ts-smm-gateway', \
+                                         ' ts-sp-smm-gateway', '' , d)}"
+diff --git a/meta-arm/recipes-security/trusted-services/ts-ras-inject_git.bb b/meta-arm/recipes-security/trusted-services/ts-ras-inject_git.bb
+new file mode 100644
+index 00000000..f6c8c801
+--- /dev/null
++++ b/meta-arm/recipes-security/trusted-services/ts-ras-inject_git.bb
+@@ -0,0 +1,21 @@
++DESCRIPTION = "Trusted Services ts-ras deployment for arm-linux. \
++               Used for running simple TS demo from Linux user-space \
++               on an Arm platform with real deployments of trusted services."
++
++TS_ENV = "arm-linux"
++
++require trusted-services.inc
++
++DEPENDS        += "libts"
++RDEPENDS:${PN} += "libts"
++
++OECMAKE_SOURCEPATH="${S}/deployments/ts-ras-inject/${TS_ENV}"
++
++FILES:${PN} = "${bindir}/ts-ras-inject"
++
++do_install:append () {
++    install -d ${D}${bindir}
++    mv ${D}${TS_INSTALL}/bin/ts-ras-inject ${D}${bindir}
++
++    rm -r --one-file-system ${D}${TS_INSTALL}
++}
+diff --git a/meta-arm/recipes-security/trusted-services/ts-sp-ras-inject-bridge_git.bb b/meta-arm/recipes-security/trusted-services/ts-sp-ras-inject-bridge_git.bb
+new file mode 100644
+index 00000000..41fa7fbb
+--- /dev/null
++++ b/meta-arm/recipes-security/trusted-services/ts-sp-ras-inject-bridge_git.bb
+@@ -0,0 +1,8 @@
++DESCRIPTION = "Trusted Services service provider for RAS services"
++
++require ts-sp-common.inc
++
++SP_UUID = "${RAS_BRIDGE_UUID}"
++TS_SP_RAS_BRIDGE_CONFIG ?= "default"
++DEPENDS += "python3-protobuf-native"
++OECMAKE_SOURCEPATH="${S}/deployments/ras_inject/config/${TS_SP_RAS_BRIDGE_CONFIG}-${TS_ENV}"
+diff --git a/meta-arm/recipes-security/trusted-services/ts-uuid.inc b/meta-arm/recipes-security/trusted-services/ts-uuid.inc
+index 810ffa5e..863296ca 100644
+--- a/meta-arm/recipes-security/trusted-services/ts-uuid.inc
++++ b/meta-arm/recipes-security/trusted-services/ts-uuid.inc
+@@ -13,3 +13,4 @@ SPM_TEST3_UUID   = "23eb0100-e32a-4497-9052-2f11e584afa6"
+ SPM_TEST4_UUID   = "423762ed-7772-406f-99d8-0c27da0abbf8"
+ FWU_UUID         = "6823a838-1b06-470e-9774-0cce8bfb53fd"
+ BLOCK_STORAGE_UUID = "63646e80-eb52-462f-ac4f-8cdf3987519c"
++RAS_BRIDGE_UUID = "765361ca-748c-460c-8b8d-6a521d375882"
+-- 
+2.43.0
+

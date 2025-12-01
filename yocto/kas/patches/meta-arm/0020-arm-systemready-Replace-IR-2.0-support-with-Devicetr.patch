@@ -1,0 +1,761 @@
+From 2d993ce316d3c211e5bae991038f38c6e4ef0d01 Mon Sep 17 00:00:00 2001
+From: Debbie Horsfall <debbie.horsfall@arm.com>
+Date: Fri, 10 Oct 2025 10:13:06 +0100
+Subject: [PATCH] arm-systemready: Replace IR 2.0 support with Devicetree 3.1
+
+The meta-arm-systemready layer supported testing of IR band version
+2.0. The IR band has been superseded by the Devicetree band, which is
+now on version 3.1. Replace the support for IR 2.0 with Devicetree 3.1.
+The Devicetree band now outputs parsed results in multiple formats.
+Remove the SystemReady script and edk2 parsing and replace with a JSON
+results analysis against the platform's expected baseline.
+
+Upstream-Status: Pending
+Signed-off-by: Debbie Horsfall <Debbie.Horfsall@arm.com>
+Signed-off-by: Shoraya Jain <Shoraya.Jain@arm.com>
+---
+ ...yml => arm-systemready-devicetree-acs.yml} |   3 +-
+ .../classes/arm-systemready-acs.bbclass       |  95 +++++---------
+ .../classes/extra_imagedepends_only.bbclass   |  15 ++-
+ meta-arm-systemready/lib/acs/analyze.py       | 122 ++++++++++++++++++
+ .../cases/arm_systemready_devicetree_acs.py   |  54 ++++++++
+ .../runtime/cases/arm_systemready_ir_acs.py   |  37 ------
+ .../arm-systemready-firmware.bb               |   6 +
+ ...s.bb => arm-systemready-devicetree-acs.bb} |  34 +++--
+ .../arm-systemready-scripts-native.bb         |  31 -----
+ ...-Return-non-zero-exit-code-on-failur.patch |  37 ------
+ ...-sr-results-Device-tree-improvements.patch |  77 -----------
+ .../edk2-test-parser-native.bb                |  26 ----
+ 12 files changed, 246 insertions(+), 291 deletions(-)
+ rename kas/{arm-systemready-ir-acs.yml => arm-systemready-devicetree-acs.yml} (80%)
+ create mode 100644 meta-arm-systemready/lib/acs/analyze.py
+ create mode 100644 meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_devicetree_acs.py
+ delete mode 100644 meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_ir_acs.py
+ rename meta-arm-systemready/recipes-test/arm-systemready-acs/{arm-systemready-ir-acs.bb => arm-systemready-devicetree-acs.bb} (76%)
+ delete mode 100644 meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-scripts-native.bb
+ delete mode 100644 meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-scripts/0001-check-sr-results-Return-non-zero-exit-code-on-failur.patch
+ delete mode 100644 meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-scripts/0002-check-sr-results-Device-tree-improvements.patch
+ delete mode 100644 meta-arm-systemready/recipes-test/arm-systemready-acs/edk2-test-parser-native.bb
+
+diff --git a/kas/arm-systemready-ir-acs.yml b/kas/arm-systemready-devicetree-acs.yml
+similarity index 80%
+rename from kas/arm-systemready-ir-acs.yml
+rename to kas/arm-systemready-devicetree-acs.yml
+index aef3e712..266546dc 100644
+--- a/kas/arm-systemready-ir-acs.yml
++++ b/kas/arm-systemready-devicetree-acs.yml
+@@ -5,8 +5,9 @@ header:
+ 
+ env:
+   TESTIMAGE_AUTO: "1"
++  PFDI_SUPPORT: "1"
+   # The full testimage run typically takes around 12-24h on fvp-base.
+   TEST_OVERALL_TIMEOUT: "${@ 24*60*60}"
+ 
+ target:
+-  - arm-systemready-ir-acs
++  - arm-systemready-devicetree-acs
+diff --git a/meta-arm-systemready/classes/arm-systemready-acs.bbclass b/meta-arm-systemready/classes/arm-systemready-acs.bbclass
+index d817b693..9409ed01 100644
+--- a/meta-arm-systemready/classes/arm-systemready-acs.bbclass
++++ b/meta-arm-systemready/classes/arm-systemready-acs.bbclass
+@@ -1,3 +1,9 @@
++#
++# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
++# affiliates <open-source-office@arm.com></text>
++#
++# SPDX-License-Identifier: MIT
++
+ # This class contains the common logic to deploy the SystemReady ACS pre-built
+ # image and set up the testimage environment. It is to be inherited by recipes
+ # which contains the URI to download the SystemReady ACS image.
+@@ -9,15 +15,21 @@
+ #     access
+ #   * Run the test parser, format results, and check results routines
+ 
++# nooelint: oelint.var.improperinherit
++inherit nopackages deploy rootfs-postcommands ${IMAGE_CLASSES} python3native testimage
++
+ INHIBIT_DEFAULT_DEPS = "1"
+ COMPATIBLE_HOST = "aarch64-*"
+ PACKAGE_ARCH = "${MACHINE_ARCH}"
+-inherit nopackages deploy rootfs-postcommands ${IMAGE_CLASSES} python3native testimage
+ 
+ do_configure[noexec] = "1"
+ do_compile[noexec] = "1"
+ do_install[noexec] = "1"
+ 
++# The deploy task writes to the FVP conf via IMAGE_POSTPROCESS_COMMAND
++# which can cause the cache to be corrupted
++do_deploy[nostamp] = "1"
++
+ # Deploy with this suffix so it is picked up in the machine configuration
+ IMAGE_DEPLOY_SUFFIX ?= ".wic"
+ 
+@@ -45,19 +57,6 @@ python do_deploy() {
+     post_process_cmds = d.getVar("IMAGE_POSTPROCESS_COMMAND")
+     execute_pre_post_process(d, post_process_cmds)
+ 
+-    # Copy the report.txt to DEPLOYDIR
+-    # The machine-specific implementation can optionally put the report file in
+-    # ${UNPACKDIR}/report.txt. If there is no such file present, use the template.
+-    unpackdir = d.getVar('UNPACKDIR')
+-    report_file = os.path.join(unpackdir, "report.txt")
+-    report_file_dest = os.path.join(deploydir, "report.txt")
+-    if os.path.exists(report_file):
+-        report_file_to_copy = report_file
+-    else:
+-        report_file_to_copy = os.path.join(unpackdir, "systemready-ir-template",
+-                                            "report.txt")
+-    shutil.copyfile(report_file_to_copy, report_file_dest)
+-
+     # Ensure an empty rootfs manifest exists (required by testimage)
+     fname = os.path.join(deploydir, d.getVar('IMAGE_LINK_NAME') + ".manifest")
+     open(fname, 'w').close()
+@@ -67,7 +66,10 @@ addtask deploy after do_install before do_image_complete
+ do_image_complete() {
+     true
+ }
++# nooelint: oelint.task.addnotaskbody
+ addtask image_complete after do_deploy before do_build
++addtask deploy after do_install before do_image_complete
++
+ do_image_complete[depends] += "arm-systemready-firmware:do_image_complete"
+ 
+ ACS_LOG_NAME = "acs_results_${DATETIME}"
+@@ -76,40 +78,35 @@ ACS_LOG_DIR = "${TEST_LOG_DIR}/${ACS_LOG_NAME}"
+ ACS_LOG_LINK = "${TEST_LOG_DIR}/acs_results"
+ TEST_LOG_DIR = "${WORKDIR}/testimage"
+ RM_WORK_EXCLUDE_ITEMS += "${@ os.path.basename(d.getVar('TEST_LOG_DIR')) }"
++RM_WORK_EXCLUDE_ITEMS += "${@ os.path.basename(d.getVar('UNPACKDIR')) }"
+ 
+ do_testimage[postfuncs] += "acs_logs_handle"
+-do_testimage[depends] += "edk2-test-parser-native:do_populate_sysroot \
+-                          arm-systemready-scripts-native:do_populate_sysroot \
+-                          mtools-native:do_populate_sysroot \
++do_testimage[depends] += "mtools-native:do_populate_sysroot \
+                           parted-native:do_populate_sysroot"
+ 
+-# Process the logs
+ python acs_logs_handle() {
++    import acs.analyze
+     import logging
+     from oeqa.utils import make_logger_bitbake_compatible, get_json_result_dir
+     import shutil
+ 
+     deploy_dir_image = d.getVar('DEPLOY_DIR_IMAGE')
+-    systemready_scripts_dir = os.path.join(d.getVar('STAGING_LIBDIR_NATIVE'),
+-                                           "systemready_scripts")
+-    edk2_test_parser_dir = os.path.join(d.getVar('STAGING_LIBDIR_NATIVE'),
+-                                        "edk2_test_parser")
+     deployfile = os.path.join(deploy_dir_image, d.getVar('IMAGE_LINK_NAME')
+                               + d.getVar('IMAGE_DEPLOY_SUFFIX'))
+ 
+     testimage_dir = d.getVar('TEST_LOG_DIR')
+     logdir = d.getVar('ACS_LOG_DIR')
+     loglink = d.getVar('ACS_LOG_LINK')
++    image_basename = d.getVar('IMAGE_BASENAME')
++    deploy_dir = d.getVar('DEPLOYDIR')
+ 
+-    # Copy the report.txt file from DEPLOY_DIR_IMAGE
+-    report_file = os.path.join(deploy_dir_image, "report.txt")
+-    report_file_dest = os.path.join(testimage_dir, "report.txt")
+-    shutil.copyfile(report_file, report_file_dest)
+-
+-    # Extract the log files from the Wic image to the testimage logs directory
+-    resultspath = deployfile + ':3/acs_results'
++    # Extract the JSON results from the Wic image to the testimage logs directory
++    resultspath = deployfile + ':1/acs_results_template/acs_results/acs_summary/acs_jsons'
+     import subprocess
+-    subprocess.run(['wic', 'cp', resultspath, logdir], check=True)
++    subprocess.run(
++        ['wic', 'cp', '-e', image_basename, '-v', deploy_dir, resultspath, logdir],
++        check=True
++    )
+ 
+     # Create a symlink to the acs_results directory
+     if os.path.lexists(loglink):
+@@ -123,40 +120,10 @@ python acs_logs_handle() {
+     log_target = os.path.relpath(logdir, top_logdir)
+     os.symlink(log_target, top_link)
+ 
+-    # Parse the logs and generate results file
+     logger = make_logger_bitbake_compatible(logging.getLogger("BitBake"))
+ 
+-    sct_log = os.path.join(logdir, 'sct_results', 'Overall', 'Summary.ekl')
+-    sct_seq = os.path.join(logdir, 'sct_results', 'Sequence', 'EBBR.seq')
+-
+-    parser_path = os.path.join(edk2_test_parser_dir, "parser.py")
+-    # format-sr-results.py needs the output file to be called "result.md"
+-    subprocess.run([parser_path, sct_log, sct_seq, "--md",
+-                   os.path.join(logdir, "result.md")], check=True)
+-
+-    scripts_path = os.path.join(systemready_scripts_dir,
+-                                "format-sr-results.py")
+-    summary_path = os.path.join(testimage_dir, "summary.md")
+-    subprocess.run([scripts_path, "--dir", testimage_dir, "--md", summary_path],
+-                   check=True)
+-
+-    # Symlink acs-console.log to default_log
+-    subprocess.run(["ln", "-sf", os.path.join(testimage_dir, "default_log"),
+-                    os.path.join(testimage_dir, "acs-console.log")], check=True)
+-
+-    # Run the check-sr-results.py systemready script to check the results
+-    check_sr_results_log_path = os.path.join(testimage_dir,
+-                                             "check_sr_results.log")
+-    with open(check_sr_results_log_path, "w") as f:
+-        check_sr_results_path = os.path.join(systemready_scripts_dir,
+-                                            "check-sr-results.py")
+-        try:
+-            subprocess.run([check_sr_results_path, "--dir", testimage_dir,
+-                            "--print-meta", "--debug"],
+-                           stdout=f, stderr=f, text=True, check=True)
+-        except subprocess.CalledProcessError:
+-            logger.error(f"ACS run failed the check SystemReady results. See "
+-                         f"{summary_path} and {check_sr_results_log_path} for "
+-                         f"details of the error.")
+-            raise bb.BBHandledException()
++    acs.analyze.compare_with_baseline(logdir,
++                                      d.getVar('UNPACKDIR'),
++                                      logger)
+ }
++acs_logs_handle[doc] = "Extract and analyze the Arm SystemReady ACS logs"
+diff --git a/meta-arm-systemready/classes/extra_imagedepends_only.bbclass b/meta-arm-systemready/classes/extra_imagedepends_only.bbclass
+index 224b724e..ec39ce6c 100644
+--- a/meta-arm-systemready/classes/extra_imagedepends_only.bbclass
++++ b/meta-arm-systemready/classes/extra_imagedepends_only.bbclass
+@@ -1,3 +1,9 @@
++#
++# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
++# affiliates <open-source-office@arm.com></text>
++#
++# SPDX-License-Identifier: MIT
++
+ # This class is to be inherited by recipes interested in only deploying what is
+ # listed in the EXTRA_IMAGEDEPENDS.
+ # It is inheriting the image.bbclass to make sure that the
+@@ -5,15 +11,16 @@
+ 
+ IMAGE_FSTYPES = ""
+ 
+-inherit image
+-
+ IMAGE_FEATURES = ""
+ EXTRA_IMAGE_FEATURES = ""
+ 
+ INHIBIT_DEFAULT_DEPS = "1"
+ DEPENDS = ""
+-RDEPENDS = ""
+-RRECOMMENDS = ""
++
++inherit image
++
++RDEPENDS:${PN} = ""
++RRECOMMENDS:${PN} = ""
+ 
+ deltask do_prepare_recipe_sysroot
+ deltask do_flush_pseudodb
+diff --git a/meta-arm-systemready/lib/acs/analyze.py b/meta-arm-systemready/lib/acs/analyze.py
+new file mode 100644
+index 00000000..1c3b2c50
+--- /dev/null
++++ b/meta-arm-systemready/lib/acs/analyze.py
+@@ -0,0 +1,122 @@
++#
++# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
++# affiliates <open-source-office@arm.com></text>
++#
++# SPDX-License-Identifier: MIT
++
++
++from difflib import HtmlDiff
++import pathlib
++import os
++import re
++
++
++def normalize_file(filepath):
++    with open(filepath) as f:
++        content = f.read()
++
++    substitutions = {
++        # Replace "reason" fields
++        r'"reason": "([^"]*)"': '"reason": ""',
++
++        # Replace "sub_Test_Path fields
++        r'"sub_Test_Path": "([^"]*)"': '"sub_Test_Path": ""',
++
++        # Replace line numbers
++        r'at line ([0-9]+)': '',
++    }
++
++    for pattern, sub in substitutions.items():
++        content = re.sub(pattern, sub, content)
++
++    return content.splitlines()
++
++
++def generate_html_diff(baseline_filepath,
++                       results_filepath,
++                       output_filepath,
++                       logger):
++    """
++    Generate an HTML file of the diff between the baseline and result file
++    within the specified output directory with the specified filename.
++
++    Parameters:
++        baseline_filepath (string): Baseline filepath.
++        results_filepath (string): Results filepath.
++        output_filepath (string): Output HTML filepath.
++        logger: Logger.
++
++    Returns:
++        bool: Whether or not the files match.
++    """
++    if not os.path.exists(results_filepath):
++        logger.error(f"Results file not found {results_filepath}")
++        return False
++
++    if not os.path.exists(baseline_filepath):
++        logger.error(f"Baseline file not found {baseline_filepath}")
++        return False
++
++    baseline_lines = normalize_file(baseline_filepath)
++    results_lines = normalize_file(results_filepath)
++    if baseline_lines == results_lines:
++        return True
++
++    diff = HtmlDiff().make_file(
++        baseline_lines, results_lines, "baseline", "results",
++        context=True, numlines=3
++    )
++
++    with open(output_filepath, "w") as f:
++        f.write(diff)
++        return False
++
++
++def compare_with_baseline(acs_results_path,
++                          baseline_path,
++                          logger):
++    """
++    Compare the ACS results with the expected baseline files.
++
++    Parameters:
++        acs_results_path (string): Baseline directory path.
++        baseline_path (string): Results directory path.
++        logger (logger): Logger.
++
++    Returns: None
++
++    Raises:
++        BBHandledException: The results files do not match the baseline files.
++    """
++    json_files = [
++        "bsa",
++        "capsule_update",
++        "dt_kselftest",
++        "dt_validate",
++        "edk2_test_parser",
++        "ethtool_test",
++        "fwts",
++        "post_script",
++        "psci",
++        "read_write_check_blk_devices",
++        "sct",
++        "pfdi"
++    ]
++
++    matches = [
++        generate_html_diff(
++            os.path.join(baseline_path, f"{json_file}.json"),
++            os.path.join(acs_results_path, f"{json_file}.json"),
++            os.path.join(acs_results_path, f"{json_file}.html"),
++            logger,
++        )
++        for json_file in json_files
++    ]
++
++    if all(matches):
++        logger.info("ACS test suite results are consistent with baseline.")
++    else:
++        logger.info("ACS test suite results are inconsistent with baseline.")
++        logger.info(f"Please check the HTML diff files in {acs_results_path}")
++        # This exception fails the task without printing a stack trace
++        raise bb.BBHandledException()
+diff --git a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_devicetree_acs.py b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_devicetree_acs.py
+new file mode 100644
+index 00000000..67f25576
+--- /dev/null
++++ b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_devicetree_acs.py
+@@ -0,0 +1,54 @@
++#
++# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
++# affiliates <open-source-office@arm.com></text>
++#
++# SPDX-License-Identifier: MIT
++
++
++from oeqa.runtime.case import OERuntimeTestCase
++
++
++class SystemReadyACSTest(OERuntimeTestCase):
++    def setUp(self):
++        self.console = self.td.get("ARM_SYSTEMREADY_ACS_CONSOLE")
++        self.assertNotEqual(
++            self.console, "", msg="ARM_SYSTEMREADY_ACS_CONSOLE is not set"
++        )
++
++    def parse_log(self, completion_str):
++        test_patterns = [
++            r"([a-zA-Z0-9_ ]+): \[([a-zA-Z_ ]+)\]",
++            completion_str,
++        ]  # Signifies successful completion
++
++        while True:
++            match_id = self.target.expect(
++                self.console, test_patterns, timeout=10 * 60 * 60
++            )
++            if match_id == 0:
++                # A test group's result has been printed
++                matches = self.target.match(self.console)
++                group_name = matches[1].decode().strip()
++                status = matches[2].decode().strip()
++                self.logger.info(f"Test Group ({group_name}): {status}")
++            elif match_id == 1:
++                break
++
++    def test_acs(self):
++        """
++        The purpose of this test case is to detect any issues with the ACS
++        tests themselves. The intention is to fail only if there is an issue
++        running the tests, not if an ACS test fails
++        """
++        self.target.transition("on")
++
++        self.parse_log("ACS automated test suites run is completed.")
++
++        self.target.transition("off")
++        self.target.transition("on")
++
++        # Workaround to ensure the model syncs the log files to disk
++        self.target.sendline(self.console, r"sync /mnt")
++        self.target.expect(self.console, r"root@genericarm64:~#")
++
++        self.logger.info("Linux tests complete")
+diff --git a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_ir_acs.py b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_ir_acs.py
+deleted file mode 100644
+index 518d1aa2..00000000
+--- a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_ir_acs.py
++++ /dev/null
+@@ -1,37 +0,0 @@
+-from oeqa.runtime.case import OERuntimeTestCase
+-
+-
+-class SystemReadyACSTest(OERuntimeTestCase):
+-    def setUp(self):
+-        self.console = self.td.get('ARM_SYSTEMREADY_ACS_CONSOLE')
+-        self.assertNotEqual(self.console, '',
+-                            msg='ARM_SYSTEMREADY_ACS_CONSOLE is not set')
+-
+-    def test_acs(self):
+-        """
+-        The purpose of this test case is to detect any issues with the ACS
+-        tests themselves. The intention is to fail only if there is an issue
+-        running the tests, not if an ACS test fails
+-        """
+-        self.target.transition('on')
+-        # The tests finish on a root shell
+-        test_patterns = [r'([a-zA-Z0-9_ ]+): \[([a-zA-Z_ ]+)\]',
+-                         'ACS run is completed'] # Signifies successful completion
+-
+-        while True:
+-            match_id = self.target.expect(self.console, test_patterns,
+-                                          timeout=10*60*60)
+-            if match_id == 0:
+-                # A test group's result has been printed
+-                matches = self.target.match(self.console)
+-                group_name = matches[1].decode().strip()
+-                status = matches[2].decode().strip()
+-                self.logger.info(f'Test Group ({group_name}): {status}')
+-            elif match_id == 1:
+-                break
+-
+-        # Workaround to ensure the model syncs the log files to disk
+-        self.target.sendline(self.console, r'sync /mnt')
+-        self.target.expect(self.console, r'root@generic-arm64:~#')
+-
+-        self.logger.info('Linux tests complete')
+diff --git a/meta-arm-systemready/recipes-bsp/arm-systemready/arm-systemready-firmware.bb b/meta-arm-systemready/recipes-bsp/arm-systemready/arm-systemready-firmware.bb
+index 54ffc859..8a416f09 100644
+--- a/meta-arm-systemready/recipes-bsp/arm-systemready/arm-systemready-firmware.bb
++++ b/meta-arm-systemready/recipes-bsp/arm-systemready/arm-systemready-firmware.bb
+@@ -1,3 +1,9 @@
++#
++# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
++# affiliates <open-source-office@arm.com></text>
++#
++# SPDX-License-Identifier: MIT
++
+ SUMMARY = "Arm SystemReady Firmware Image"
+ DESCRIPTION = "This recipe ensures that all packages listed in \
+ ARM_SYSTEMREADY_FIRMWARE variable (set at machine conf) are deployed."
+diff --git a/meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-ir-acs.bb b/meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-devicetree-acs.bb
+similarity index 76%
+rename from meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-ir-acs.bb
+rename to meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-devicetree-acs.bb
+index 3558d4a0..f459b22d 100644
+--- a/meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-ir-acs.bb
++++ b/meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-devicetree-acs.bb
+@@ -1,5 +1,12 @@
+-SUMMARY = "Arm SystemReady IR ACS"
+-DESCRIPTION = "Arm SystemReady IR Architecture Compliance Suite prebuilt image"
++#
++# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
++# affiliates <open-source-office@arm.com></text>
++#
++# SPDX-License-Identifier: MIT
++require common/arm-systemready-version.inc
++
++SUMMARY = "Arm SystemReady Devicetree ACS"
++DESCRIPTION = "Arm SystemReady Devicetree Architecture Compliance Suite prebuilt image"
+ 
+ LICENSE = "AFL-2.1 & Apache-2.0 & BSD-2-Clause & BSD-2-Clause-Patent \
+            & BSD-3-Clause & BSD-4-Clause & bzip2-1.0.4 & bzip2-1.0.6 & CC-BY-SA-4.0 \
+@@ -8,6 +15,8 @@ LICENSE = "AFL-2.1 & Apache-2.0 & BSD-2-Clause & BSD-2-Clause-Patent \
+            & LGPL-2.0-only & LGPL-2.0-or-later & LGPL-2.1-only \
+            & LGPL-2.1-or-later & LGPL-3.0-only & MIT & MPL-2.0 & PD & PSF-2.0 \
+            & Python-2.0 & Unicode-DFS-2016 & Unicode-TOU & Zlib"
++# License files are in "layers/poky/meta/files/common-licenses".
++# nooelint: oelint.var.licenseremotefile
+ LIC_FILES_CHKSUM = "\
+ file://${COMMON_LICENSE_DIR}/AFL-2.1;md5=e40039b90e182a056bcd9ad3e47ddd71 \
+ file://${COMMON_LICENSE_DIR}/Apache-2.0;md5=89aea4e17d99a7cacdbeed46a0096b10 \
+@@ -43,20 +52,17 @@ IMAGE_CLASSES:remove = "license_image create-spdx-image-3.0"
+ 
+ COMPATIBLE_MACHINE = "(fvp-.+|.+-fvp)"
+ 
+-TEST_SUITES = "arm_systemready_ir_acs"
++TEST_SUITES = "arm_systemready_devicetree_acs"
++
++PV = "${PV_ACS}"
++IMAGE_FILENAME = "systemready-dt_acs_live_image.wic"
+ 
+-PV = "2.0.0"
+-PV_DATE = "23.03"
+-FULL_PV = "v${PV_DATE}_${PV}"
+-ARM_SYSTEMREADY_IR_ACS_BRANCH ?= "legacy_systemready"
+-IMAGE_FILENAME = "ir-acs-live-image-generic-arm64-${PV}.wic"
+-SRC_URI = " \
+-    https://github.com/ARM-software/arm-systemready/raw/${ARM_SYSTEMREADY_IR_ACS_BRANCH}/IR/prebuilt_images/${FULL_PV}/ir-acs-live-image-generic-arm64.wic.xz;name=acs-img;downloadfilename=${IMAGE_FILENAME}.xz \
+-    git://git.gitlab.arm.com/systemready/systemready-ir-template.git;protocol=https;nobranch=1;destsuffix=systemready-ir-template;name=sr-ir-template \
++SRC_URI = "\
++    https://github.com/ARM-software/arm-systemready/releases/download/${ARM_SYSTEMREADY_DEVICETREE_ACS_TAG}/${IMAGE_FILENAME}.xz;name=acs-img \
+ "
+-SRC_URI[acs-img.sha256sum] = "ea52f84dab44bde97de3e2d2224d883acaae35724dd8e2bdfb125de49040f9b3"
+-# Revision pointing to v2023.04 tag
+-SRCREV_sr-ir-template = "c714db178ddf72e5ae5017f15421095297d5bf0e"
++
++# Revision pointing to v25.10_DT_3.1.0 tag
++SRC_URI[acs-img.sha256sum] = "493eb4ebe1fbd30666ece47310b33a918443cd61385d3d68d5d1d334cd5f139e"
+ 
+ S = "${WORKDIR}/sources-unpack"
+ 
+diff --git a/meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-scripts-native.bb b/meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-scripts-native.bb
+deleted file mode 100644
+index ccc87ed2..00000000
+--- a/meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-scripts-native.bb
++++ /dev/null
+@@ -1,31 +0,0 @@
+-SUMMARY = "System Ready Scripts"
+-DESCRIPTION = "A collection of scripts to help with SystemReady compliance."
+-HOMEPAGE = "https://gitlab.arm.com/systemready/systemready-scripts"
+-
+-inherit native
+-
+-LICENSE = "BSD-3-Clause"
+-LIC_FILES_CHKSUM = "file://LICENSE;md5=85b7d439a311c22626c2e3f05daf628e"
+-
+-RDEPENDS:${PN} = "python3-packaging-native python3-pyyaml-native \
+-python3-chardet-native python3-requests-native python3-construct-native \
+-dtc-native python3-dtschema-wrapper-native"
+-
+-PV = "v2023.04"
+-S = "${WORKDIR}/git"
+-SRC_URI = "\
+-        git://git.gitlab.arm.com/systemready/systemready-scripts.git;protocol=https;nobranch=1 \
+-        file://0001-check-sr-results-Return-non-zero-exit-code-on-failur.patch \
+-        file://0002-check-sr-results-Device-tree-improvements.patch \
+-"
+-
+-# The SRCREV is at the v2023.04 tag
+-SRCREV  = "f8244ab8da09f9e6005ceff81ebb234f35a2a698"
+-
+-do_install() {
+-    install -d ${D}/${libdir}/systemready_scripts
+-    cp -r ${S}/* ${D}/${libdir}/systemready_scripts
+-}
+-
+-do_configure[noexec] = "1"
+-do_compile[noexec] = "1"
+diff --git a/meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-scripts/0001-check-sr-results-Return-non-zero-exit-code-on-failur.patch b/meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-scripts/0001-check-sr-results-Return-non-zero-exit-code-on-failur.patch
+deleted file mode 100644
+index 6a95881d..00000000
+--- a/meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-scripts/0001-check-sr-results-Return-non-zero-exit-code-on-failur.patch
++++ /dev/null
+@@ -1,37 +0,0 @@
+-From ad8f2826f6e2cefb630f7fc2c7c99857f224e109 Mon Sep 17 00:00:00 2001
+-From: Debbie Martin <Debbie.Martin@arm.com>
+-Date: Tue, 5 Sep 2023 21:37:46 +0100
+-Subject: [PATCH] check-sr-results: Return non-zero exit code on failure
+-
+-Return a non-zero exit code if there are any warnings or errors found.
+-
+-Upstream-Status: Pending
+-Signed-off-by: Debbie Martin <Debbie.Martin@arm.com>
+----
+- check-sr-results.py | 6 ++++++
+- 1 file changed, 6 insertions(+)
+-
+-diff --git a/check-sr-results.py b/check-sr-results.py
+-index 12b89cd..48658f0 100755
+---- a/check-sr-results.py
+-+++ b/check-sr-results.py
+-@@ -185,6 +185,9 @@ class Stats:
+-     def inc_error(self):
+-         self._inc('error')
+- 
+-+    def has_warnings_or_errors(self):
+-+        return self.data['warning'] or self.data['error']
+-+
+- 
+- # Download (possibly large) file from URL.
+- # We raise an exception in case of issue.
+-@@ -1519,3 +1522,6 @@ if __name__ == '__main__':
+-     if args.print_meta:
+-         print()
+-         print_meta()
+-+
+-+    if stats.has_warnings_or_errors():
+-+        exit(1)
+--- 
+-2.25.1
+-
+diff --git a/meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-scripts/0002-check-sr-results-Device-tree-improvements.patch b/meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-scripts/0002-check-sr-results-Device-tree-improvements.patch
+deleted file mode 100644
+index f76a03ad..00000000
+--- a/meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-scripts/0002-check-sr-results-Device-tree-improvements.patch
++++ /dev/null
+@@ -1,77 +0,0 @@
+-From 53ceb2d4167b05374678b966031b3d52fc5080a2 Mon Sep 17 00:00:00 2001
+-From: Debbie Martin <Debbie.Martin@arm.com>
+-Date: Fri, 29 Sep 2023 15:22:17 +0100
+-Subject: [PATCH] check-sr-results: Device tree improvements
+-
+-Make check-sr-results.py accept 'extra_compat' configuration for
+-devicetree files, and pass these in the compat list given to
+-dt-parser.py.
+-
+-Update dt-parser.py to parse the GCC version line in the dtb log.
+-
+-Upstream-Status: Pending
+-Signed-off-by: Debbie Martin <Debbie.Martin@arm.com>
+----
+- check-sr-results.py | 12 ++++++++++--
+- dt-parser.py        |  8 ++++++++
+- 2 files changed, 18 insertions(+), 2 deletions(-)
+-
+-diff --git a/check-sr-results.py b/check-sr-results.py
+-index 48658f0..a207a39 100755
+---- a/check-sr-results.py
+-+++ b/check-sr-results.py
+-@@ -598,7 +598,7 @@ def need_regen(filename, deps, margin=0):
+- # We run dtc and dt-validate to produce the log when needed.
+- # We add markers to the log, which will be ignored by dt-parser.py.
+- # We return a Stats object.
+--def check_devicetree(filename):
+-+def check_devicetree(filename, extra_compat=None):
+-     logging.debug(f"Check Devicetree `{filename}'")
+-     stats = Stats()
+-     log = f"{filename}.log"
+-@@ -644,6 +644,9 @@ def check_devicetree(filename):
+-     # We use the compatible strings extracted from Linux bindings to filter out
+-     # more false positive.
+-     compat = get_compat()
+-+    if extra_compat:
+-+        with open(compat, "a") as compat_file:
+-+            compat_file.write("\n".join(extra_compat))
+-     cp = run(f"{dt_parser} --compatibles '{compat}' '{log}'")
+-
+-     if cp.returncode:
+-@@ -930,7 +933,12 @@ def check_file(conffile, filename):
+-                 stats.add(check_uefi_capsule(filename))
+-
+-             if 'devicetree' in conffile:
+--                stats.add(check_devicetree(filename))
+-+                stats.add(
+-+                    check_devicetree(
+-+                        filename,
+-+                        extra_compat=conffile.get("extra_compat")
+-+                    )
+-+                )
+-
+-             if 'uefi-sniff' in conffile:
+-                 stats.add(check_uefi_sniff(filename))
+-diff --git a/dt-parser.py b/dt-parser.py
+-index 3eccd74..c1c0031 100755
+---- a/dt-parser.py
+-+++ b/dt-parser.py
+-@@ -181,6 +181,14 @@ def parse(filename):
+-                 }
+-                 continue
+-
+-+            # line [GCC <version>]
+-+            m = re.match(r'\[GCC [0-9\.]+\]', line)
+-+            if m:
+-+                logging.debug(
+-+                    f"line {i}: GCC version (`{line}')"
+-+                )
+-+                continue
+-+
+-             # If we could not parse the line we arrive here and complain.
+-             logging.warning(f"Unparsed line {i}: `{line}'")
+-
+---
+-2.25.1
+-
+diff --git a/meta-arm-systemready/recipes-test/arm-systemready-acs/edk2-test-parser-native.bb b/meta-arm-systemready/recipes-test/arm-systemready-acs/edk2-test-parser-native.bb
+deleted file mode 100644
+index ad93c41e..00000000
+--- a/meta-arm-systemready/recipes-test/arm-systemready-acs/edk2-test-parser-native.bb
++++ /dev/null
+@@ -1,26 +0,0 @@
+-SUMMARY = "EDK2 Test Parser"
+-DESCRIPTION = "EDK2 Test Parser for parsing the results of UEFI SCT tests"
+-HOMEPAGE = "https://gitlab.arm.com/systemready/edk2-test-parser"
+-
+-inherit native
+-
+-LICENSE = "BSD-2-Clause"
+-LIC_FILES_CHKSUM = "file://LICENSE;md5=c0550be4b3b9c0223efd0eaa70dc9085"
+-
+-RDEPENDS:${PN} = "python3-packaging-native python3-pyyaml-native \
+-                  python3-jsonschema-native"
+-
+-PV = "v2023.04"
+-S = "${WORKDIR}/git"
+-SRC_URI = "git://git.gitlab.arm.com/systemready/edk2-test-parser.git;protocol=https;nobranch=1"
+-
+-# The SRCREV is at the v2023.04 tag
+-SRCREV  = "e8cdb692592d2a152cb87cf4d9fbd7ba2ae8b405"
+-
+-do_install() {
+-    install -d ${D}/${libdir}/edk2_test_parser
+-    cp -r ${S}/* ${D}/${libdir}/edk2_test_parser
+-}
+-
+-do_configure[noexec] = "1"
+-do_compile[noexec] = "1"
+-- 
+2.43.0
+

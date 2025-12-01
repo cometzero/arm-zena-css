@@ -1,0 +1,75 @@
+From 0d264ce6470a5001e6c88839b4b07603dc80c44f Mon Sep 17 00:00:00 2001
+From: Debbie Horsfall <debbie.horsfall@arm.com>
+Date: Mon, 3 Nov 2025 15:22:46 +0000
+Subject: [PATCH] arm-systemready: Fix result extraction errors for Linux
+ distros
+
+OpenSUSE and Fedora unattended installations each had a runtime error
+in the testimage postfunc result extraction when creating the distro
+results folder. This was because of two aspects:
+1. The common SystemReady versions were not included meaning the host
+   distro results path was not defined.
+2. The check to see whether the distro test name was set (meaning the
+   results should be extracted) was incorrect and it was doing the
+   extraction incorrectly in the case of OpenSUSE and Fedora.
+
+Remove the common version inclusion from the Debian recipe because it
+isn't needed and will leed to duplicate inclusions warnings.
+
+Also add parted dependency properly for Debian as this was leading to
+a runtime error in some cases.
+
+Upstream-Status: Pending
+Signed-off-by: Debbie Horsfall <debbie.horsfall@arm.com>
+---
+ .../arm-systemready-linux-distros-debian.bb                | 1 -
+ .../arm-systemready-linux-distros-unattended.inc           | 7 ++++---
+ 2 files changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-debian.bb b/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-debian.bb
+index 347dd7a6..84f0b0a0 100644
+--- a/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-debian.bb
++++ b/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-debian.bb
+@@ -1,5 +1,4 @@
+ require arm-systemready-linux-distros.inc
+-require common/arm-systemready-version.inc
+ 
+ # The Debian project does not provide a license manifest for the distributed ISO images.
+ # The following list only contains the SPDX license identifiers found on the deb
+diff --git a/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-unattended.inc b/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-unattended.inc
+index 7df20dcc..88c8a985 100644
+--- a/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-unattended.inc
++++ b/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-unattended.inc
+@@ -40,13 +40,13 @@ repackiso() {
+ # We extract the distro installation test results to be passed to the ACS job
+ # via an intermediate directory under TOPDIR
+ 
+-DEPENDS += "parted-native"
++require common/arm-systemready-version.inc
+ 
+ DISTRO_RESULTS_HOST_TARGET_DIR = "${DISTRO_LOGS_DIR}/linux-${DISTRO_TEST_NAME}-${PV}"
+ DISTRO_RESULTS_WIC_SRC_DIR = "/home/user/os-logs/"
+ DISTRO_WIC_PATH = "${DEPLOY_DIR_IMAGE}/arm-systemready-linux-distros-${DISTRO_TEST_NAME}-${MACHINE}.wic"
+ extract_distro_test_results() {
+-    if [ -n DISTRO_TEST_NAME ]; then
++    if [ -n "${DISTRO_TEST_NAME}" ]; then
+         mkdir -p ${DISTRO_RESULTS_HOST_TARGET_DIR}
+         wic cp -e ${IMAGE_BASENAME} -v ${DEPLOY_DIR_IMAGE} \
+         ${DISTRO_WIC_PATH}:2${DISTRO_RESULTS_WIC_SRC_DIR} \
+@@ -57,10 +57,11 @@ extract_distro_test_results() {
+ }
+ 
+ do_testimage[postfuncs] += "extract_distro_test_results"
++do_testimage[depends] += "parted-native:do_populate_sysroot"
+ 
+ # Write the test data in IMAGE_POSTPROCESS_COMMAND
+ IMAGE_POSTPROCESS_COMMAND += "write_image_test_data; "
+ 
+ do_unpack[depends] += "cdrtools-native:do_populate_sysroot libarchive-native:do_populate_sysroot"
+ do_unpack[postfuncs] += "unpackiso modifyiso repackiso"
+-do_unpack[cleandirs] += "${EXTRACTED_ISO_TEMP_DIR} ${NEW_ISO_TEMP_DIR}"
+\ No newline at end of file
++do_unpack[cleandirs] += "${EXTRACTED_ISO_TEMP_DIR} ${NEW_ISO_TEMP_DIR}"
+-- 
+2.43.0
+

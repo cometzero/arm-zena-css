@@ -1,0 +1,62 @@
+From cf96f726da79c38503e1088b8c44cc53b4824195 Mon Sep 17 00:00:00 2001
+From: Debbie Horsfall <debbie.horsfall@arm.com>
+Date: Fri, 10 Oct 2025 15:47:33 +0100
+Subject: [PATCH] arm-systemready: Add distro results parsing
+
+To report SystemReady compliance, distro installations need
+to be tested and their results included in the ACS wic image.
+The distro test results are copied to the ACS wic image in a
+testimage prefunc and passed to analyze.py with the other ACS
+results.
+
+Upstream-Status: Pending
+Signed-off-by: Isaac Perry <Isaac.Perry@arm.com>
+Signed-off-by: Debbie Horsfall <Debbie.Horsfall@arm.com>
+---
+ .../classes/arm-systemready-acs.bbclass         | 17 +++++++++++++++++
+ meta-arm-systemready/lib/acs/analyze.py         |  1 +
+ 2 files changed, 18 insertions(+)
+
+diff --git a/meta-arm-systemready/classes/arm-systemready-acs.bbclass b/meta-arm-systemready/classes/arm-systemready-acs.bbclass
+index d5d5f797..e8adc9c2 100644
+--- a/meta-arm-systemready/classes/arm-systemready-acs.bbclass
++++ b/meta-arm-systemready/classes/arm-systemready-acs.bbclass
+@@ -38,6 +38,23 @@ IMGDEPLOYDIR = "${DEPLOYDIR}"
+ # Write the test data in IMAGE_POSTPROCESS_COMMAND
+ IMAGE_POSTPROCESS_COMMAND += "write_image_test_data; "
+ 
++# Create env file for wic cp
++# Place distro installation results onto the ACS wic image if they exist
++WIC_ENV_FILE = "${DEPLOYDIR}/${IMAGE_BASENAME}.env"
++
++modify_acs_image() {
++    cat > ${WIC_ENV_FILE} <<EOF
++WIC_SECTOR_SIZE="512"
++EOF
++    if [ -d ${DISTRO_LOGS_DIR} ]; then
++        wic cp -e ${IMAGE_BASENAME} -v ${DEPLOYDIR} ${DISTRO_LOGS_DIR}/ ${DEPLOY_DIR_IMAGE}/${IMAGE_NAME}.wic:1/acs_results_template/
++    fi
++}
++
++modify_acs_image[doc] = "Copy distro installation test results to the pre-built ACS image."
++
++do_testimage[prefuncs] += "modify_acs_image"
++
+ python do_deploy() {
+     deploydir = d.getVar('DEPLOYDIR')
+     suffix = d.getVar('IMAGE_DEPLOY_SUFFIX')
+diff --git a/meta-arm-systemready/lib/acs/analyze.py b/meta-arm-systemready/lib/acs/analyze.py
+index cddb20fd..1a577d26 100644
+--- a/meta-arm-systemready/lib/acs/analyze.py
++++ b/meta-arm-systemready/lib/acs/analyze.py
+@@ -102,6 +102,7 @@ def compare_with_baseline(acs_results_path,
+         "psci",
+         "read_write_check_blk_devices",
+         "sct",
++        "ethtool_test_linux-debian-12.8.0",
+         "pfdi"
+     ]
+ 
+-- 
+2.43.0
+

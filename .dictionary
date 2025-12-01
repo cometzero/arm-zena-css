@@ -4,12 +4,14 @@
 # SPDX-License-Identifier: MIT
 addpylib
 addtask
-ahci
+AHCI
 AMBA
+APDSU
 apitest
 ARMMMCI
 armv
 Asciinema
+autoboot
 automount
 baremetal
 basetools
@@ -109,6 +111,7 @@ kconf
 Kconfig
 kmachine
 KMETA
+kselftest
 KTYPE
 ktypes
 layerconf
@@ -152,13 +155,15 @@ opteesp
 orsource
 OSINDICATIONS
 patchdir
+PCCPUS
 periph
 PFDI
 PLTFM
 postfuncs
+poweroff
 POWERSAVE
-pregen
 prefuncs
+pregen
 psatest
 PSCI
 pseudodb
@@ -201,6 +206,7 @@ SRCREV
 srcuridomains
 srcurioptions
 SSTATE
+SSUFMU
 STOPTASKS
 suggestedvar
 sysconfdir

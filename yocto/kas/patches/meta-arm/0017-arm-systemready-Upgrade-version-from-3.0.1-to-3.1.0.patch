@@ -1,0 +1,59 @@
+From e1b54e30750d344237b364a0ebaf31564e98b96c Mon Sep 17 00:00:00 2001
+From: Debbie Horsfall <debbie.horsfall@arm.com>
+Date: Mon, 22 Sep 2025 16:16:56 +0100
+Subject: [PATCH] arm-systemready: Upgrade version from 3.0.1 to 3.1.0
+
+Upgrade the common definitions of the SystemReady ACS versions from
+v25.04_3.0.1 to v25.10_3.1.0.
+
+The sniff test utility was using the main branch of the ethtool
+test to incorporate the latest changes. Switch to using 3.1.
+
+Upstream-Status: Pending
+Signed-off-by: Debbie Horsfall <Debbie.Horsfall@arm.com>
+---
+ meta-arm-systemready/common/arm-systemready-version.inc  | 4 ++--
+ meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py | 5 +++--
+ 2 files changed, 5 insertions(+), 4 deletions(-)
+
+diff --git a/meta-arm-systemready/common/arm-systemready-version.inc b/meta-arm-systemready/common/arm-systemready-version.inc
+index 869d075c..3344b70b 100644
+--- a/meta-arm-systemready/common/arm-systemready-version.inc
++++ b/meta-arm-systemready/common/arm-systemready-version.inc
+@@ -2,7 +2,7 @@ SUMMARY = "Arm SystemReady Versions"
+ DESCRIPTION = "Arm SystemReady Version Definitions"
+ LICENSE = "MIT"
+ 
+-PV_ACS = "3.0.1"
+-PV_ACS_DATE = "25.04"
++PV_ACS = "3.1.0"
++PV_ACS_DATE = "25.10"
+ ARM_SYSTEMREADY_DEVICETREE_ACS_TAG ?= "v${PV_ACS_DATE}_DT_${PV_ACS}"
+ DISTRO_LOGS_DIR = "${TOPDIR}/acs_distros_results/os-logs"
+diff --git a/meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py b/meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py
+index 40d20505..85ccb347 100644
+--- a/meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py
++++ b/meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py
+@@ -34,6 +34,7 @@ class LinuxSniffUtils:
+ 
+         self._run_cmd('mkdir -p ~/os-logs', False, timeout=30)
+ 
++        script_url = f"https://github.com/ARM-software/arm-systemready/raw/{self.systemready_acs_tag}/SystemReady-devicetree-band/Yocto/meta-woden/recipes-acs/install-files/files/"
+         commands = [
+             ('update-ca-certificates', True),
+             ('dmesg', True),
+@@ -46,9 +47,9 @@ class LinuxSniffUtils:
+             ('efibootmgr', False),
+             ('cp -r /sys/firmware ~/firmware', True),
+             ('tar czf ~/sys-firmware.tar.gz ~/firmware', True),
+-            (f'curl -L -o read_write_check_blk_devices.py "https://github.com/ARM-software/arm-systemready/raw/{self.systemready_acs_tag}/SystemReady-devicetree-band/Yocto/meta-woden/recipes-acs/install-files/files/read_write_check_blk_devices.py"', False),
++            (f'curl -L -o read_write_check_blk_devices.py "{script_url}/read_write_check_blk_devices.py"', False),
+             ('python3 -u read_write_check_blk_devices.py | tee ~/boot_sources.log', False),
+-            ('curl -L "https://github.com/ARM-software/arm-systemready/raw/main/SystemReady-devicetree-band/Yocto/meta-woden/recipes-acs/install-files/files/ethtool-test.py" | sed \'s/"ip route get 8.8.8.8"/f"dhclient -r {intrf}; dhclient {intrf}; ip route get 8.8.8.8"/g\' > ethtool-test.py', False),
++            (f'curl -L "{script_url}/ethtool-test.py" | sed \'s/"ip route get 8.8.8.8"/f"dhclient -r {{intrf}}; dhclient {{intrf}}; ip route get 8.8.8.8"/g\' > ethtool-test.py', False),
+             ('python3 -u ethtool-test.py | tee ~/ethtool_test.log', True),
+             ('cp ~/sys-firmware.tar.gz ~/ethtool_test.log ~/boot_sources.log ~/os-logs/', False),
+             ('sync', False)
+-- 
+2.43.0
+

@@ -1,0 +1,36 @@
+From ec7d845b9fec262f3bd2ef24bd148aa1a170699a Mon Sep 17 00:00:00 2001
+From: Debbie Horsfall <debbie.horsfall@arm.com>
+Date: Fri, 10 Oct 2025 15:48:37 +0100
+Subject: [PATCH] arm-systemready: Add waiver file
+
+Add waiver file support. Allows the platform to supply a waiver
+JSON file within the list of platform files and this will be applied
+to the ACS run. Add one for RD-Aspen, to waive the failed ping test
+due to FVP limitation and failed MHU test due to MHUv3 not enabled
+in the kernel.
+
+Upstream-Status: Pending
+Signed-off-by: Shoraya Jain <Shoraya.Jain@arm.com>
+Signed-off-by: Debbie Horsfall <debbie.horsfall@arm.com>
+---
+ meta-arm-systemready/classes/arm-systemready-acs.bbclass | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/meta-arm-systemready/classes/arm-systemready-acs.bbclass b/meta-arm-systemready/classes/arm-systemready-acs.bbclass
+index e8adc9c2..ac78448f 100644
+--- a/meta-arm-systemready/classes/arm-systemready-acs.bbclass
++++ b/meta-arm-systemready/classes/arm-systemready-acs.bbclass
+@@ -49,6 +49,10 @@ EOF
+     if [ -d ${DISTRO_LOGS_DIR} ]; then
+         wic cp -e ${IMAGE_BASENAME} -v ${DEPLOYDIR} ${DISTRO_LOGS_DIR}/ ${DEPLOY_DIR_IMAGE}/${IMAGE_NAME}.wic:1/acs_results_template/
+     fi
++
++    if [ -f ${UNPACKDIR}/waiver.json ]; then
++        wic cp -e ${IMAGE_BASENAME} -v ${DEPLOYDIR} ${UNPACKDIR}/waiver.json ${DEPLOY_DIR_IMAGE}/${IMAGE_NAME}.wic:1/acs_tests/config/acs_waiver.json
++    fi
+ }
+ 
+ modify_acs_image[doc] = "Copy distro installation test results to the pre-built ACS image."
+-- 
+2.43.0
+

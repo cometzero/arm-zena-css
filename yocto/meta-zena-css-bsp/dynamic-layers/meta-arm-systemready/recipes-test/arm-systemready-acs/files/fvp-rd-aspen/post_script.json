@@ -1,0 +1,67 @@
+{
+    "test_results": [
+        {
+            "Test_suite": "post scripts checks",
+            "Test_suite_description": "Post script checks from post-script.log",
+            "subtests": [
+                {
+                    "sub_Test_Number": "1",
+                    "sub_Test_Description": "ERROR check_devicetree: 4 dt-parser error no schema with `/mnt/acs_results_template/acs_results/uefi/BsaDevTree.dtb.log'!",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 1,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "fail_reasons": [
+                            "N/A"
+                        ]
+                    }
+                },
+                {
+                    "sub_Test_Number": "2",
+                    "sub_Test_Description": "ERROR check_dir: `/mnt/acs_results_template/os-logs/' has too few entrie(s): 1 < 3",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 1,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "fail_reasons": [
+                            "N/A"
+                        ]
+                    }
+                },
+                {
+                    "sub_Test_Number": "3",
+                    "sub_Test_Description": "ERROR check_min_occurences: Not enough occurrences of /os-logs/linux-* (1 < 3)",
+                    "sub_test_result": {
+                        "PASSED": 0,
+                        "FAILED": 1,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "fail_reasons": [
+                            "N/A"
+                        ]
+                    }
+                }
+            ],
+            "test_suite_summary": {
+                "total_passed": 0,
+                "total_failed": 3,
+                "total_aborted": 0,
+                "total_skipped": 0,
+                "total_warnings": 0
+            }
+        }
+    ],
+    "suite_summary": {
+        "total_passed": 0,
+        "total_failed": 3,
+        "total_failed_with_waiver": 0,
+        "total_aborted": 0,
+        "total_skipped": 0,
+        "total_warnings": 0
+    }
+}

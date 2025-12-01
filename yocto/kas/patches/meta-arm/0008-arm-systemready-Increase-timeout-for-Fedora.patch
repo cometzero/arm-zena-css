@@ -1,0 +1,28 @@
+From e43a94b226c50f51281139a5388d68a156c75595 Mon Sep 17 00:00:00 2001
+From: Shivani Mundra <shivani.mundra@arm.com>
+Date: Thu, 10 Apr 2025 08:15:25 +0100
+Subject: [PATCH] arm-systemready: Increase timeout for Fedora
+
+Increase timeout for Fedora to resolve login
+timeout error and get the log-in prompt after FVP reboot.
+
+Upstream-Status: Inappropriate [Arm Automotive Solutions-specific]
+Signed-off-by: Shivani Mundra <shivani.mundra@arm.com>
+---
+ .../lib/oeqa/runtime/cases/arm_systemready_fedora_unattended.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_fedora_unattended.py b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_fedora_unattended.py
+index f607fb12..2c8c0e33 100644
+--- a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_fedora_unattended.py
++++ b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_fedora_unattended.py
+@@ -35,5 +35,5 @@ class SystemReadyFedoraUnattendedTest(OERuntimeTestCase):
+         self.target.sendline(self.console, 'yes')
+ 
+         # Waiting till the installation is finished.
+-        self.target.expect(self.console, r'.*login: ', timeout=(5 * 60 * 60))
++        self.target.expect(self.console, r'.*login: ', timeout=(10 * 60 * 60))
+         bb.plain('Installation status: Fedora installation finished successfully.')
+-- 
+2.34.1
+

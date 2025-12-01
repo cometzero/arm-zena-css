@@ -1,0 +1,32 @@
+From 81c5d2f917e374b1af5bb26e3cda9c76e9a71d54 Mon Sep 17 00:00:00 2001
+From: Shoraya Jain <shoraya.jain@arm.com>
+Date: Thu, 6 Nov 2025 17:36:07 +0000
+Subject: [PATCH] arm-systemready: Update baseline file name for SR ACS
+
+As the Debian version is updated to 13.0.0, the result JSON file
+from ACS tests is changed from ethtool_test_linux-debian-12.8.0
+to ethtool_test_linux-debian-13.0.0.
+This change has been updated for baseline comparison.
+
+Upstream-Status: Pending
+Signed-off-by: Shoraya Jain <shoraya.jain@arm.com>
+---
+ meta-arm-systemready/lib/acs/analyze.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/meta-arm-systemready/lib/acs/analyze.py b/meta-arm-systemready/lib/acs/analyze.py
+index 1a577d26..7a1bdc6c 100644
+--- a/meta-arm-systemready/lib/acs/analyze.py
++++ b/meta-arm-systemready/lib/acs/analyze.py
+@@ -102,7 +102,7 @@ def compare_with_baseline(acs_results_path,
+         "psci",
+         "read_write_check_blk_devices",
+         "sct",
+-        "ethtool_test_linux-debian-12.8.0",
++        "ethtool_test_linux-debian-13.0.0",
+         "pfdi"
+     ]
+ 
+-- 
+2.34.1
+

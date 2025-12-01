@@ -1,0 +1,144 @@
+From 92f26ba922145d4595b57f6b6cf01455ad657ead Mon Sep 17 00:00:00 2001
+From: Shoraya Jain <shoraya.jain@arm.com>
+Date: Mon, 27 Oct 2025 17:11:41 +0000
+Subject: [PATCH] arm-systemready: Debian distro version update to 13.0.0
+
+Update Debian version to 13.0.0
+Remove GRUB workaround as it is not required anymore.
+After updating to Debian 13.0.0, a new partition is added in distro
+wic image. ext4 partition is now on 3 instead of 2. This is updated
+to extract distro results from the wic image
+
+Upstream-Status: Pending
+Signed-off-by: Shoraya Jain <shoraya.jain@arm.com>
+---
+ .../arm_systemready_debian_unattended.py      | 25 +------------------
+ .../arm-systemready-linux-distros-debian.bb   | 11 +++++---
+ ...m-systemready-linux-distros-unattended.inc |  2 +-
+ .../unattended-boot-conf/Debian/preseed.cfg   | 13 +++-------
+ 4 files changed, 13 insertions(+), 38 deletions(-)
+
+diff --git a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_debian_unattended.py b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_debian_unattended.py
+index ab63b190..a673f2a9 100644
+--- a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_debian_unattended.py
++++ b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_debian_unattended.py
+@@ -35,32 +35,9 @@ class SystemReadyDebianUnattendedTest(OERuntimeTestCase):
+                            timeout=(7 * 60 * 60))
+         bb.plain('Installation status: Installing GRUB...')
+ 
+-        # Waiting to respond to the boot loader prompt error message.
+-        self.target.expect(self.console,
+-                           r'.*Press enter to continue',
+-                           timeout=(15 * 60))
+-        self.target.sendline(self.console, '')
+-
+-        self.target.expect(self.console,
+-                           r'.*Press enter to continue',
+-                           timeout=(60))
+-        self.target.sendline(self.console, '')
+-
+-        # Waiting to respond continue without bootloader to install
+-        # bootloader with the late script in preseed.cfg at the end.
+-        self.target.expect(self.console,
+-                           r'.*Continue without boot loader',
+-                           timeout=(2 * 60))
+-        self.target.sendline(self.console, '14')
+-
+-        self.target.expect(self.console,
+-                           r'.*Press enter to continue',
+-                           timeout=(60))
+-        self.target.sendline(self.console, '')
+-
+         self.target.expect(self.console,
+                            r'.*Finishing the installation',
+-                           timeout=(2 * 60))
++                           timeout=(20 * 60))
+         bb.plain('Installation status: Finishing the installation...')
+ 
+         # Waiting till the installation is finished.
+diff --git a/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-debian.bb b/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-debian.bb
+index 84f0b0a0..e533abb9 100644
+--- a/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-debian.bb
++++ b/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-debian.bb
+@@ -98,21 +98,24 @@ file://${COMMON_LICENSE_DIR}/OPL-1.0;md5=acdf1e4398bd93dc137e271c50316324 \
+ file://${COMMON_LICENSE_DIR}/PD;md5=b3597d12946881e13cb3b548d1173851 \
+ "
+ 
+-PV = "12.8.0"
++PV = "13.0.0"
+ DISTRO_TEST_NAME = "debian"
+ SRC_URI = "\
+-    https://cdimage.debian.org/mirror/cdimage/archive/12.8.0/arm64/iso-dvd/debian-12.8.0-arm64-DVD-1.iso;unpack=0;downloadfilename=${ISO_IMAGE_NAME}.iso;name=debian_iso_image \
++    https://cdimage.debian.org/mirror/cdimage/archive/13.0.0/arm64/iso-dvd/debian-13.0.0-arm64-DVD-1.iso;unpack=0;downloadfilename=${ISO_IMAGE_NAME}.iso;name=debian_iso_image \
+     file://unattended-boot-conf/Debian/preseed.cfg \
+     "
+-SRC_URI[debian_iso_image.sha256sum] = "8891fe48bb5a58ae54176eaa6440059bf852044d6b9ae77219e78f9ef8d65149"
++SRC_URI[debian_iso_image.sha256sum] = "8f54424c7af9a48959e6326fd8b616b34f360903110f946f0876fb4c6a5d63d8"
+ 
+ TEST_SUITES = "${@oe.utils.vartrue("DISTRO_UNATTENDED_INST_TESTS", "arm_systemready_debian_unattended", "", d)}"
+ 
+-ISO_LABEL = "${@oe.utils.vartrue("DISTRO_UNATTENDED_INST_TESTS", "debian-12.8.0-arm64-1", "", d)}"
++ISO_LABEL = "${@oe.utils.vartrue("DISTRO_UNATTENDED_INST_TESTS", "debian-13.0.0-arm64-1", "", d)}"
+ BOOT_CATALOG = "${@oe.utils.vartrue("DISTRO_UNATTENDED_INST_TESTS", "boot.catalog", "", d)}"
+ BOOT_IMAGE = "${@oe.utils.vartrue("DISTRO_UNATTENDED_INST_TESTS", "EFI/boot/bootaa64.efi", "", d)}"
+ EFI_IMAGE = "${@oe.utils.vartrue("DISTRO_UNATTENDED_INST_TESTS", "boot/grub/efi.img", "", d)}"
+ 
++# wic image partition number to extract distro test results
++PARTITION_NUM = "3"
++
+ modifyiso() {
+     UNATTENDED_CONF_DIR="${UNPACKDIR}/unattended-boot-conf/Debian"
+ 
+diff --git a/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-unattended.inc b/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-unattended.inc
+index 88c8a985..d4e8f704 100644
+--- a/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-unattended.inc
++++ b/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-unattended.inc
+@@ -49,7 +49,7 @@ extract_distro_test_results() {
+     if [ -n "${DISTRO_TEST_NAME}" ]; then
+         mkdir -p ${DISTRO_RESULTS_HOST_TARGET_DIR}
+         wic cp -e ${IMAGE_BASENAME} -v ${DEPLOY_DIR_IMAGE} \
+-        ${DISTRO_WIC_PATH}:2${DISTRO_RESULTS_WIC_SRC_DIR} \
++        ${DISTRO_WIC_PATH}:${PARTITION_NUM}${DISTRO_RESULTS_WIC_SRC_DIR} \
+         ${DISTRO_RESULTS_HOST_TARGET_DIR}/
+         cp ${WORKDIR}/testimage/default_log \
+         ${DISTRO_RESULTS_HOST_TARGET_DIR}/console.log
+diff --git a/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/files/unattended-boot-conf/Debian/preseed.cfg b/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/files/unattended-boot-conf/Debian/preseed.cfg
+index 3cba01c4..ed087b7d 100755
+--- a/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/files/unattended-boot-conf/Debian/preseed.cfg
++++ b/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/files/unattended-boot-conf/Debian/preseed.cfg
+@@ -37,8 +37,8 @@ d-i popularity-contest/participate boolean false
+ d-i pkgsel/run_tasksel boolean false
+ d-i pkgsel/upgrade select none
+ 
+-# Ensure the 'dbus' package is installed
+-d-i pkgsel/include string dbus
++# Ensure the required packages are installed
++d-i pkgsel/include string dbus python3 ca-certificates curl efibootmgr net-tools ethtool wget
+ 
+ # Set host and domain names
+ d-i netcfg/get_hostname string debtest
+@@ -63,19 +63,14 @@ d-i grub-installer/efi-directory string /boot/efi
+ # Handle errors automatically
+ d-i debian-installer/exit-on-error boolean true
+ 
+-# Late command to install GRUB and finalize boot setup
++# Late command to increase login timeout
+ d-i preseed/late_command string \
+-    mount /dev/vda1 /target/boot/efi || true; \
+-    in-target mkdir -p /boot/efi/EFI/boot || true; \
+-    in-target grub-install --target=arm64-efi --efi-directory=/boot/efi --bootloader-id=debian --removable || true; \
+-    in-target update-grub || true; \
+     in-target sh -c '\
+       if grep -q "^LOGIN_TIMEOUT" /etc/login.defs; then \
+         sed -i "s/^LOGIN_TIMEOUT.*/LOGIN_TIMEOUT 300/" /etc/login.defs; \
+       else \
+         echo "LOGIN_TIMEOUT 300" >> /etc/login.defs; \
+-      fi' && \
+-    umount /target/boot/efi || true
++      fi'
+ 
+ # Reboot after installation
+ d-i finish-install/reboot_in_progress note
+-- 
+2.34.1
+

@@ -1,0 +1,36 @@
+From 8993ebae9603c665f786eff60c0725184e35442e Mon Sep 17 00:00:00 2001
+From: Muhammad Hamza <muhammad.hamza@arm.com>
+Date: Fri, 19 Sep 2025 12:16:24 +0100
+Subject: [PATCH] arm-systemready/oeqa/utils: Fix boot sources test
+
+Boot sources in sniff tests are validated using an
+ACS block device test script. Fetching the script
+from source ends up in re-directs resulting in
+an empty script fetched. This in turn resulted in
+empty boot_sources.log file.
+
+This commit updated curl command to handle re-directs
+so that raw script is fetched from source.
+
+Upstream-Status: Pending [Not submitted to upstream yet]
+Signed-off-by: Muhammad Hamza <muhammad.hamza@arm.com>
+---
+ meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py b/meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py
+index 22f04659..dd60a117 100644
+--- a/meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py
++++ b/meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py
+@@ -46,7 +46,7 @@ class LinuxSniffUtils:
+             ('efibootmgr', False),
+             ('cp -r /sys/firmware ~/firmware', True),
+             ('tar czf ~/sys-firmware.tar.gz ~/firmware', True),
+-            (f'curl -o read_write_check_blk_devices.py "https://github.com/ARM-software/arm-systemready/raw/{self.systemready_acs_tag}/SystemReady-devicetree-band/Yocto/meta-woden/recipes-acs/install-files/files/read_write_check_blk_devices.py"', False),
++            (f'curl -L -o read_write_check_blk_devices.py "https://github.com/ARM-software/arm-systemready/raw/{self.systemready_acs_tag}/SystemReady-devicetree-band/Yocto/meta-woden/recipes-acs/install-files/files/read_write_check_blk_devices.py"', False),
+             ('python3 -u read_write_check_blk_devices.py | tee ~/boot_sources.log', False),
+             (f'curl -o ethtool-test.sh "https://gitlab.arm.com/systemready/systemready-scripts/-/raw/{self.systemready_acs_version}/ethtool-test.sh"', False),
+             ('chmod +x ethtool-test.sh', False),
+-- 
+2.39.5 (Apple Git-154)
+

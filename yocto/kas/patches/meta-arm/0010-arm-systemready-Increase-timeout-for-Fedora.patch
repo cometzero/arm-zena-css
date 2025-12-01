@@ -1,0 +1,29 @@
+From 2917ae8eaa633d215706d422fa54f9e1f874955b Mon Sep 17 00:00:00 2001
+From: Debbie Horsfall <debbie.horsfall@arm.com>
+Date: Wed, 18 Jun 2025 14:59:53 +0100
+Subject: [PATCH] arm-systemready: Increase timeout for Fedora installation
+
+Increase the timeout for the installation step on Fedora.
+
+Upstream-Status: Inappropriate [Arm Automotive Solutions-specific]
+Signed-off-by: Debbie Horsfall <debbie.horsfall@arm.com>
+---
+ .../lib/oeqa/runtime/cases/arm_systemready_fedora_unattended.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_fedora_unattended.py b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_fedora_unattended.py
+index f607fb12..4f6194fa 100644
+--- a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_fedora_unattended.py
++++ b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_fedora_unattended.py
+@@ -31,7 +31,7 @@ class SystemReadyFedoraUnattendedTest(OERuntimeTestCase):
+         # Waiting to respond to the boot loader prompt error message.
+         self.target.expect(self.console,
+                            'Please respond \'yes\' or \'no\': ',
+-                           timeout=(16 * 60 * 60))
++                           timeout=(20 * 60 * 60))
+         self.target.sendline(self.console, 'yes')
+ 
+         # Waiting till the installation is finished.
+-- 
+2.43.0
+
