@@ -1,0 +1,68 @@
+#
+# SPDX-FileCopyrightText: <text>Copyright 2023-2025 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+
+---
+header:
+  version: 16
+  includes:
+    - yocto/kas/secure-sign.yml
+env:
+  RD_ASPEN_PC_CPUS_COUNT:
+
+defaults:
+  repos:
+    branch: walnascar
+
+repos:
+  poky:
+    url: https://git.yoctoproject.org/poky
+    path: layers/poky
+    layers:
+      meta:
+      meta-poky:
+    patches:
+      0001-scripts-wic-fix-calling-wic-ls-cp-rm-write-hung-in-b.patch:
+        repo: zena-css-bsp
+        path: "yocto/kas/patches/poky/\
+          0001-scripts-wic-fix-calling-wic-ls-cp-rm-write-hung-in-b.patch"
+
+  meta-openembedded:
+    url: https://git.openembedded.org/meta-openembedded
+    path: layers/meta-openembedded
+    layers:
+      meta-oe:
+
+overrides:
+  repos:
+    # Cassini pinned below layers to older version
+    # Pin them to newer versions
+    meta-virtualization:
+      commit: 898239e810acbb7db93299f20deec8afe434f11b
+    meta-security:
+      commit: 1f7eeb8e84811fa79b98f236ade42dc52d44cfc6
+    meta-openembedded:
+      commit: 80ab58cc404959ae2f0e8b2e68935b3bfd8e8cfe
+    meta-secure-core:
+      commit: 243281acbb4d3839b80b795030a7f4900e254735
+    meta-arm:
+      commit: 21894cc2ea3197e6bfc1a56d889f757a09dc8b31
+    meta-clang:
+      commit: 003cba92e982bdd565a6889f28799f8bba14957e
+    # Pin poky to version pinned by meta-cassini
+    poky:
+      commit: a704e5171ce4f87e27408934b593e5a186ac1960
+
+local_conf_header:
+  diskmon: |
+    BB_DISKMON_DIRS = "\
+      STOPTASKS,${TMPDIR},1G,100K \
+      STOPTASKS,${DL_DIR},1G,100K \
+      STOPTASKS,${SSTATE_DIR},1G,100K \
+      STOPTASKS,/tmp,100M,100K \
+      HALT,${TMPDIR},100M,1K \
+      HALT,${DL_DIR},100M,1K \
+      HALT,${SSTATE_DIR},100M,1K \
+      HALT,/tmp,10M,1K"

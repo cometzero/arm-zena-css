@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+
+mainmenu "Zena CSS Build Config"
+
+config ARM_FVP_EULA_ACCEPT_CHOICE
+    bool "Accept the END USER LICENSE AGREEMENT FOR ARM ECOSYSTEM MODELS"
+    default n
+    help
+      Please refer to "https://developer.arm.com/downloads/-/arm-ecosystem-fvps/eula"
+
+config KAS_INCLUDE_BSP
+    string
+    default "yocto/kas/zena-css-bsp.yml"
+
+if ARM_FVP_EULA_ACCEPT_CHOICE
+
+config ARM_FVP_EULA_ACCEPT
+    string
+    default "1"
+
+orsource "../*/extension.Kconfig"
+
+endif
