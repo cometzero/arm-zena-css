@@ -1,0 +1,118 @@
+#
+# SPDX-FileCopyrightText: <text>Copyright 2024-2025 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+
+inherit pv-tracker
+
+# cSpell:disable-next-line
+# renovate: name=fvp-rd-aspen/trusted-firmware-a url=https://review.trustedfirmware.org/TF-A/trusted-firmware-a branch=master
+SRCREV_tfa = "6251d6ed1ffa7080edc55fa75f525e19ecf5edbd"
+PV = "2.13.0+git${SRCPV}"
+# cSpell:disable-next-line
+SRCBRANCH = "master"
+
+# This also recursively clones TF-A with Submodules1
+SRC_GIT_CLONE_OPTS = "gitsm"
+
+LIC_FILES_CHKSUM = "file://docs/license.rst;md5=6ed7bace7b0bc63021c6eba7b524039e"
+
+SRCREV_mbedtls = "e185d7fd85499c8ce5ca2a54f5cf8fe7dbe3f8df"
+
+# cSpell:disable
+SRC_URI:remove = " \
+    file://0001-fix-zynqmp-handle-secure-SGI-at-EL1-for-OP-TEE.patch \
+    file://0001-qemu_measured_boot.c-ignore-TPM-error-and-continue-w.patch \
+"
+# cSpell:enable
+
+FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
+
+# cSpell:disable
+SRC_URI:append = " \
+    file://0001-feat-rdaspen-enable-measured-boot.patch \
+    file://0002-feat-pfdi-add-platform-fault-detection-interface-dri.patch \
+    file://0003-feat-pfdi-introduce-SMC-service-handlers-for-PFDI.patch \
+    file://0004-feat-pfdi-add-default-force-error-handler-and-pfdi-f.patch \
+    file://0005-feat-rdaspen-Integrate-Platform-Fault-Detection-Inte.patch \
+    file://0006-feat-pfdi-Add-support-to-get-OoR-PFDI-tests-results.patch \
+    file://0007-feat-pfdi-Run-OoR-PFDI-tests-on-primary-core.patch \
+    file://0008-feat-pfdi-Trigger-secondary-cores-PFDI-tests-from-pr.patch \
+    file://0009-feat-aspen-Prevent-secondary-core-boot-if-OoR-PFDI-t.patch \
+    file://0010-feat-rdaspen-ras-RAS-intr-handling-for-PC-CPU.patch \
+    file://0011-feat-rdaspen-Enable-generic-timer.patch \
+    file://0012-feat-rdaspen-Asm-helpers-RAS-CPU.patch \
+    file://0013-rdaspen-ras-sync-Add-AP-side-RAS-sync-and-clear.patch \
+    file://0014-feat-rdaspen-Add-SBIST-related-Definitions.patch \
+    file://0015-feat-rdaspen-Add-SBISTC-handling-for-PFDI-FORCE_ERRO.patch \
+    file://0016-feat-pfdi-Add-post_run-hook.patch \
+    file://0017-feat-pfdi_monitor-Introduce-SCMI-PFDI-Monitor.patch \
+    file://0018-feat-arm-allow-shared-RAM-size-to-be-configured-by-p.patch \
+    file://0019-feat-rdaspen-Enable-SCMI-PFDI-Monitor.patch \
+    file://0020-feat-rdaspen-Add-implementation-of-Transient-Fault-P.patch \
+    file://0021-fix-pfdi-Align-parameter-validation-with-latest-PFDI.patch \
+    file://0022-fix-rdaspen-Use-standard-format-for-psci-power-state.patch \
+    file://0023-feat-rdaspen-fdts-add-support-for-cpu-idle-states.patch \
+    file://0024-feat-pfdi-add-stub-implementation-of-firmware-check.patch \
+    file://0025-fix-pfdi-align-with-PFDI-beta-specification.patch \
+    file://0026-fdts-rdaspen-enable-DVFS-for-AP-cores.patch \
+    file://0027-fix-pfdi-Add-wait-for-secondaries-to-reach-AFF_STATE.patch \
+    file://0028-fix-rdaspen-Update-AP-SI-CL0-MHUv3-base-addr-handlin.patch \
+    file://0029-fdts-rdaspen-Fix-names-and-properties-for-DVFS-in-de.patch \
+    file://0030-fix-rdaspen-Use-the-correct-timer-frame.patch \
+    file://0031-fix-pfdi-Align-with-PFDI-beta-specification.patch \
+    file://0032-fix-rdaspen-Configure-PFDI-source-to-avoid-patching-.patch \
+    file://0033-feat-rdaspen-ras-add-buffer-in-device-tree-and-set-i.patch \
+    file://0034-feat-rdaspen-ras-generate-CPER-at-TF-A-EL3.patch \
+    file://0035-feat-rdaspen-ras-dump-the-CPER-buffer-contents.patch \
+    file://0036-feat-rdaspen-copy-fwu-metadata-to-bl33-dram.patch \
+    file://0037-fix-rdaspen-workaround-data-write-issue-with-mmu-cac.patch \
+    file://0038-refac-rdaspen-ras-remove-mhu-sync.patch \
+    file://0039-feat-rdaspen-add-support-for-AP-GIC-multiview.patch \
+"
+# cSpell:enable
+
+# TF-A build needs BL32 (OP-TEE) binary as an input parameter. So OP-TEE needs
+# to be built first.
+DEPENDS += "optee-os"
+
+COMPATIBLE_MACHINE           = "fvp-rd-aspen"
+TFA_BUILD_TARGET             = "bl2 fip"
+TFA_INSTALL_TARGET           = "bl2 fip"
+TFA_DEBUG                    = "1"
+TFA_UBOOT                    = "1"
+TFA_SPD                      = "spmd"
+TFA_SPMD_SPM_AT_SEL2         = "0"
+TFA_MBEDTLS                  = "1"
+#  This can only be enabled for testing RAS injections.
+#  This allows NS to access certain registers which shouldn't be allowed by NS
+TFA_EINJ                    ?= "1"
+#  Default value is 40 which is INFO level
+TFA_LOG_LEVEL               ?= "40"
+
+EXTRA_OEMAKE:append = " \
+    PLATFORM_CORE_COUNT=${RD_ASPEN_PC_CPUS_COUNT} \
+    BL32=${RECIPE_SYSROOT}/${nonarch_base_libdir}/firmware/tee-pager_v2.bin \
+    MEASURED_BOOT=1 \
+    TRUSTED_BOARD_BOOT=1 \
+    GENERATE_COT=1 \
+    COT=tbbr \
+    ${@'FAULT_INJECTION_SUPPORT=${TFA_EINJ}' if d.getVar('TFA_EINJ') else ''} \
+    ${@'LOG_LEVEL=${TFA_LOG_LEVEL}' if d.getVar('TFA_LOG_LEVEL') else ''} \
+    ARM_ROTPK_LOCATION=devel_rsa \
+    ARM_ROTPK_LOCATION_ID=ARM_ROTPK_DEVEL_RSA_ID \
+    ROT_KEY=plat/arm/board/common/rotpk/arm_rotprivk_rsa.pem \
+    PFDI_SUPPORT="${PFDI_SUPPORT}" \
+    SCMI_PFDI_MONITOR="${PFDI_SUPPORT}" \
+    ARM_GPT_SUPPORT=1 \
+    NR_OF_FW_BANKS=2 \
+    NR_OF_IMAGES_IN_FW_BANK=${NR_IMAGES_PER_FWU_BANK} \
+    PSA_FWU_SUPPORT=1 \
+"
+
+# If GENERATE_COT is set, then tf-a will try to use local poetry install
+# to run the python cot-dt2c command. Disable the local poetry and use
+# the provided cot-dt2c.
+EXTRA_OEMAKE += "host-poetry="
+DEPENDS += "cot-dt2c-native"

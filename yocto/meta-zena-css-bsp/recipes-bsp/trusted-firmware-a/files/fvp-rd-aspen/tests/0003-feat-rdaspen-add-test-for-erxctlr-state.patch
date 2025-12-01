@@ -1,0 +1,122 @@
+From cf121114229f2ce22d26981861d9a7278f817506 Mon Sep 17 00:00:00 2001
+From: Ahmed Azeem <ahmed.azeem@arm.com>
+Date: Thu, 25 Sep 2025 13:57:20 +0100
+Subject: [PATCH] feat(rdaspen): add test for erxctlr state
+
+This introduces a test to check the state of ERXCTLR
+which is set by BL31 in RDAspen TF-A port, validating
+that Firmware First Handling features, and
+Transient Fault Protection are enabled.
+
+Upstream-Status: Pending
+Signed-off-by: Ahmed Azeem <ahmed.azeem@arm.com>
+---
+ .../ras/include/rdaspen_cpu_ras_helpers.h     |  1 +
+ .../rdaspen/test_rdaspen_check_erxctlr.c      | 25 +++++++++++++++++++
+ .../rdaspen/test_rdaspen_cpu_ras.c            |  4 ---
+ .../rdaspen/test_rdaspen_cpu_uc_ras.c         |  4 ---
+ tftf/tests/tests-rdaspen.mk                   |  1 +
+ tftf/tests/tests-rdaspen.xml                  |  1 +
+ 6 files changed, 28 insertions(+), 8 deletions(-)
+ create mode 100644 tftf/tests/plat/arm/automotive_rd/rdaspen/test_rdaspen_check_erxctlr.c
+
+diff --git a/plat/arm/automotive_rd/rdaspen/ras/include/rdaspen_cpu_ras_helpers.h b/plat/arm/automotive_rd/rdaspen/ras/include/rdaspen_cpu_ras_helpers.h
+index a17d07f..bce0ab9 100644
+--- a/plat/arm/automotive_rd/rdaspen/ras/include/rdaspen_cpu_ras_helpers.h
++++ b/plat/arm/automotive_rd/rdaspen/ras/include/rdaspen_cpu_ras_helpers.h
+@@ -17,6 +17,7 @@
+ #define ERX_CTRL_CFI_ENABLE			U(1UL << 8)
+ #define ERX_CTRL_FI_ENABLE			U(1UL << 3)
+ #define ERX_CTRL_ED_ENABLE			U(1UL << 0)
++#define ERX_CTRL_TFPEN_ENABLE			U(1UL << 33)
+ 
+ uint64_t read_cpu_pfg_feature_register(void);
+ void enable_cpu_pfg_cdn_register();
+diff --git a/tftf/tests/plat/arm/automotive_rd/rdaspen/test_rdaspen_check_erxctlr.c b/tftf/tests/plat/arm/automotive_rd/rdaspen/test_rdaspen_check_erxctlr.c
+new file mode 100644
+index 0000000..af9cbde
+--- /dev/null
++++ b/tftf/tests/plat/arm/automotive_rd/rdaspen/test_rdaspen_check_erxctlr.c
+@@ -0,0 +1,25 @@
++/*
++ * Copyright (c) 2025, Arm Limited. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include <debug.h>
++#include <tftf_lib.h>
++#include <rdaspen_cpu_ras_helpers.h>
++
++test_result_t test_check_erxctlr(void)
++{
++	test_result_t result = TEST_RESULT_FAIL;
++	uint64_t erxctrl_el1;
++
++	erxctrl_el1 = read_erxctlr_el1();
++	/* This checks if the ERX CTLR is configured correctly */
++	if ( erxctrl_el1 & (ERX_CTRL_CFI_ENABLE | ERX_CTRL_FI_ENABLE |
++	    ERX_CTRL_ED_ENABLE | ERX_CTRL_TFPEN_ENABLE ) ) {
++		result = TEST_RESULT_SUCCESS;
++	}
++
++	return result;
++}
++
+diff --git a/tftf/tests/plat/arm/automotive_rd/rdaspen/test_rdaspen_cpu_ras.c b/tftf/tests/plat/arm/automotive_rd/rdaspen/test_rdaspen_cpu_ras.c
+index 2899955..2ce3171 100644
+--- a/tftf/tests/plat/arm/automotive_rd/rdaspen/test_rdaspen_cpu_ras.c
++++ b/tftf/tests/plat/arm/automotive_rd/rdaspen/test_rdaspen_cpu_ras.c
+@@ -26,10 +26,6 @@ test_result_t test_cpu_ras_ce(void)
+ 	/* Select Error Record 1, Error record 0 is for the DSU */
+ 	write_errselr_el1(1);
+ 
+-	/* Enable FHI, CFI and allow Errors to generate interrupts */
+-	write_erxctlr_el1(ERX_CTRL_CFI_ENABLE | ERX_CTRL_FI_ENABLE |
+-			  ERX_CTRL_ED_ENABLE);
+-
+ 	/* Clear PFG control register */
+ 	clear_cpu_pfg_ctrl_register();
+ 
+diff --git a/tftf/tests/plat/arm/automotive_rd/rdaspen/test_rdaspen_cpu_uc_ras.c b/tftf/tests/plat/arm/automotive_rd/rdaspen/test_rdaspen_cpu_uc_ras.c
+index 9f234ed..282b6fb 100644
+--- a/tftf/tests/plat/arm/automotive_rd/rdaspen/test_rdaspen_cpu_uc_ras.c
++++ b/tftf/tests/plat/arm/automotive_rd/rdaspen/test_rdaspen_cpu_uc_ras.c
+@@ -15,10 +15,6 @@ test_result_t test_cpu_ras_uc(void)
+ 	/* Select Error Record 1, Error record 0 is for the DSU */
+ 	write_errselr_el1(1);
+ 
+-	/* Enable FHI, CFI and allow Errors to generate interrupts */
+-	write_erxctlr_el1(ERX_CTRL_CFI_ENABLE | ERX_CTRL_FI_ENABLE |
+-			  ERX_CTRL_ED_ENABLE);
+-
+ 	/* Clear PFG control register */
+ 	clear_cpu_pfg_ctrl_register();
+ 
+diff --git a/tftf/tests/tests-rdaspen.mk b/tftf/tests/tests-rdaspen.mk
+index 3324b48..302d0b1 100644
+--- a/tftf/tests/tests-rdaspen.mk
++++ b/tftf/tests/tests-rdaspen.mk
+@@ -6,6 +6,7 @@
+ 
+ TESTS_SOURCES	+=						\
+ 	$(addprefix tftf/tests/plat/arm/automotive_rd/rdaspen/,	\
++		test_rdaspen_check_erxctlr.c			\
+ 		test_rdaspen_cpu_ras.c				\
+ 	)
+ 
+diff --git a/tftf/tests/tests-rdaspen.xml b/tftf/tests/tests-rdaspen.xml
+index 38b65bc..b499b4c 100644
+--- a/tftf/tests/tests-rdaspen.xml
++++ b/tftf/tests/tests-rdaspen.xml
+@@ -8,6 +8,7 @@
+ 
+ <testsuites>
+   <testsuite name="RDAspen Tests" description="RDAspen platform test code">
++     <testcase name="AP CPU Check ERXCTLR state" function="test_check_erxctlr" />
+      <testcase name="AP CPU RAS Test CE" function="test_cpu_ras_ce" />
+      <testcase name="AP CPU RAS Test DE" function="test_cpu_ras_de" />
+   </testsuite>
+-- 
+2.34.1
+

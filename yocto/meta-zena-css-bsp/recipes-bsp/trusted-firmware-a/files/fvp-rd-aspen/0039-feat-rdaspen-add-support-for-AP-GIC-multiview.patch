@@ -1,0 +1,153 @@
+From 5342f3367900a7fc872c3711b0c6ede58c91ac34 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Thu, 9 Oct 2025 13:20:09 +0100
+Subject: [PATCH] feat(rdaspen): add support for AP GIC multiview
+
+1- Remove the second ITS node from device tree as the platform
+has only one node.
+2- Fix the GIC addresses after the removal of the second ITS node.
+3- The non-secure OS is only allowed to use GIC view 1. Change
+the GIC addresses used.
+4- GIC redistributors have to be defined individually as the
+TYPER_LAST bit is always 1 for views other than view 0.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ fdts/rdaspen.dts                              | 32 ++++++++++++-------
+ .../platform/rdaspen/include/platform_def.h   | 24 ++++++++++++--
+ .../platform/rdaspen/rdaspen_bl31_setup.c     | 24 +++++++++++++-
+ 3 files changed, 66 insertions(+), 14 deletions(-)
+
+diff --git a/fdts/rdaspen.dts b/fdts/rdaspen.dts
+index 8b91d204a..b495e04d7 100644
+--- a/fdts/rdaspen.dts
++++ b/fdts/rdaspen.dts
+@@ -123,10 +123,26 @@
+ 			};
+ 		};
+ 
+-		gic: interrupt-controller@20000000 {
++		gic: interrupt-controller@20800000 {
+ 			compatible = "arm,gic-v3";
+-			reg = <0x0 0x20000000 0x0 0x10000>,    /* GICD */
+-			      <0x0 0x200c0000 0x0 0x400000>;   /* 16 * GICR */
++			#redistributor-regions = <16>;
++			reg = <0x0 0x20800000 0x0 0x10000>,    /* GICD */
++			      <0x0 0x20880000 0x0 0x40000>,    /* 16 * GICR */
++			      <0x0 0x208c0000 0x0 0x40000>,
++			      <0x0 0x20900000 0x0 0x40000>,
++			      <0x0 0x20940000 0x0 0x40000>,
++			      <0x0 0x20980000 0x0 0x40000>,
++			      <0x0 0x209c0000 0x0 0x40000>,
++			      <0x0 0x20a00000 0x0 0x40000>,
++			      <0x0 0x20a40000 0x0 0x40000>,
++			      <0x0 0x20a80000 0x0 0x40000>,
++			      <0x0 0x20ac0000 0x0 0x40000>,
++			      <0x0 0x20b00000 0x0 0x40000>,
++			      <0x0 0x20b40000 0x0 0x40000>,
++			      <0x0 0x20b80000 0x0 0x40000>,
++			      <0x0 0x20bc0000 0x0 0x40000>,
++			      <0x0 0x20c00000 0x0 0x40000>,
++			      <0x0 0x20c40000 0x0 0x40000>;
+ 			#interrupt-cells = <3>;
+ 			#address-cells = <2>;
+ 			#size-cells = <2>;
+@@ -134,15 +150,9 @@
+ 			interrupt-controller;
+ 			interrupts = <GIC_PPI 9 IRQ_TYPE_LEVEL_HIGH>;
+ 
+-			its1: msi-controller@20040000 {
++			its1: msi-controller@20840000 {
+ 				compatible = "arm,gic-v3-its";
+-				reg = <0x0 0x20040000 0x0 0x40000>;
+-				msi-controller;
+-				#msi-cells = <1>;
+-			};
+-			its2: msi-controller@20080000 {
+-				compatible = "arm,gic-v3-its";
+-				reg = <0x0 0x20080000 0x0 0x40000>;
++				reg = <0x0 0x20840000 0x0 0x40000>;
+ 				msi-controller;
+ 				#msi-cells = <1>;
+ 			};
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+index 07fcbf61f..2e659363b 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+@@ -133,8 +133,28 @@
+ #define PLAT_PHY_ADDR_SPACE_SIZE		SZ_256T
+ #define PLAT_VIRT_ADDR_SPACE_SIZE		SZ_256T
+ 
+-#define PLAT_ARM_GICD_BASE			UL(0x20000000)
+-#define PLAT_ARM_GICR_BASE			UL(0x200C0000)
++#define PLAT_ARM_GICD_BASE			UL(0x20800000)
++#define PLAT_ARM_GICR_BASE			UL(0x20880000)
++#define GICR_SIZE                 		0x40000
++
++/* GIC redistributors */
++#define GICR_BASE_VIEW0_0_0       		PLAT_ARM_GICR_BASE
++#define GICR_BASE_VIEW0_0_1       		(GICR_BASE_VIEW0_0_0 + GICR_SIZE)
++#define GICR_BASE_VIEW0_0_2       		(GICR_BASE_VIEW0_0_1 + GICR_SIZE)
++#define GICR_BASE_VIEW0_0_3       		(GICR_BASE_VIEW0_0_2 + GICR_SIZE)
++#define GICR_BASE_VIEW0_1_0       		(GICR_BASE_VIEW0_0_3 + GICR_SIZE)
++#define GICR_BASE_VIEW0_1_1       		(GICR_BASE_VIEW0_1_0 + GICR_SIZE)
++#define GICR_BASE_VIEW0_1_2       		(GICR_BASE_VIEW0_1_1 + GICR_SIZE)
++#define GICR_BASE_VIEW0_1_3       		(GICR_BASE_VIEW0_1_2 + GICR_SIZE)
++#define GICR_BASE_VIEW0_2_0       		(GICR_BASE_VIEW0_1_3 + GICR_SIZE)
++#define GICR_BASE_VIEW0_2_1       		(GICR_BASE_VIEW0_2_0 + GICR_SIZE)
++#define GICR_BASE_VIEW0_2_2      		(GICR_BASE_VIEW0_2_1 + GICR_SIZE)
++#define GICR_BASE_VIEW0_2_3       		(GICR_BASE_VIEW0_2_2 + GICR_SIZE)
++#define GICR_BASE_VIEW0_3_0       		(GICR_BASE_VIEW0_2_3 + GICR_SIZE)
++#define GICR_BASE_VIEW0_3_1       		(GICR_BASE_VIEW0_3_0 + GICR_SIZE)
++#define GICR_BASE_VIEW0_3_2       		(GICR_BASE_VIEW0_3_1 + GICR_SIZE)
++#define GICR_BASE_VIEW0_3_3       		(GICR_BASE_VIEW0_3_2 + GICR_SIZE)
++
+ #define PLAT_ARM_G1S_IRQ_PROPS(grp)		CSS_G1S_IRQ_PROPS(grp)
+ #define PLAT_ARM_G0_IRQ_PROPS(grp)		ARM_G0_IRQ_PROPS(grp)
+ 
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
+index 04e076dd6..42c45c81b 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
+@@ -61,6 +61,28 @@ static scmi_channel_plat_info_t plat_rd_scmi_pfdi_monitor_info[] = {
+ };
+ #endif
+ 
++#if USE_GIC_DRIVER == 3
++static const uintptr_t rdaspen_gicr_base_addrs[] = {
++	GICR_BASE_VIEW0_0_0,
++	GICR_BASE_VIEW0_0_1,
++	GICR_BASE_VIEW0_0_2,
++	GICR_BASE_VIEW0_0_3,
++	GICR_BASE_VIEW0_1_0,
++	GICR_BASE_VIEW0_1_1,
++	GICR_BASE_VIEW0_1_2,
++	GICR_BASE_VIEW0_1_3,
++	GICR_BASE_VIEW0_2_0,
++	GICR_BASE_VIEW0_2_1,
++	GICR_BASE_VIEW0_2_2,
++	GICR_BASE_VIEW0_2_3,
++	GICR_BASE_VIEW0_3_0,
++	GICR_BASE_VIEW0_3_1,
++	GICR_BASE_VIEW0_3_2,
++	GICR_BASE_VIEW0_3_3,
++	0U				/* Zero Termination */
++};
++#endif
++
+ scmi_channel_plat_info_t *plat_css_get_scmi_info(unsigned int channel_id)
+ {
+ 	assert(channel_id == 0U);
+@@ -114,7 +136,7 @@ void bl31_platform_setup(void)
+ {
+ 	arm_bl31_platform_setup();
+ #if USE_GIC_DRIVER == 3
+-	gic_set_gicr_frames(arm_gicr_base_addrs);
++	gic_set_gicr_frames(rdaspen_gicr_base_addrs);
+ #endif
+ 	generic_delay_timer_init();
+ 	rdaspen_ras_init_per_cpu();
+-- 
+2.34.1
+

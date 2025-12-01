@@ -102,14 +102,17 @@ machineoverrides
 mainmenu
 makeareadme
 mandatoryvar
+MBEDTLS
 modsign
 multilineident
 noanonpython
 nodistro
+nonarch
 nooelint
 OECMAKE
 OEFVP
 oelint
+OEMAKE
 oeqa
 openembedded
 optee

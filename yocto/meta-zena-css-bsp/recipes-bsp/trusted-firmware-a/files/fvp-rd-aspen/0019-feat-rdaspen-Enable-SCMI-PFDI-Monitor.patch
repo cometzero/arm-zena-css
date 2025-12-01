@@ -1,0 +1,161 @@
+From 281ab3c5945aaacaf851c4ed5b5bdc56599ee5b4 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Tue, 22 Apr 2025 10:43:07 +0100
+Subject: [PATCH] feat(rdaspen): Enable SCMI PFDI Monitor
+
+Configure the channels required for SCMI PFDI monitor including
+the shared memory and MHUv3 channels.
+
+Also increase the size of shared SRAM between the primary compute
+and Safety Island to 8KB to accommodate the memory required for
+the SCMI PFDI monitor communication where each core requires
+at least 32 bytes.
+
+Note: The extra 4KB are not fully utilized at the moment, but the
+region needs to be 4KB aligned to meet memory mapping constraints.
+
+Monitor length size is kept at 40 bytes, as per SCP requirements.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Signed-off-by: Rama Krishna Katta <ramakrishna.katta@arm.com>
+Signed-off-by: Ahmed Azeem <ahmed.azeem@arm.com>
+---
+ .../platform/rdaspen/include/platform_def.h   | 21 +++++++++-
+ .../platform/rdaspen/platform.mk              |  5 +++
+ .../platform/rdaspen/rdaspen_bl31_setup.c     | 41 +++++++++++++++++++
+ 3 files changed, 66 insertions(+), 1 deletion(-)
+
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+index f918dd120..ccd801a12 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+@@ -10,6 +10,8 @@
+ #include <lib/utils_def.h>
+ #include <lib/xlat_tables/xlat_tables_defs.h>
+ 
++#define PLAT_ARM_SHARED_RAM_SIZE		UL(0x2000)	/* 8 KB */
++
+ #define PLAT_ARM_TRUSTED_SRAM_BASE		UL(0x0)
+ #define PLAT_ARM_TRUSTED_SRAM_SIZE		UL(0x00100000)
+ 
+@@ -139,6 +141,9 @@
+ #define CSS_SYSTEM_PWR_DMN_LVL			ARM_PWR_LVL2
+ #define PLAT_MAX_PWR_LVL			ARM_PWR_LVL1
+ 
++/* SCMI PFDI Monitor Related Constants */
++#define PLAT_ARM_SCMI_PFDI_MONITOR_CHANNEL_COUNT	U(16)
++
+ #define MAX_IO_DEVICES				U(3)
+ #define MAX_IO_HANDLES				U(4)
+ 
+@@ -192,7 +197,7 @@
+ 							MT_SECURE)
+ 
+ /* Trusted OS Config region */
+-#define PLAT_TOS_FW_CONFIG_BASE		UL(0x1800)
++#define PLAT_TOS_FW_CONFIG_BASE		UL(0x2800)
+ #define PLAT_TOS_FW_CONFIG_SIZE		UL(0x1000)
+ 
+ /* SPMC region */
+@@ -300,4 +305,18 @@
+ #define AP_RSE_SECURE_MHU_V3_MBX	RDASPEN_CSS_AP_RSE_SECURE_MHU_BASE + \
+ 						MHU_V3_MBX_FRAME_OFFSET
+ 
++/*
++ * The SCMI PFDI Monitor memory regions
++ */
++#define RDASPEN_SCMI_PFDI_MONITOR_BASE			\
++	(CSS_SCMI_PAYLOAD_BASE + CSS_SCMI_PAYLOAD_SIZE_MAX)
++/*
++ * The size of reserved shared memory for each core =
++ * sizeof(mailbox_mem_t) + SCMI PFDI Monitor payload size =
++ * 32 + 8 = 40 bytes
++ */
++#define RDASPEN_SCMI_PFDI_MONITOR_SIZE_PER_CHANNEL	40
++#define RDASPEN_SCMI_PFDI_MONITOR_SIZE_MAX		\
++	(RDASPEN_SCMI_PFDI_MONITOR_SIZE_PER_CHANNEL * PLAT_ARM_SCMI_PFDI_MONITOR_CHANNEL_COUNT)
++
+ #endif  /* PLATFORM_DEF_H */
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+index 9333b6ffc..591eaa47b 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+@@ -11,6 +11,11 @@ RDASPEN_CPU_SOURCES	:=	lib/cpus/aarch64/cortex_a720_ae.S
+ PLAT_INCLUDES		+=	-I${RDASPEN_BASE}/include/ 	\
+ 				-I${RDASPEN_BASE}/ras/include/
+ 
++ifeq (${SCMI_PFDI_MONITOR}, 1)
++PLAT_INCLUDES		+=	-Idrivers/arm/css/scmi \
++				-Idrivers/arm/css/scmi/vendor
++endif
++
+ override ARM_FW_CONFIG_LOAD_ENABLE	:=	1
+ override ARM_PLAT_MT			:=	1
+ override ARM_RECOM_STATE_ID_ENC		:=	1
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
+index d0d7ef71e..a71b66a02 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
+@@ -15,6 +15,18 @@
+ #include <plat/common/platform.h>
+ #include <rdaspen_ras.h>
+ 
++#define SCMI_PFDI_MONITOR_CHANNEL_BASE	1U
++
++#define SCMI_PFDI_MONITOR_INFO(channel_id)	\
++{							\
++		.scmi_mbx_mem = RDASPEN_SCMI_PFDI_MONITOR_BASE + \
++			(RDASPEN_SCMI_PFDI_MONITOR_SIZE_PER_CHANNEL * channel_id), \
++		.db_reg_addr = PLAT_CSS_MHU_BASE + MHU_V3_SENDER_REG_SET(SCMI_PFDI_MONITOR_CHANNEL_BASE + channel_id), \
++		.db_preserve_mask = 0xfffffffe, \
++		.db_modify_mask = 0x1, \
++		.ring_doorbell = &mhu_ring_doorbell,	\
++}
++
+ static scmi_channel_plat_info_t plat_rd_scmi_info[] = {
+ 	{
+ 		.scmi_mbx_mem = CSS_SCMI_PAYLOAD_BASE,
+@@ -25,6 +37,27 @@ static scmi_channel_plat_info_t plat_rd_scmi_info[] = {
+ 	},
+ };
+ 
++#if SCMI_PFDI_MONITOR
++static scmi_channel_plat_info_t plat_rd_scmi_pfdi_monitor_info[] = {
++	SCMI_PFDI_MONITOR_INFO(0),
++	SCMI_PFDI_MONITOR_INFO(1),
++	SCMI_PFDI_MONITOR_INFO(2),
++	SCMI_PFDI_MONITOR_INFO(3),
++	SCMI_PFDI_MONITOR_INFO(4),
++	SCMI_PFDI_MONITOR_INFO(5),
++	SCMI_PFDI_MONITOR_INFO(6),
++	SCMI_PFDI_MONITOR_INFO(7),
++	SCMI_PFDI_MONITOR_INFO(8),
++	SCMI_PFDI_MONITOR_INFO(9),
++	SCMI_PFDI_MONITOR_INFO(10),
++	SCMI_PFDI_MONITOR_INFO(11),
++	SCMI_PFDI_MONITOR_INFO(12),
++	SCMI_PFDI_MONITOR_INFO(13),
++	SCMI_PFDI_MONITOR_INFO(14),
++	SCMI_PFDI_MONITOR_INFO(15),
++};
++#endif
++
+ scmi_channel_plat_info_t *plat_css_get_scmi_info(unsigned int channel_id)
+ {
+ 	assert(channel_id == 0U);
+@@ -87,3 +120,11 @@ int plat_spmd_handle_group0_interrupt(uint32_t intid)
+ 	return -1;
+ }
+ #endif /* defined(SPD_spmd) && (SPMC_AT_EL3 == 0) */
++
++#if SCMI_PFDI_MONITOR
++scmi_channel_plat_info_t *plat_css_get_scmi_pfdi_monitor_info(unsigned int channel_id)
++{
++	assert(channel_id < PLAT_ARM_SCMI_PFDI_MONITOR_CHANNEL_COUNT);
++	return &plat_rd_scmi_pfdi_monitor_info[channel_id];
++}
++#endif
+-- 
+2.34.1
+

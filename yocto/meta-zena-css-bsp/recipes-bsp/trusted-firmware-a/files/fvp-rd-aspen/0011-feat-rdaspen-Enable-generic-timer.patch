@@ -1,0 +1,64 @@
+From 2145d97ceb60a49683577be3bc2fd1c9e3fdae93 Mon Sep 17 00:00:00 2001
+From: Ahmed Azeem <ahmed.azeem@arm.com>
+Date: Wed, 21 May 2025 11:56:25 +0100
+Subject: [PATCH] feat(rdaspen): Enable generic timer
+
+Enables the generic timer for rdaspen platform, updating the
+platform.mk to accommodate the generic timer drivers.The timer
+ will be used for timeouts in sync design for RAS handling.
+
+Upstream-Status: Pending
+Signed-off-by: Ahmed Azeem <ahmed.azeem@arm.com>
+---
+ plat/arm/board/automotive_rd/platform/rdaspen/platform.mk       | 1 +
+ plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras.c | 1 +
+ .../board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c   | 2 ++
+ 3 files changed, 4 insertions(+)
+
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+index a2f67bf37..ae0a4070f 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+@@ -80,6 +80,7 @@ BL31_SOURCES	+=	${RDASPEN_CPU_SOURCES}	\
+ 			${RDASPEN_BASE}/rdaspen_topology.c	\
+ 			${RDASPEN_BASE}/ras/rdaspen_ras.c	\
+ 			drivers/cfi/v2m/v2m_flash.c		\
++			drivers/delay_timer/generic_delay_timer.c  \
+ 			lib/utils/mem_region.c	\
+ 			plat/arm/common/arm_nor_psci_mem_protect.c \
+ 			drivers/arm/dsu/dsu.c
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras.c b/plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras.c
+index cb52ec8aa..c4bcdb9e6 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras.c
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras.c
+@@ -8,6 +8,7 @@
+ #include <bl31/interrupt_mgmt.h>
+ #include <plat/common/platform.h>
+ #include <plat/arm/css/common/css_pm.h>
++#include <drivers/delay_timer.h>
+ #include <platform_def.h>
+ #include <rdaspen_ras.h>
+ #include <lib/extensions/ras.h>
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
+index 789308cff..d0d7ef71e 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
+@@ -7,6 +7,7 @@
+ #include <assert.h>
+ #include <drivers/arm/css/css_mhu_doorbell.h>
+ #include <drivers/arm/css/css_scp.h>
++#include <drivers/generic_delay_timer.h>
+ #include <drivers/arm/css/scmi.h>
+ #include <drivers/arm/dsu.h>
+ #include <drivers/arm/pfdi_mod.h>
+@@ -72,6 +73,7 @@ void bl31_platform_setup(void)
+ #if USE_GIC_DRIVER == 3
+ 	gic_set_gicr_frames(arm_gicr_base_addrs);
+ #endif
++	generic_delay_timer_init();
+ 	rdaspen_ras_init_per_cpu();
+ }
+ 
+-- 
+2.34.1
+

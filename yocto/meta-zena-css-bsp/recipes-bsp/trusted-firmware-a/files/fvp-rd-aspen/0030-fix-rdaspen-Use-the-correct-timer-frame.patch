@@ -1,0 +1,43 @@
+From 7234ceea1e6872df86894567f76bd05f25fc5a96 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Thu, 9 Oct 2025 13:24:52 +0100
+Subject: [PATCH] fix(rdaspen): Use the correct timer frame
+
+The non secure timer should be frame 0 instead of frame 1.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ fdts/rdaspen.dts                                                | 2 +-
+ .../board/automotive_rd/platform/rdaspen/include/platform_def.h | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/fdts/rdaspen.dts b/fdts/rdaspen.dts
+index a9eb00776..4bc49a967 100644
+--- a/fdts/rdaspen.dts
++++ b/fdts/rdaspen.dts
+@@ -101,7 +101,7 @@
+ 			ranges = <0x0 0x0 0x1a810000 0x00030000>;
+ 
+ 			frame@20000 {
+-				frame-number = <1>;
++				frame-number = <0>;
+ 				interrupts = <GIC_SPI 49 IRQ_TYPE_LEVEL_HIGH>;
+ 				reg = <0x20000 0x10000>;
+ 			};
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+index 7afc1511f..5b4204a36 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+@@ -42,7 +42,7 @@
+ #define PLAT_ARM_SYS_TIMCTL_BASE		UL(0x1A810000)
+ #define PLAT_ARM_SYS_CNT_BASE_S			UL(0x1A820000)
+ #define PLAT_ARM_SYS_CNT_BASE_NS		UL(0x1A830000)
+-#define PLAT_ARM_NSTIMER_FRAME_ID		U(1)
++#define PLAT_ARM_NSTIMER_FRAME_ID		U(0)
+ 
+ #include <plat/arm/common/arm_def.h>
+ #include <plat/arm/css/common/css_def.h>
+-- 
+2.34.1
+

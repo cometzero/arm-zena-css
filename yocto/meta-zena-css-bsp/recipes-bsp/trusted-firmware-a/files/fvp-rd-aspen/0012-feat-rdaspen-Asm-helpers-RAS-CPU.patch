@@ -1,0 +1,113 @@
+From 0920eb825c0df2907f26d2bba546fa59f5695bfb Mon Sep 17 00:00:00 2001
+From: Ahmed Azeem <ahmed.azeem@arm.com>
+Date: Sat, 24 May 2025 15:31:36 +0100
+Subject: [PATCH] feat(rdaspen): Asm helpers RAS CPU
+
+This patch introduces assembly helpers for cleaning CPU
+RAS, and introduces a way to deassert FAULT IRQ generated
+from CE injection.
+
+Upstream-Status: Pending
+Signed-off-by: Ahmed Azeem <ahmed.azeem@arm.com>
+---
+ .../platform/rdaspen/platform.mk              |  1 +
+ .../rdaspen/ras/include/rdaspen_ras.h         |  5 +++
+ .../platform/rdaspen/ras/rdaspen_ras.c        |  5 +++
+ .../rdaspen/ras/rdaspen_ras_helpers.S         | 41 +++++++++++++++++++
+ 4 files changed, 52 insertions(+)
+ create mode 100644 plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras_helpers.S
+
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+index ae0a4070f..36df8feb3 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+@@ -79,6 +79,7 @@ BL31_SOURCES	+=	${RDASPEN_CPU_SOURCES}	\
+ 			${RDASPEN_BASE}/rdaspen_bl31_setup.c	\
+ 			${RDASPEN_BASE}/rdaspen_topology.c	\
+ 			${RDASPEN_BASE}/ras/rdaspen_ras.c	\
++			${RDASPEN_BASE}/ras/rdaspen_ras_helpers.S \
+ 			drivers/cfi/v2m/v2m_flash.c		\
+ 			drivers/delay_timer/generic_delay_timer.c  \
+ 			lib/utils/mem_region.c	\
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/ras/include/rdaspen_ras.h b/plat/arm/board/automotive_rd/platform/rdaspen/ras/include/rdaspen_ras.h
+index df1972d68..628681af9 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/ras/include/rdaspen_ras.h
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/ras/include/rdaspen_ras.h
+@@ -25,6 +25,11 @@
+  */
+ #define RAS_SYNC_TIMEOUT_US			U(10000)
+ 
++/* Assembly helpers for CPU RAS Registers */
++void clear_cpu_pfg_ctrl_register(void);
++void clear_cpu_pfg_cdn_register(void);
++void clear_cpu_erx_misc0_register(void);
++
+ void rdaspen_ras_init_per_cpu(void);
+ void rdaspen_css_pwr_domain_on_finish(const psci_power_state_t *target_state);
+ 
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras.c b/plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras.c
+index c4bcdb9e6..a7e11d3f8 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras.c
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras.c
+@@ -72,6 +72,11 @@ static int rdaspen_ras_cpu_intr_handler(
+ 
+ 	errx_status = read_erxstatus_el1();
+ 	write_erxstatus_el1(errx_status);
++	clear_cpu_erx_misc0_register();
++	/* Pseudo generation registers are cleared to avoid interrupt flood from NS */
++	clear_cpu_pfg_ctrl_register();
++	/* Injected Errors cannot be stopped until these registers are cleared */
++	clear_cpu_pfg_cdn_register();
+ 
+ 	plat_ic_end_of_interrupt(data->interrupt);
+ 	return 0;
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras_helpers.S b/plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras_helpers.S
+new file mode 100644
+index 000000000..60719c25b
+--- /dev/null
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras_helpers.S
+@@ -0,0 +1,41 @@
++/*
++ * Copyright (c) 2025, ARM Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include <arch.h>
++#include <assert_macros.S>
++#include <asm_macros.S>
++
++	.globl clear_cpu_pfg_ctrl_register
++	.globl clear_cpu_pfg_cdn_register
++	.globl clear_cpu_erx_misc0_register
++
++/*
++ * void clear_cpu_pfg_ctrl_register()
++ * Clear the fault genration register to inject new error
++ */
++func clear_cpu_pfg_ctrl_register
++        msr     ERXPFGCTL_EL1, xzr
++        ret
++endfunc clear_cpu_pfg_ctrl_register
++
++/*
++ * void write_cpu_pfg_cdn_register(void)
++ * Clear the fault generation countdown register
++ */
++func clear_cpu_pfg_cdn_register
++        msr     ERXPFGCDN_EL1, xzr
++        ret
++endfunc clear_cpu_pfg_cdn_register
++
++/*
++ * void clear_cpu_erx_misc0_register(void)
++ * Clear the MISC0 register
++ */
++func clear_cpu_erx_misc0_register
++	msr  ERXMISC0_EL1, xzr
++	ret
++endfunc clear_cpu_erx_misc0_register
++
+-- 
+2.34.1
+

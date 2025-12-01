@@ -1,0 +1,140 @@
+From bce6c906c2d724bfed08168ebd8d243784a1bcee Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Tue, 15 Apr 2025 15:01:44 +0100
+Subject: [PATCH] feat(pfdi): Add support to get OoR PFDI tests results
+
+1- Save the results of OoR PFDI tests and implement the API
+to retrieve those results.
+2- Modify the interface such that it accepts the CPU
+number as the primary core needs to request the results
+of secondary CPUs when it triggers their OoR PFDI tests.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ drivers/arm/pfdi/pfdi_mod.c                   |  4 +-
+ include/drivers/arm/pfdi_mod.h                |  3 +-
+ .../platform/rdaspen/rdaspen_pfdi.c           | 47 +++++++++++++++++--
+ 3 files changed, 49 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/arm/pfdi/pfdi_mod.c b/drivers/arm/pfdi/pfdi_mod.c
+index f562496a2..ff102bda1 100644
+--- a/drivers/arm/pfdi/pfdi_mod.c
++++ b/drivers/arm/pfdi/pfdi_mod.c
+@@ -98,12 +98,14 @@ pfdi_status_t pfdi_pe_test_id(uint64_t *lib_version)
+ pfdi_status_t pfdi_pe_test_result(uint64_t *ft_id)
+ {
+ 	pfdi_status_t ret;
++	uint64_t cpu_num;
+ 
+ 	ret = check_force_error(PFDI_PE_TEST_RESULT);
+ 	if (ret != RESERVED_ERROR_ID)
+ 		return ret;
+ 
+-	return pfdi_func_desc.result(ft_id);
++	cpu_num = plat_my_core_pos();
++	return pfdi_func_desc.result(cpu_num, ft_id);
+ }
+ 
+ pfdi_status_t pfdi_version(uint64_t *pfdi_version)
+diff --git a/include/drivers/arm/pfdi_mod.h b/include/drivers/arm/pfdi_mod.h
+index 34f30ec28..625d8d965 100644
+--- a/include/drivers/arm/pfdi_mod.h
++++ b/include/drivers/arm/pfdi_mod.h
+@@ -111,11 +111,12 @@ typedef struct pfdi_func_desc_s
+ 	/**
+ 	 * Get the PFDI test result.
+ 	 *
++	 * @param[in] cpu_num		Logical CPU number.
+ 	 * @param[out] ft_id		The failed test case id.
+ 	 *
+ 	 * @return			PFDI_SUCCESS on success or PFDI_ERROR on failure.
+ 	 */
+-	pfdi_status_t (*result)(uint64_t *ft_id);
++	pfdi_status_t (*result)(uint64_t cpu_num, uint64_t *ft_id);
+ 
+ } pfdi_func_desc_t;
+ 
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_pfdi.c b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_pfdi.c
+index 29f041ccf..8d2a2b2d1 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_pfdi.c
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_pfdi.c
+@@ -18,6 +18,18 @@
+ 
+ #define MAX_NUM_TESTS			U(41)
+ 
++typedef struct {
++	pfdi_status_t status;
++	uint64_t ft_id;
++} pfdi_tests_results_t;
++
++static volatile pfdi_tests_results_t oor_pfdi_tests_results[PLATFORM_CORE_COUNT] = {
++	[0 ... PLATFORM_CORE_COUNT - 1] = {
++		.status = PFDI_NOT_RUN,
++		.ft_id = UINT64_MAX
++	}
++};
++
+ /* Executes CPU-specific self-tests for the current core.
+  *
+  * @start: Start index of the test range to execute.
+@@ -35,7 +47,6 @@ static pfdi_status_t pfdi_cpu_self_test_run(uint64_t start, uint64_t end,
+ 	pfdi_status_t status = PFDI_SUCCESS;
+ 	(void)start;
+ 	(void)end;
+-	(void)mode;
+ 
+ 	if (cpu_num >= PLATFORM_CORE_COUNT) {
+ 		WARN("PFDI: Invalid CPU index: %llu\n", cpu_num);
+@@ -67,6 +78,12 @@ static pfdi_status_t pfdi_cpu_self_test_run(uint64_t start, uint64_t end,
+ 		*ft_id = UINT64_MAX;	/* All tests passed */
+ 	}
+ 
++	/* Store result only in Out-of-Reset mode for later retrieval via result query */
++	if (mode == PFDI_OOR_MODE) {
++		oor_pfdi_tests_results[cpu_num].status = status;
++		oor_pfdi_tests_results[cpu_num].ft_id = (ft_id != NULL) ? *ft_id : 0;
++	}
++
+ 	return status;
+ }
+ 
+@@ -94,9 +111,33 @@ static pfdi_status_t pfdi_cpu_self_test_count(uint64_t *testcase_count)
+ 	return PFDI_SUCCESS;
+ }
+ 
+-static pfdi_status_t pfdi_cpu_self_test_result(uint64_t *ft_id)
++/*
++ * Retrieves the result of the out-of-reset (OoR) CPU self-test for the specified core.
++ *
++ * @cpu_num:  Logical CPU/core number for which the OoR test result is requested.
++ * @ft_id:    Output parameter used to return the fault test ID associated with this CPU.
++ *        This may represent a specific test case ID recorded during the boot-time OOR test.
++ *
++ * Returns:
++ *  - PFDI_SUCCESS if the result is available
++ *  - PFDI_ERROR if the CPU index is invalid
++ *
++ * Note:
++ *  The results returned reflect the test status collected during the boot sequence
++ *  as part of platform-level fault detection.
++ */
++static pfdi_status_t pfdi_cpu_self_test_result(uint64_t cpu_num, uint64_t *ft_id)
+ {
+-	return PFDI_SUCCESS;
++	if (cpu_num >= PLATFORM_CORE_COUNT) {
++		WARN("PFDI: Invalid CPU index: %llu\n", cpu_num);
++		return PFDI_ERROR;
++	}
++
++	if (ft_id != NULL) {
++		*ft_id = oor_pfdi_tests_results[cpu_num].ft_id;
++	}
++
++	return oor_pfdi_tests_results[cpu_num].status;
+ }
+ 
+ REGISTER_PFDI_FUNC(LIB_NAME, pfdi_cpu_self_test_run, pfdi_cpu_self_test_count,
+-- 
+2.34.1
+
