@@ -1,0 +1,38 @@
+From d22067514edd5d88ee55465993a06537e173dcb3 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Mon, 20 Oct 2025 14:46:04 +0100
+Subject: [PATCH] prod/rdaspen: Initialize CMN before accessing peripheral SRAM
+
+The CMN is currently initialized after the transport module, which
+accesses the peripheral SRAM during its setup. This ordering causes
+a failure since the CMN must be initialized before any peripheral
+SRAM access. Reorder the initialization sequence to ensure CMN setup
+occurs first.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+index 29c92dc1b..db90640cb 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
++++ b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+@@ -66,12 +66,12 @@ list(APPEND SCP_MODULES
+     "sid"
+     "system-info"
+     "pcid"
++    "cmn-cyprus"
+     "mhu3"
+     "transport"
+     "ppu-v1"
+     "system-power"
+     "power-domain"
+-    "cmn-cyprus"
+     "fmu"
+     "sbistc"
+     "apcontext"
+-- 
+2.34.1
+

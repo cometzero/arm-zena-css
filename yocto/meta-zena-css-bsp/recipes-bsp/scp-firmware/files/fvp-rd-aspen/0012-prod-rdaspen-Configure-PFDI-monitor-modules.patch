@@ -1,0 +1,720 @@
+From e1004293d8b5a74a00fd1b535715b302e8398ad3 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Wed, 5 Mar 2025 15:03:09 +0000
+Subject: [PATCH] prod/rdaspen: Configure PFDI monitor modules
+
+Add the required configurations for the PFDI monitor and the
+SCMI PFDI monitor modules in addition to the required timer,
+MHUv3, transport and SCMI configurations.
+
+Also align the value of SI0_SCMI_PAYLOAD_SIZE with the value
+used in Trusted Firmware-A so the memory mapping is aligned
+on both sides.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../rdaspen/si0_ramfw/Buildoptions.cmake      | 12 +++
+ .../rdaspen/si0_ramfw/CMakeLists.txt          | 12 +++
+ .../rdaspen/si0_ramfw/Firmware.cmake          | 20 ++++-
+ .../rdaspen/si0_ramfw/config_mhu3.c           | 57 ++++++++++++-
+ .../rdaspen/si0_ramfw/config_pfdi_monitor.c   | 82 +++++++++++++++++++
+ .../rdaspen/si0_ramfw/config_scmi.c           | 42 +++++++++-
+ .../si0_ramfw/config_scmi_pfdi_monitor.c      | 62 ++++++++++++++
+ .../si0_ramfw/config_scmi_system_power.c      |  2 +-
+ .../rdaspen/si0_ramfw/config_timer.c          |  3 +-
+ .../rdaspen/si0_ramfw/config_transport.c      | 40 ++++++++-
+ .../rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h | 21 +++++
+ .../si0_ramfw/include/si0_cfgd_pfdi_monitor.h | 34 ++++++++
+ .../rdaspen/si0_ramfw/include/si0_cfgd_scmi.h | 17 ++++
+ .../si0_ramfw/include/si0_cfgd_timer.h        | 25 +++++-
+ .../si0_ramfw/include/si0_cfgd_transport.h    | 16 ++++
+ .../rdaspen/si0_ramfw/include/si0_mmap.h      | 13 ++-
+ 16 files changed, 442 insertions(+), 16 deletions(-)
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/Buildoptions.cmake
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/config_pfdi_monitor.c
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/config_scmi_pfdi_monitor.c
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_pfdi_monitor.h
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/Buildoptions.cmake b/product/automotive-rd/rdaspen/si0_ramfw/Buildoptions.cmake
+new file mode 100644
+index 000000000..979f4d328
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/Buildoptions.cmake
+@@ -0,0 +1,12 @@
++#
++# Arm SCP/MCP Software
++# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++
++cmake_dependent_option(
++    SCP_ENABLE_SCMI_PFDI_MONITOR "Enable SCMI PFDI Monitor"
++    "${SCP_ENABLE_SCMI_PFDI_MONITOR_INIT}"
++    "DEFINED SCP_ENABLE_SCMI_PFDI_MONITOR_INIT"
++    "${SCP_ENABLE_SCMI_PFDI_MONITOR}")
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt b/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
+index cc215b7c6..ecc7ba566 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
++++ b/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
+@@ -47,3 +47,15 @@ if(SCP_ENABLE_DEBUGGER)
+     target_sources(rdaspen-si0-bl2 PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/config_debugger_cli.c"
+         "${CMAKE_CURRENT_SOURCE_DIR}/config_integration_test.c")
+ endif()
++
++target_compile_definitions(rdaspen-si0-bl2 PUBLIC
++        -DPC_CONFIGURED_CORES_COUNT=${SCP_PC_CONFIGURED_CORES_COUNT})
++
++if(SCP_ENABLE_SCMI_PFDI_MONITOR)
++    target_compile_definitions(rdaspen-si0-bl2 PUBLIC
++        -DPFDI_ONLINE_TIMEOUT_US=${SCP_PFDI_ONLINE_TIMEOUT_US})
++    target_sources(rdaspen-si0-bl2 PRIVATE
++        "${CMAKE_CURRENT_SOURCE_DIR}/config_scmi_pfdi_monitor.c"
++        "${CMAKE_CURRENT_SOURCE_DIR}/config_pfdi_monitor.c"
++        )
++endif()
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+index 3fbf3b7b9..d126b565b 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
++++ b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+@@ -22,6 +22,16 @@ set(SCP_ENABLE_AE_EXTENSION TRUE)
+ 
+ set(SCP_ENABLE_SCMI_NOTIFICATIONS TRUE)
+ 
++set(SCP_ENABLE_SCMI_PFDI_MONITOR_INIT FALSE)
++
++if (NOT DEFINED SCP_PC_CONFIGURED_CORES_COUNT)
++    set(SCP_PC_CONFIGURED_CORES_COUNT 4)
++endif()
++
++if (NOT DEFINED SCP_PFDI_ONLINE_TIMEOUT_US)
++    set(SCP_PFDI_ONLINE_TIMEOUT_US 100000UL)
++endif()
++
+ list(PREPEND SCP_MODULE_PATHS
+      "${CMAKE_CURRENT_LIST_DIR}/../module/si0_platform"
+      "${CMAKE_CURRENT_LIST_DIR}/../module/ros_clock"
+@@ -32,7 +42,9 @@ list(PREPEND SCP_MODULE_PATHS
+      "${CMAKE_CURRENT_LIST_DIR}/../../module/ssu"
+      "${CMAKE_CURRENT_LIST_DIR}/../../module/test_ssu"
+      "${CMAKE_CURRENT_LIST_DIR}/../../module/sbistc"
+-     "${CMAKE_CURRENT_LIST_DIR}/../../module/test_sbistc")
++     "${CMAKE_CURRENT_LIST_DIR}/../../module/test_sbistc"
++     "${CMAKE_CURRENT_LIST_DIR}/../module/pfdi_monitor"
++     "${CMAKE_CURRENT_LIST_DIR}/../module/scmi_pfdi_monitor")
+ 
+ list(APPEND SCP_MODULES
+     "armv8r-mpu"
+@@ -73,3 +85,9 @@ if(SCP_ENABLE_DEBUGGER)
+         "test-ssu"
+         "test-sbistc")
+ endif()
++
++if(SCP_ENABLE_SCMI_PFDI_MONITOR)
++    list(APPEND SCP_MODULES
++        "pfdi-monitor"
++        "scmi-pfdi-monitor")
++endif()
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c b/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
+index 109c50c5c..4a0db0862 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
+@@ -36,10 +36,59 @@ struct mod_mhu3_channel_config si02rse_s_dbch_config[] = {
+ };
+ 
+ /* SI0<->AP Secure MHUv3 doorbell channel configuration */
+-struct mod_mhu3_channel_config si02ap_s_dbch_config[] = {
+-    /* PBX CH 0, FLAG 0, MBX CH 0, FLAG 0 */
+-    [0] = MOD_MHU3_INIT_DBCH(0, 0, 0, 0),
+-};
++struct mod_mhu3_channel_config
++    si02ap_s_dbch_config[SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_COUNT] = {
++        /* PBX CH 0, FLAG 0, MBX CH 0, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PSCI] = MOD_MHU3_INIT_DBCH(0, 0, 0, 0),
++        /* PBX CH 1, FLAG 0, MBX CH 1, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_0] =
++            MOD_MHU3_INIT_DBCH(1, 0, 1, 0),
++        /* PBX CH 2, FLAG 0, MBX CH 2, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_1] =
++            MOD_MHU3_INIT_DBCH(2, 0, 2, 0),
++        /* PBX CH 3, FLAG 0, MBX CH 3, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_2] =
++            MOD_MHU3_INIT_DBCH(3, 0, 3, 0),
++        /* PBX CH 4, FLAG 0, MBX CH 4, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_3] =
++            MOD_MHU3_INIT_DBCH(4, 0, 4, 0),
++        /* PBX CH 5, FLAG 0, MBX CH 5, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_0] =
++            MOD_MHU3_INIT_DBCH(5, 0, 5, 0),
++        /* PBX CH 6, FLAG 0, MBX CH 6, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_1] =
++            MOD_MHU3_INIT_DBCH(6, 0, 6, 0),
++        /* PBX CH 7, FLAG 0, MBX CH 7, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_2] =
++            MOD_MHU3_INIT_DBCH(7, 0, 7, 0),
++        /* PBX CH 8, FLAG 0, MBX CH 8, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_3] =
++            MOD_MHU3_INIT_DBCH(8, 0, 8, 0),
++        /* PBX CH 9, FLAG 0, MBX CH 9, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_0] =
++            MOD_MHU3_INIT_DBCH(9, 0, 9, 0),
++        /* PBX CH 10, FLAG 0, MBX CH 10, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_1] =
++            MOD_MHU3_INIT_DBCH(10, 0, 10, 0),
++        /* PBX CH 11, FLAG 0, MBX CH 11, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_2] =
++            MOD_MHU3_INIT_DBCH(11, 0, 11, 0),
++        /* PBX CH 12, FLAG 0, MBX CH 12, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_3] =
++            MOD_MHU3_INIT_DBCH(12, 0, 12, 0),
++        /* PBX CH 13, FLAG 0, MBX CH 13, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_0] =
++            MOD_MHU3_INIT_DBCH(13, 0, 13, 0),
++        /* PBX CH 14, FLAG 0, MBX CH 14, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_1] =
++            MOD_MHU3_INIT_DBCH(14, 0, 14, 0),
++        /* PBX CH 15, FLAG 0, MBX CH 15, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_2] =
++            MOD_MHU3_INIT_DBCH(15, 0, 15, 0),
++        /* PBX CH 16, FLAG 0, MBX CH 16, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_3] =
++            MOD_MHU3_INIT_DBCH(16, 0, 16, 0),
++    };
+ 
+ /* SI0<->AP RAS Sync Secure MHUv3 doorbell channel configuration */
+ struct mod_mhu3_channel_config si02ap_s_ras_dbch_config[] = {
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_pfdi_monitor.c b/product/automotive-rd/rdaspen/si0_ramfw/config_pfdi_monitor.c
+new file mode 100644
+index 000000000..ebe0bd055
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_pfdi_monitor.c
+@@ -0,0 +1,82 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Configuration data for module 'pfdi_monitor'.
++ */
++
++#include "si0_cfgd_pfdi_monitor.h"
++#include "si0_cfgd_timer.h"
++#include "si0_cfgd_transport.h"
++
++#include <mod_pfdi_monitor.h>
++
++#include <fwk_id.h>
++#include <fwk_module.h>
++#include <fwk_module_idx.h>
++
++#define OOR_PFDI_PERIOD_US 5000000UL /* 5 seconds */
++#define BOOT_TIMEOUT_US    50000000UL /* 50 seconds */
++
++#define PFDI_MONITOR_AP_CORE(cluster, core) \
++    { \
++        .name = "AP cluster " #cluster " core " #core, \
++        .data = &((const struct mod_pfdi_monitor_core_config){ \
++            .alarm_id = FWK_ID_SUB_ELEMENT_INIT( \
++                FWK_MODULE_IDX_TIMER, \
++                SI0_SI0_TIMER_ALARM_ELEMENT_IDX, \
++                SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER##cluster##_CORE##core), \
++            .oor_pfdi_period_us = OOR_PFDI_PERIOD_US, \
++            .onl_pfdi_period_us = PFDI_ONLINE_TIMEOUT_US, \
++            .boot_timeout_us = BOOT_TIMEOUT_US, \
++        }), \
++    }
++
++static struct fwk_element element_table[] = {
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_0_CORE_0] =
++        PFDI_MONITOR_AP_CORE(0, 0),
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_0_CORE_1] =
++        PFDI_MONITOR_AP_CORE(0, 1),
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_0_CORE_2] =
++        PFDI_MONITOR_AP_CORE(0, 2),
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_0_CORE_3] =
++        PFDI_MONITOR_AP_CORE(0, 3),
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_1_CORE_0] =
++        PFDI_MONITOR_AP_CORE(1, 0),
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_1_CORE_1] =
++        PFDI_MONITOR_AP_CORE(1, 1),
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_1_CORE_2] =
++        PFDI_MONITOR_AP_CORE(1, 2),
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_1_CORE_3] =
++        PFDI_MONITOR_AP_CORE(1, 3),
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_2_CORE_0] =
++        PFDI_MONITOR_AP_CORE(2, 0),
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_2_CORE_1] =
++        PFDI_MONITOR_AP_CORE(2, 1),
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_2_CORE_2] =
++        PFDI_MONITOR_AP_CORE(2, 2),
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_2_CORE_3] =
++        PFDI_MONITOR_AP_CORE(2, 3),
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_3_CORE_0] =
++        PFDI_MONITOR_AP_CORE(3, 0),
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_3_CORE_1] =
++        PFDI_MONITOR_AP_CORE(3, 1),
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_3_CORE_2] =
++        PFDI_MONITOR_AP_CORE(3, 2),
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_3_CORE_3] =
++        PFDI_MONITOR_AP_CORE(3, 3),
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_COUNT] = { 0 },
++};
++
++static const struct fwk_element *get_pfdi_monitor_element_table(fwk_id_t unused)
++{
++    element_table[PC_CONFIGURED_CORES_COUNT].name = NULL;
++    return element_table;
++}
++
++const struct fwk_module_config config_pfdi_monitor = {
++    .elements = FWK_MODULE_DYNAMIC_ELEMENTS(get_pfdi_monitor_element_table),
++};
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi.c b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi.c
+index 374c4ee35..3d59eb2a3 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi.c
+@@ -20,6 +20,24 @@
+ #include <fwk_module.h>
+ #include <fwk_module_idx.h>
+ 
++#define SCMI_PFDI_MONITOR_AP(cluster, core) \
++    { \
++        .name = "SCMI_PFDI_MONITOR_AP_CLUSTER_" #cluster "_CORE_" #core, \
++        .data = &((struct mod_scmi_service_config){ \
++            .transport_id = FWK_ID_ELEMENT_INIT( \
++                FWK_MODULE_IDX_TRANSPORT, \
++                SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_##cluster##_CORE_##core), \
++            .transport_api_id = FWK_ID_API_INIT( \
++                FWK_MODULE_IDX_TRANSPORT, \
++                MOD_TRANSPORT_API_IDX_SCMI_TO_TRANSPORT), \
++            .transport_notification_init_id = FWK_ID_NOTIFICATION_INIT( \
++                FWK_MODULE_IDX_TRANSPORT, \
++                MOD_TRANSPORT_NOTIFICATION_IDX_INITIALIZED), \
++            .scmi_agent_id = SI0_SCMI_AGENT_IDX_PFDI_MONITOR, \
++            .scmi_p2a_id = FWK_ID_NONE_INIT, \
++        }), \
++    }
++
+ static const struct fwk_element service_table[SI0_CFGD_MOD_SCMI_EIDX_COUNT + 1] = {
+     [SI0_CFGD_MOD_SCMI_EIDX_RSE] = {
+         .name = "SCMI_SERVICE_TO_RSE",
+@@ -76,6 +94,22 @@ static const struct fwk_element service_table[SI0_CFGD_MOD_SCMI_EIDX_COUNT + 1]
+         }),
+     },
+ #endif
++    [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_0] = SCMI_PFDI_MONITOR_AP(0, 0),
++    [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_1] = SCMI_PFDI_MONITOR_AP(0, 1),
++    [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_2] = SCMI_PFDI_MONITOR_AP(0, 2),
++    [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_3] = SCMI_PFDI_MONITOR_AP(0, 3),
++    [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_0] = SCMI_PFDI_MONITOR_AP(1, 0),
++    [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_1] = SCMI_PFDI_MONITOR_AP(1, 1),
++    [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_2] = SCMI_PFDI_MONITOR_AP(1, 2),
++    [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_3] = SCMI_PFDI_MONITOR_AP(1, 3),
++    [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_0] = SCMI_PFDI_MONITOR_AP(2, 0),
++    [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_1] = SCMI_PFDI_MONITOR_AP(2, 1),
++    [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_2] = SCMI_PFDI_MONITOR_AP(2, 2),
++    [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_3] = SCMI_PFDI_MONITOR_AP(2, 3),
++    [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_0] = SCMI_PFDI_MONITOR_AP(3, 0),
++    [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_1] = SCMI_PFDI_MONITOR_AP(3, 1),
++    [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_2] = SCMI_PFDI_MONITOR_AP(3, 2),
++    [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_3] = SCMI_PFDI_MONITOR_AP(3, 3),
+     [SI0_CFGD_MOD_SCMI_EIDX_COUNT] = { 0 }
+ };
+ 
+@@ -93,13 +127,17 @@ static struct mod_scmi_agent agent_table[SI0_SCMI_AGENT_IDX_COUNT] = {
+         .type = SCMI_AGENT_TYPE_PSCI,
+         .name = "PSCI",
+     },
++    [SI0_SCMI_AGENT_IDX_PFDI_MONITOR] = {
++        .type = SCMI_AGENT_TYPE_OTHER,
++        .name = "SI0_SCMI_AGENT_PFDI_MONITOR",
++    },
+ };
+ 
+ const struct fwk_module_config config_scmi = {
+     .data =
+         &(struct mod_scmi_config){
+-            .protocol_count_max = 4,
+-            .protocol_requester_count_max = 1,
++            .protocol_count_max = 5,
++            .protocol_requester_count_max = 2,
+             .agent_count = FWK_ARRAY_SIZE(agent_table) - 1,
+             .agent_table = agent_table,
+             .vendor_identifier = "arm",
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_pfdi_monitor.c b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_pfdi_monitor.c
+new file mode 100644
+index 000000000..ba7964b8d
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_pfdi_monitor.c
+@@ -0,0 +1,62 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Configuration data for module 'pfdi_monitor'.
++ */
++
++#include "si0_cfgd_pfdi_monitor.h"
++#include "si0_cfgd_scmi.h"
++
++#include <mod_scmi_pfdi_monitor.h>
++
++#include <fwk_id.h>
++#include <fwk_module.h>
++#include <fwk_module_idx.h>
++
++#define SCMI_PFDI_MONITOR_AP(cluster, core) \
++    { \
++        .name = "AP cluster " #cluster " core " #core, \
++        .data = &((const struct mod_scmi_pfdi_monitor_core_config){ \
++            .scmi_service_id = FWK_ID_ELEMENT_INIT( \
++                FWK_MODULE_IDX_SCMI, \
++                SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_##cluster##_CORE_##core), \
++            .pfdi_monitor_id = FWK_ID_ELEMENT_INIT( \
++                FWK_MODULE_IDX_PFDI_MONITOR, \
++                SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_##cluster##_CORE_##core), \
++        }), \
++    }
++
++static const struct fwk_element element_table[] = {
++    SCMI_PFDI_MONITOR_AP(0, 0),
++    SCMI_PFDI_MONITOR_AP(0, 1),
++    SCMI_PFDI_MONITOR_AP(0, 2),
++    SCMI_PFDI_MONITOR_AP(0, 3),
++    SCMI_PFDI_MONITOR_AP(1, 0),
++    SCMI_PFDI_MONITOR_AP(1, 1),
++    SCMI_PFDI_MONITOR_AP(1, 2),
++    SCMI_PFDI_MONITOR_AP(1, 3),
++    SCMI_PFDI_MONITOR_AP(2, 0),
++    SCMI_PFDI_MONITOR_AP(2, 1),
++    SCMI_PFDI_MONITOR_AP(2, 2),
++    SCMI_PFDI_MONITOR_AP(2, 3),
++    SCMI_PFDI_MONITOR_AP(3, 0),
++    SCMI_PFDI_MONITOR_AP(3, 1),
++    SCMI_PFDI_MONITOR_AP(3, 2),
++    SCMI_PFDI_MONITOR_AP(3, 3),
++    { 0 },
++};
++
++static const struct fwk_element *get_scmi_pfdi_monitor_element_table(
++    fwk_id_t unused)
++{
++    return element_table;
++}
++
++const struct fwk_module_config config_scmi_pfdi_monitor = {
++    .elements =
++        FWK_MODULE_DYNAMIC_ELEMENTS(get_scmi_pfdi_monitor_element_table),
++};
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_system_power.c b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_system_power.c
+index b31d122c6..e56b5afaa 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_system_power.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_system_power.c
+@@ -25,7 +25,7 @@ const struct fwk_module_config config_scmi_system_power = {
+ #ifdef BUILD_HAS_SCMI_NOTIFICATIONS
+         .alarm_id = FWK_ID_SUB_ELEMENT_INIT(
+             FWK_MODULE_IDX_TIMER,
+-            SI0_ALARM_ELEMENT_IDX,
++            SI0_REFCLK_ALARM_ELEMENT_IDX,
+             SI0_CFGD_SCMI_NOTIFICATION_ALARM_IDX),
+         .graceful_timeout = 1000000, /* us */
+ #endif
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_timer.c b/product/automotive-rd/rdaspen/si0_ramfw/config_timer.c
+index 53211934a..fa9380876 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_timer.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_timer.c
+@@ -24,10 +24,9 @@ static const struct fwk_element timer_dev_table[] = {
+         .name = "REFCLK",
+         .data = &((struct mod_timer_dev_config) {
+             .id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_GTIMER, 0),
+-            .timer_irq = CL0_SYSTEM_TIMER_IRQ,
+         }),
+         .sub_element_count =
+-            SI0_CFGD_MOD_TIMER_ALARM_IDX_COUNT, /* Number of alarms */
++            SI0_CFGD_MOD_TIMER_REFCLK_ALARM_IDX_COUNT, /* Number of alarms */
+     },
+     [1] = {
+         .name = "SI0_TIMER",
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c b/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
+index 545c06e9a..01397f607 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
+@@ -8,15 +8,16 @@
+  *     Configuration data for module 'transport'.
+  */
+ 
++#include "platform_core.h"
+ #include "si0_cfgd_mhu3.h"
+ #include "si0_cfgd_power_domain.h"
+ #include "si0_cfgd_transport.h"
+ #include "si0_mmap.h"
+ 
+ #include <mod_mhu3.h>
++#include <mod_ras_handlers.h>
+ #include <mod_si0_platform.h>
+ #include <mod_transport.h>
+-#include <mod_ras_handlers.h>
+ 
+ #include <fwk_element.h>
+ #include <fwk_id.h>
+@@ -33,6 +34,27 @@
+         FWK_MODULE_IDX_SI0_PLATFORM, \
+         MOD_SI0_PLATFORM_NOTIFICATION_IDX_SUBSYS_INITIALIZED)
+ 
++#define TRANSPORT_PFDI_MONITOR_AP(cluster, core) \
++    { \
++        .name = "TRANSPORT_PFDI_MONITOR_AP_CLUSTER_" #cluster "_CORE_" #core, \
++        .data = &((struct mod_transport_channel_config){ \
++            .transport_type = MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_OUT_BAND, \
++            .policies = TRANSPORT_CH_SEC_MBX_INIT, \
++            .channel_type = MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER, \
++            .out_band_mailbox_address = \
++                (uintptr_t)SI0_SCMI_PFDI_MONITOR_S_A2P_BASE + \
++                (((cluster * CORES_PER_CLUSTER) + core) * \
++                 SI0_SCMI_PFDI_MONITOR_SIZE_CORE), \
++            .out_band_mailbox_size = SI0_SCMI_PFDI_MONITOR_SIZE_CORE, \
++            .driver_id = FWK_ID_SUB_ELEMENT_INIT( \
++                FWK_MODULE_IDX_MHU3, \
++                SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_S, \
++                SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_##cluster##_CORE_##core), \
++            .driver_api_id = FWK_ID_API_INIT( \
++                FWK_MODULE_IDX_MHU3, MOD_MHU3_API_IDX_TRANSPORT_DRIVER), \
++        }), \
++    }
++
+ /* Module 'transport' element configuration table */
+ static const struct fwk_element element_table[]  = {
+     [SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_RSE] = {
+@@ -134,6 +156,22 @@ static const struct fwk_element element_table[]  = {
+                         MOD_RAS_API_IDX_SIGNALS),
+         }),
+     },
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_0] = TRANSPORT_PFDI_MONITOR_AP(0, 0),
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_1] = TRANSPORT_PFDI_MONITOR_AP(0, 1),
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_2] = TRANSPORT_PFDI_MONITOR_AP(0, 2),
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_3] = TRANSPORT_PFDI_MONITOR_AP(0, 3),
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_0] = TRANSPORT_PFDI_MONITOR_AP(1, 0),
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_1] = TRANSPORT_PFDI_MONITOR_AP(1, 1),
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_2] = TRANSPORT_PFDI_MONITOR_AP(1, 2),
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_3] = TRANSPORT_PFDI_MONITOR_AP(1, 3),
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_0] = TRANSPORT_PFDI_MONITOR_AP(2, 0),
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_1] = TRANSPORT_PFDI_MONITOR_AP(2, 1),
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_2] = TRANSPORT_PFDI_MONITOR_AP(2, 2),
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_3] = TRANSPORT_PFDI_MONITOR_AP(2, 3),
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_0] = TRANSPORT_PFDI_MONITOR_AP(3, 0),
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_1] = TRANSPORT_PFDI_MONITOR_AP(3, 1),
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_2] = TRANSPORT_PFDI_MONITOR_AP(3, 2),
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_3] = TRANSPORT_PFDI_MONITOR_AP(3, 3),
+     [SI0_CFGD_MOD_TRANSPORT_EIDX_COUNT] = { 0 },
+ };
+ 
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h
+index fd9ceae69..ab3ab6327 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h
+@@ -19,4 +19,25 @@ enum scp_cfgd_mod_mhu3_device_idx {
+     SI0_CFGD_MOD_MHU3_EIDX_COUNT
+ };
+ 
++enum scp_cfgd_mod_mhu3_device_ap_si0_idx {
++    SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PSCI,
++    SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_0,
++    SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_1,
++    SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_2,
++    SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_3,
++    SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_0,
++    SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_1,
++    SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_2,
++    SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_3,
++    SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_0,
++    SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_1,
++    SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_2,
++    SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_3,
++    SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_0,
++    SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_1,
++    SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_2,
++    SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_3,
++    SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_COUNT,
++};
++
+ #endif /* SI0_CFGD_MHU3_H */
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_pfdi_monitor.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_pfdi_monitor.h
+new file mode 100644
+index 000000000..8f11ad533
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_pfdi_monitor.h
+@@ -0,0 +1,34 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Safety Island Cluster PFDI Monitor definitions.
++ */
++
++#ifndef SI0_CFGD_PFDI_MONITOR_H
++#define SI0_CFGD_PFDI_MONITOR_H
++
++enum si0_cfgd_mod_pfdi_monitor_element_idx {
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_0_CORE_0,
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_0_CORE_1,
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_0_CORE_2,
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_0_CORE_3,
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_1_CORE_0,
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_1_CORE_1,
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_1_CORE_2,
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_1_CORE_3,
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_2_CORE_0,
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_2_CORE_1,
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_2_CORE_2,
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_2_CORE_3,
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_3_CORE_0,
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_3_CORE_1,
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_3_CORE_2,
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_3_CORE_3,
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_COUNT,
++};
++
++#endif /* SI0_CFGD_PFDI_MONITOR_H */
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h
+index c98e2eb9d..f3d6a0053 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h
+@@ -16,6 +16,7 @@ enum si0_scmi_agent_idx {
+     /* 0 is reserved for the platform */
+     SI0_SCMI_AGENT_IDX_RSE = 1,
+     SI0_SCMI_AGENT_IDX_PSCI = 2,
++    SI0_SCMI_AGENT_IDX_PFDI_MONITOR = 3,
+     SI0_SCMI_AGENT_IDX_COUNT,
+ };
+ 
+@@ -26,6 +27,22 @@ enum si0_cfgd_mod_scmi_element_idx {
+ #ifdef BUILD_HAS_SCMI_NOTIFICATIONS
+     SI0_CFGD_MOD_SCMI_EIDX_RSE_P2A, /* SCP to RSE notification */
+ #endif
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_0,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_1,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_2,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_3,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_0,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_1,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_2,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_3,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_0,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_1,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_2,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_3,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_0,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_1,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_2,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_3,
+     SI0_CFGD_MOD_SCMI_EIDX_COUNT,
+ };
+ 
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_timer.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_timer.h
+index c1d744fca..ca986014b 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_timer.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_timer.h
+@@ -11,19 +11,36 @@
+ #ifndef SI0_CFGD_TIMER_H
+ #define SI0_CFGD_TIMER_H
+ 
+-#define SI0_ALARM_ELEMENT_IDX 0
++#define SI0_REFCLK_ALARM_ELEMENT_IDX    0
++#define SI0_SI0_TIMER_ALARM_ELEMENT_IDX 1
+ 
+-/* Sub-element indexes (alarms) for SI0 timer device */
+-enum si0_cfgd_mod_timer_alarm_idx {
++/* Sub-element indexes (alarms) REFCLK device */
++enum si0_cfgd_mod_timer_refclk_alarm_idx {
+ #ifdef BUILD_HAS_SCMI_NOTIFICATIONS
+     SI0_CFGD_SCMI_NOTIFICATION_ALARM_IDX,
+ #endif
+-    SI0_CFGD_MOD_TIMER_ALARM_IDX_COUNT,
++    SI0_CFGD_MOD_TIMER_REFCLK_ALARM_IDX_COUNT,
+ };
+ 
+ /* Sub-element indexes (alarms) for SI0 timer device */
+ enum si0_cfgd_mod_timer_si0_timer_alarm_idx {
+     SI0_CFGD_DEBUGGER_CLI_IDX,
++    SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER0_CORE0,
++    SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER0_CORE1,
++    SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER0_CORE2,
++    SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER0_CORE3,
++    SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER1_CORE0,
++    SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER1_CORE1,
++    SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER1_CORE2,
++    SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER1_CORE3,
++    SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER2_CORE0,
++    SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER2_CORE1,
++    SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER2_CORE2,
++    SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER2_CORE3,
++    SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER3_CORE0,
++    SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER3_CORE1,
++    SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER3_CORE2,
++    SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER3_CORE3,
+     SI0_CFGD_MOD_TIMER_SI0_TIMER_ALARM_IDX_COUNT,
+ };
+ 
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h
+index 9478caf0a..535bf16c1 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h
+@@ -20,6 +20,22 @@ enum scp_cfgd_mod_transport_element_idx {
+     SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_RSE_P2A, /* SCP to RSE notification */
+ #endif
+     SI0_CFGD_MOD_TRANSPORT_EIDX_RAS,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_0,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_1,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_2,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_3,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_0,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_1,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_2,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_3,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_0,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_1,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_2,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_3,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_0,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_1,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_2,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_3,
+     SI0_CFGD_MOD_TRANSPORT_EIDX_COUNT,
+ };
+ 
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+index 977d84fa8..8b12e5bb4 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+@@ -166,7 +166,18 @@ static_assert(
+ 
+ /* SCMI Secure Payload Area */
+ #define SI0_SCMI_PAYLOAD_S_A2P_BASE (SI0_SDS_SECURE_BASE + SI0_SDS_SECURE_SIZE)
+-#define SI0_SCMI_PAYLOAD_SIZE       (128)
++#define SI0_SCMI_PAYLOAD_SIZE       (0x100)
++
++/* SCMI PFDI Monitor Secure Payload Area */
++#define SI0_SCMI_PFDI_MONITOR_S_A2P_BASE \
++    (SI0_SCMI_PAYLOAD_S_A2P_BASE + SI0_SCMI_PAYLOAD_SIZE)
++/*
++ * The size of reserved shared memory for each core =
++ * sizeof(struct mod_transport_buffer) + SCMI PFDI Monitor payload size =
++ * 32 + 4 = 36 bytes
++ */
++#define SI0_SCMI_PFDI_MONITOR_SIZE_CORE (36)
++#define SI0_SCMI_PFDI_MONITOR_SIZE      (SI0_SCMI_PFDI_MONITOR_SIZE_CORE * 16U)
+ 
+ /* Shared RSE<->SI shared SRAM ie. SI Local SRAM Banks group0 */
+ #define SI0_RSE_SHARED_SRAM_BASE (0x40000000UL)
+-- 
+2.34.1
+

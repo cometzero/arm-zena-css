@@ -1,0 +1,247 @@
+From 48fb426e1bb311c1812a0d5ae3ca7eb3142b765d Mon Sep 17 00:00:00 2001
+From: Divin Raj <divin.raj@arm.com>
+Date: Tue, 9 Sep 2025 10:28:09 +0100
+Subject: [PATCH] product/rdaspen: Integrate GIC multiview
+
+Integrate the GIC multiview module into the RD-ASPEN platform
+and configure it for use by SI CL0 and SI CL1.
+
+Assign views as follows:
+- View0: SI CL0 at initial boot
+- View1: SI CL0 at runtime
+- View2: SI CL1
+
+Upstream-Status: Pending
+
+Signed-off-by: Divin Raj <divin.raj@arm.com>
+---
+ .../rdaspen/si0_ramfw/CMakeLists.txt          |  1 +
+ .../rdaspen/si0_ramfw/Firmware.cmake          |  2 +
+ .../rdaspen/si0_ramfw/config_gicx00.c         | 32 +++++++++--
+ .../si0_ramfw/config_gicx00_multiview.c       | 57 +++++++++++++++++++
+ .../rdaspen/si0_ramfw/include/si0_irq.h       |  7 +++
+ .../rdaspen/si0_ramfw/include/si0_mmap.h      | 30 ++++++----
+ 6 files changed, 114 insertions(+), 15 deletions(-)
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt b/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
+index ecc7ba566..e87683927 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
++++ b/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
+@@ -16,6 +16,7 @@ target_sources(rdaspen-si0-bl2 PRIVATE
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_cluster_control.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_cmn_cyprus.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_fmu.c"
++    "${CMAKE_CURRENT_SOURCE_DIR}/config_gicx00_multiview.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_gicx00.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_mhu3.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_si0_platform.c"
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+index d126b565b..70997b9ce 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
++++ b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+@@ -43,12 +43,14 @@ list(PREPEND SCP_MODULE_PATHS
+      "${CMAKE_CURRENT_LIST_DIR}/../../module/test_ssu"
+      "${CMAKE_CURRENT_LIST_DIR}/../../module/sbistc"
+      "${CMAKE_CURRENT_LIST_DIR}/../../module/test_sbistc"
++     "${CMAKE_CURRENT_LIST_DIR}/../../module/gicx00_multiview"
+      "${CMAKE_CURRENT_LIST_DIR}/../module/pfdi_monitor"
+      "${CMAKE_CURRENT_LIST_DIR}/../module/scmi_pfdi_monitor")
+ 
+ list(APPEND SCP_MODULES
+     "armv8r-mpu"
+     "pl011"
++    "gicx00-multiview"
+     "gicx00"
+     "ni-710ae"
+     "system-pll"
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00.c b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00.c
+index f6ead8092..576245c00 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00.c
+@@ -7,12 +7,36 @@
+ 
+ #include "mod_gicx00.h"
+ #include "si0_mmap.h"
++#include "si_scr_info.h"
+ 
++#include <fwk_element.h>
+ #include <fwk_module.h>
+ 
++#include <stdint.h>
++
++static struct mod_gicx00_config gicx00_cfg;
++
++static const struct fwk_element gicx00_no_elems[] = {
++    { 0 } /* name == NULL sentinel */
++};
++
++/* Dynamic-elements supplier */
++static const struct fwk_element *gicx00_get_element_table(fwk_id_t module_id)
++{
++    (void)module_id;
++
++    if (si_cl1_present()) {
++        gicx00_cfg.gicd_base = SI0_GICD_BASE_VIEW1_0_0;
++        gicx00_cfg.gicr_base = SI0_GICR_BASE_VIEW1_0_0;
++    } else {
++        gicx00_cfg.gicd_base = SI0_GICD_BASE;
++        gicx00_cfg.gicr_base = SI0_GICR_BASE;
++    }
++
++    return gicx00_no_elems;
++}
++
+ const struct fwk_module_config config_gicx00 = {
+-    .data = &((struct mod_gicx00_config){
+-        .gicd_base = SI0_GICD_BASE,
+-        .gicr_base = SI0_GICR_BASE,
+-    }),
++    .elements = FWK_MODULE_DYNAMIC_ELEMENTS(gicx00_get_element_table),
++    .data = &gicx00_cfg,
+ };
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+new file mode 100644
+index 000000000..19f95d3f8
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+@@ -0,0 +1,57 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include "mod_gicx00_multiview.h"
++#include "si0_irq.h"
++#include "si0_mmap.h"
++
++#include <fwk_module.h>
++
++/* Safety Island Cluster redistributor to view mapping table */
++static const struct mod_gicx00_multiview_redistributor_map
++    redistributor_map[] = {
++        { SI0_GICR_BASE_VIEW0_0_0, MOD_GICX00_MULTIVIEW_VIEW_1 },
++        { SI0_GICR_BASE_VIEW0_1_0, MOD_GICX00_MULTIVIEW_VIEW_2 },
++        { SI0_GICR_BASE_VIEW0_1_1, MOD_GICX00_MULTIVIEW_VIEW_2 },
++        { SI0_GICR_BASE_VIEW0_1_2, MOD_GICX00_MULTIVIEW_VIEW_2 },
++        { SI0_GICR_BASE_VIEW0_1_3, MOD_GICX00_MULTIVIEW_VIEW_2 },
++    };
++
++/* Safety Island Cluster SPI to view mapping table */
++static const struct mod_gicx00_multiview_spi_map spi_map[] = {
++    /* Safety Island CL0 SPI for view 1 */
++    { CL0_SYSTEM_TIMER_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_SYSTEM_WDT_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_UART_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_MHU3_AP2SI0_NS_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_MHU3_AP2SI0_S_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_MHU3_RSE2SI0_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_FMU_CRITICAL, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_FMU_NON_CRITICAL, MOD_GICX00_MULTIVIEW_VIEW_1 },
++
++    /* Safety Island CL1 SPI for view 2 */
++    { CL1_SYSTEM_TIMER_IRQ, MOD_GICX00_MULTIVIEW_VIEW_2 },
++    { CL1_SYSTEM_WDT_IRQ, MOD_GICX00_MULTIVIEW_VIEW_2 },
++    { CL1_UART_IRQ, MOD_GICX00_MULTIVIEW_VIEW_2 },
++};
++
++const struct fwk_module_config config_gicx00_multiview = {
++    .elements = FWK_MODULE_STATIC_ELEMENTS({
++        [0] = {
++            .name = "si-gic",
++            .data =
++                &(struct mod_gicx00_multiview_config){
++                    .gicd_base = SI0_GICD_BASE_VIEW0,
++                    .redistributor_map = redistributor_map,
++                    .redistributor_map_count = FWK_ARRAY_SIZE(redistributor_map),
++                    .spi_map = spi_map,
++                    .spi_map_count = FWK_ARRAY_SIZE(spi_map)
++                },
++        },
++        [1] = { 0 },
++    }),
++};
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
+index 7eea74174..a2ea6dbd1 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
+@@ -13,12 +13,19 @@
+ typedef enum IRQn {
+     /* Safety Island CL0 SPI */
+     CL0_SYSTEM_TIMER_IRQ = 34,
++    CL0_SYSTEM_WDT_IRQ = 37,
++    CL0_UART_IRQ = 40,
+     CL0_MHU3_AP2SI0_NS_IRQ = 97,
+     CL0_MHU3_AP2SI0_S_IRQ = 99,
+     CL0_MHU3_RSE2SI0_IRQ = 105,
+     CL0_FMU_CRITICAL = 128,
+     CL0_FMU_NON_CRITICAL = 129,
+ 
++    /* Safety Island CL1 SPI */
++    CL1_SYSTEM_TIMER_IRQ = 33,
++    CL1_SYSTEM_WDT_IRQ = 36,
++    CL1_UART_IRQ = 39,
++
+     IRQn_MAX = INT16_MAX,
+ } IRQn_Type;
+ 
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+index cb3dc4008..343af7b7d 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+@@ -19,10 +19,18 @@
+ #define SI0_ITC_RAM_BASE SI0_SRAM_BASE
+ #define SI0_DTC_RAM_BASE (SI0_SRAM_BASE + SI0_ITC_RAM_SIZE)
+ 
+-#define SI0_GIC_BASE  0x30000000
+-#define SI0_GIC_SIZE  (1 * FWK_MIB)
+-#define SI0_GICD_BASE 0x30000000
+-#define SI0_GICR_BASE 0x30040000
++#define SI0_GIC_BASE            0x30000000
++#define SI0_GIC_SIZE            (4 * FWK_MIB)
++#define SI0_GICD_BASE           0x30000000
++#define SI0_GICR_BASE           0x30040000
++#define SI0_GICD_BASE_VIEW0     0x30000000
++#define SI0_GICR_BASE_VIEW0_0_0 0x30040000
++#define SI0_GICR_BASE_VIEW0_1_0 0x30060000
++#define SI0_GICR_BASE_VIEW0_1_1 0x30080000
++#define SI0_GICR_BASE_VIEW0_1_2 0x300a0000
++#define SI0_GICR_BASE_VIEW0_1_3 0x300c0000
++#define SI0_GICD_BASE_VIEW1_0_0 0x30100000
++#define SI0_GICR_BASE_VIEW1_0_0 0x30140000
+ 
+ #define SI1_CLUSTER_UTILITY_BUS_BASE 0x28800000
+ #define SI1_CLUSTER_UTILITY_BUS_SIZE 0x800000
+@@ -43,12 +51,12 @@
+ #define SI0_DEVICE_FMU_SIZE (16 * FWK_MIB)
+ #define SI0_GIC_FMU_BASE    0x32020000
+ 
+-#define SI0_MHU_BASE                 0x38000000
+-#define SI0_MHU_SIZE                 (16 * FWK_MIB)
+-#define SI0_RSE2SI0_MHUV3_RCV_BASE   0x38140000
+-#define SI0_SI02RSE_MHUV3_SEND_BASE  0x38100000
+-#define SI0_AP2SI0_S_MHUV3_RCV_BASE  0x380C0000
+-#define SI0_SI02AP_S_MHUV3_SEND_BASE 0x38080000
++#define SI0_MHU_BASE                  0x38000000
++#define SI0_MHU_SIZE                  (16 * FWK_MIB)
++#define SI0_RSE2SI0_MHUV3_RCV_BASE    0x38140000
++#define SI0_SI02RSE_MHUV3_SEND_BASE   0x38100000
++#define SI0_AP2SI0_S_MHUV3_RCV_BASE   0x380C0000
++#define SI0_SI02AP_S_MHUV3_SEND_BASE  0x38080000
+ #define SI0_AP2SI0_NS_MHUV3_RCV_BASE  0x38040000
+ #define SI0_SI02AP_NS_MHUV3_SEND_BASE 0x38000000
+ 
+@@ -131,7 +139,7 @@ static_assert(
+ /*
+  * Size of SCP's view of per-cluster utility memory region.
+  */
+-#define SI0_CLUSTER_UTILITY_SIZE (0x4000000UL)
++#define SI0_CLUSTER_UTILITY_SIZE  (0x4000000UL)
+ #define SI0_CORE_REG_UTILITY_SIZE (0x100000UL)
+ 
+ /*
+-- 
+2.34.1
+

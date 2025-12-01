@@ -1,0 +1,51 @@
+From 94fb9130c7d2ba08765c2ade6019d82e2e26219e Mon Sep 17 00:00:00 2001
+From: Ahmed Azeem <ahmed.azeem@arm.com>
+Date: Tue, 30 Sep 2025 16:23:06 +0100
+Subject: [PATCH] product/rdaspen: add ras intr to gic multiview
+
+This adds RAS CPU cluster-wise fault interrupts to use
+the GIC multiview for view 1.
+
+Otherwise RAS interrupts are not received when GIC
+multiview is enabled.
+
+Upstream-Status: Pending
+Signed-off-by: Ahmed Azeem <ahmed.azeem@arm.com>
+---
+ .../automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c | 4 ++++
+ product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h     | 4 ++++
+ 2 files changed, 8 insertions(+)
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+index 19f95d3f8..e1c7ee120 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+@@ -32,6 +32,10 @@ static const struct mod_gicx00_multiview_spi_map spi_map[] = {
+     { CL0_MHU3_RSE2SI0_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { CL0_FMU_CRITICAL, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { CL0_FMU_NON_CRITICAL, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_AP_CLUSTER0_FAULT_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_AP_CLUSTER1_FAULT_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_AP_CLUSTER2_FAULT_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_AP_CLUSTER3_FAULT_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+ 
+     /* Safety Island CL1 SPI for view 2 */
+     { CL1_SYSTEM_TIMER_IRQ, MOD_GICX00_MULTIVIEW_VIEW_2 },
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
+index a2ea6dbd1..8969f664d 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
+@@ -20,6 +20,10 @@ typedef enum IRQn {
+     CL0_MHU3_RSE2SI0_IRQ = 105,
+     CL0_FMU_CRITICAL = 128,
+     CL0_FMU_NON_CRITICAL = 129,
++    CL0_AP_CLUSTER0_FAULT_IRQ = 324,
++    CL0_AP_CLUSTER1_FAULT_IRQ = 326,
++    CL0_AP_CLUSTER2_FAULT_IRQ = 328,
++    CL0_AP_CLUSTER3_FAULT_IRQ = 330,
+ 
+     /* Safety Island CL1 SPI */
+     CL1_SYSTEM_TIMER_IRQ = 33,
+-- 
+2.34.1
+

@@ -1,0 +1,318 @@
+From f90b4e66d0248cc06608a6b3161f07ef98aeffb1 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Thu, 31 Jul 2025 15:12:20 +0100
+Subject: [PATCH] prod/rdaspen: Handle PD transitions in PFDI Monitor
+
+Currently, if a CPU goes off, it would stop sending
+PFDI Monitor messages, resulting in the failure of
+PFDI monitoring.
+
+Subscribe to the power domain transitions in the
+PFDI monitor module so that it stops PFDI monitoring
+if the CPU goes off and turns on the PFDI monitoring
+again if the CPU goes on.
+
+Also increase the maximum number of allowed notifications
+so that it becomes enough.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../module/pfdi_monitor/CMakeLists.txt        |   2 +-
+ .../module/pfdi_monitor/doc/pfdi_monitor.md   |   8 ++
+ .../pfdi_monitor/src/mod_pfdi_monitor.c       | 101 ++++++++++++++++++
+ .../module/pfdi_monitor/test/CMakeLists.txt   |   5 +
+ .../module/pfdi_monitor/test/fwk_module_idx.h |   4 +
+ .../test/mod_pfdi_monitor_unit_test.c         |  15 +++
+ .../si0_ramfw/include/fmw_notification.h      |  13 +++
+ 7 files changed, 147 insertions(+), 1 deletion(-)
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/include/fmw_notification.h
+
+diff --git a/product/automotive-rd/rdaspen/module/pfdi_monitor/CMakeLists.txt b/product/automotive-rd/rdaspen/module/pfdi_monitor/CMakeLists.txt
+index 4fef599a6..b4e59a60f 100644
+--- a/product/automotive-rd/rdaspen/module/pfdi_monitor/CMakeLists.txt
++++ b/product/automotive-rd/rdaspen/module/pfdi_monitor/CMakeLists.txt
+@@ -15,4 +15,4 @@ target_sources(
+ 
+ target_link_libraries(
+     ${SCP_MODULE_TARGET}
+-    PRIVATE module-transport module-timer module-scmi)
++    PRIVATE module-transport module-timer module-scmi module-power-domain)
+diff --git a/product/automotive-rd/rdaspen/module/pfdi_monitor/doc/pfdi_monitor.md b/product/automotive-rd/rdaspen/module/pfdi_monitor/doc/pfdi_monitor.md
+index 25a560053..e4dc6ec7c 100644
+--- a/product/automotive-rd/rdaspen/module/pfdi_monitor/doc/pfdi_monitor.md
++++ b/product/automotive-rd/rdaspen/module/pfdi_monitor/doc/pfdi_monitor.md
+@@ -79,6 +79,13 @@ Failure to receive valid status within configured intervals leads to logging err
+ 
+ ---
+ 
++## Notification Handling
++
++The module handles power domain transition notifications to stop PFDI monitoring
++when a core enters the OFF state.
++
++---
++
+ ## Function Summary
+ 
+ - `pfdi_monitor_init()`: Initialize core contexts.
+@@ -87,6 +94,7 @@ Failure to receive valid status within configured intervals leads to logging err
+ - `pfdi_monitor_bind()`: Bind to timer alarms.
+ - `pfdi_monitor_process_bind_request()`: Expose the PFDI Monitor API.
+ - `pfdi_monitor_process_event()`: Handle status or timeout events.
++- `pfdi_monitor_process_notification()`: Handle power domain state transitions notifications.
+ 
+ ---
+ 
+diff --git a/product/automotive-rd/rdaspen/module/pfdi_monitor/src/mod_pfdi_monitor.c b/product/automotive-rd/rdaspen/module/pfdi_monitor/src/mod_pfdi_monitor.c
+index b3fac35db..01484dafc 100644
+--- a/product/automotive-rd/rdaspen/module/pfdi_monitor/src/mod_pfdi_monitor.c
++++ b/product/automotive-rd/rdaspen/module/pfdi_monitor/src/mod_pfdi_monitor.c
+@@ -6,6 +6,7 @@
+  */
+ 
+ #include <mod_pfdi_monitor.h>
++#include <mod_power_domain.h>
+ #include <mod_timer.h>
+ 
+ #include <fwk_assert.h>
+@@ -14,6 +15,7 @@
+ #include <fwk_log.h>
+ #include <fwk_mm.h>
+ #include <fwk_module.h>
++#include <fwk_notification.h>
+ 
+ #define MOD_NAME "[PFDI_MONITOR] "
+ 
+@@ -50,6 +52,10 @@ struct pfdi_monitor_ctx {
+ 
+ static struct pfdi_monitor_ctx ctx;
+ 
++static fwk_id_t pd_transition_notification_id = FWK_ID_NOTIFICATION_INIT(
++    FWK_MODULE_IDX_POWER_DOMAIN,
++    MOD_PD_NOTIFICATION_IDX_POWER_STATE_TRANSITION);
++
+ static int pfdi_monitor_oor_status(fwk_id_t id, uint32_t status)
+ {
+     int ret;
+@@ -199,6 +205,7 @@ static int pfdi_monitor_start(fwk_id_t id)
+     struct pfdi_monitor_core_context *core_ctx;
+     const struct mod_pfdi_monitor_core_config *core_cfg;
+     unsigned int element_idx;
++    fwk_id_t pd_transition_source_id;
+ 
+     if (fwk_id_is_type(id, FWK_ID_TYPE_MODULE)) {
+         return FWK_SUCCESS;
+@@ -206,6 +213,21 @@ static int pfdi_monitor_start(fwk_id_t id)
+ 
+     element_idx = fwk_id_get_element_idx(id);
+ 
++    pd_transition_source_id =
++        fwk_id_build_element_id(fwk_module_id_power_domain, element_idx);
++
++    status = fwk_notification_subscribe(
++        pd_transition_notification_id, pd_transition_source_id, id);
++    if (status != FWK_SUCCESS) {
++        FWK_LOG_ERR(
++            MOD_NAME "Failed to subscribe to Power Domain notification for %s",
++            fwk_module_get_element_name(id));
++    } else {
++        FWK_LOG_DEBUG(
++            MOD_NAME "Subscribed to Power Domain notifications for %s",
++            fwk_module_get_element_name(id));
++    }
++
+     if (element_idx >= ctx.core_count) {
+         return FWK_E_PARAM;
+     }
+@@ -439,6 +461,84 @@ static int pfdi_monitor_process_event(
+     }
+ }
+ 
++int pfdi_monitor_process_notificiation(
++    const struct fwk_event *event,
++    struct fwk_event *resp_event)
++{
++    struct mod_pd_power_state_transition_notification_params *params;
++    struct pfdi_monitor_core_context *core_ctx;
++    const struct mod_pfdi_monitor_core_config *core_cfg;
++    unsigned int element_idx;
++    int status;
++
++    if (fwk_id_is_type(event->target_id, FWK_ID_TYPE_MODULE)) {
++        return FWK_E_PARAM;
++    }
++
++    if (fwk_id_is_equal(event->id, pd_transition_notification_id)) {
++        element_idx = fwk_id_get_element_idx(event->target_id);
++
++        if (element_idx >= ctx.core_count) {
++            return FWK_E_PARAM;
++        }
++
++        core_ctx = &ctx.core_ctx_table[element_idx];
++        core_cfg = core_ctx->core_cfg;
++
++        params = (struct mod_pd_power_state_transition_notification_params *)
++                     event->params;
++
++        switch (params->state) {
++        case (unsigned int)MOD_PD_STATE_OFF:
++        case (unsigned int)MOD_PD_STATE_OFF_0:
++        case (unsigned int)MOD_PD_STATE_OFF_1:
++        case (unsigned int)MOD_PD_STATE_OFF_2:
++        case (unsigned int)MOD_PD_STATE_SLEEP:
++            FWK_LOG_INFO(
++                MOD_NAME
++                "%s has been turned off, switching off PFDI monitoring",
++                fwk_module_get_element_name(event->target_id));
++            /* Stop the alarm */
++            status = core_ctx->alarm_api->stop(core_cfg->alarm_id);
++            if ((status != FWK_SUCCESS) && (status != FWK_E_STATE)) {
++                FWK_LOG_ERR(
++                    MOD_NAME
++                    "Error! Failed to stop PFDI monitoring alarm for %s",
++                    fwk_module_get_element_name(event->target_id));
++
++                return status;
++            }
++            break;
++        case (unsigned int)MOD_PD_STATE_ON:
++            FWK_LOG_INFO(
++                MOD_NAME "%s has been turned on, switching on PFDI monitoring",
++                fwk_module_get_element_name(event->target_id));
++            status = core_ctx->alarm_api->start(
++                core_cfg->alarm_id,
++                core_cfg->boot_timeout_us,
++                MOD_TIMER_ALARM_TYPE_ONCE,
++                pfdi_monitor_timeout,
++                (uintptr_t)element_idx);
++            if (status != FWK_SUCCESS) {
++                FWK_LOG_ERR(
++                    MOD_NAME
++                    "Error! Failed to start PFDI monitoring alarm for %s",
++                    fwk_module_get_element_name(event->target_id));
++
++                return status;
++            }
++            break;
++        default:
++            /* Unsupported Power Domain notification, do nothing */
++            break;
++        }
++    } else {
++        return FWK_E_PARAM;
++    }
++
++    return FWK_SUCCESS;
++}
++
+ /* Module description */
+ const struct fwk_module module_pfdi_monitor = {
+     .type = FWK_MODULE_TYPE_SERVICE,
+@@ -449,5 +549,6 @@ const struct fwk_module module_pfdi_monitor = {
+     .bind = pfdi_monitor_bind,
+     .process_bind_request = pfdi_monitor_process_bind_request,
+     .process_event = pfdi_monitor_process_event,
++    .process_notification = pfdi_monitor_process_notificiation,
+     .event_count = PFDI_MONITOR_EVENT_IDX_COUNT,
+ };
+diff --git a/product/automotive-rd/rdaspen/module/pfdi_monitor/test/CMakeLists.txt b/product/automotive-rd/rdaspen/module/pfdi_monitor/test/CMakeLists.txt
+index 3928d8014..65b9e9922 100644
+--- a/product/automotive-rd/rdaspen/module/pfdi_monitor/test/CMakeLists.txt
++++ b/product/automotive-rd/rdaspen/module/pfdi_monitor/test/CMakeLists.txt
+@@ -11,6 +11,7 @@ set(TEST_FILE mod_pfdi_monitor)
+ set(UNIT_TEST_TARGET mod_pfdi_monitor_unit_test)
+ 
+ list(APPEND OTHER_MODULE_INC ${MODULE_ROOT}/timer/include)
++list(APPEND OTHER_MODULE_INC ${MODULE_ROOT}/power_domain/include)
+ 
+ set(MODULE_SRC ${PRODUCT_ROOT}/${TEST_MODULE}/src)
+ set(MODULE_INC ${PRODUCT_ROOT}/${TEST_MODULE}/include)
+@@ -20,5 +21,9 @@ set(MODULE_UT_INC ${CMAKE_CURRENT_LIST_DIR})
+ 
+ list(APPEND MOCK_REPLACEMENTS fwk_id)
+ list(APPEND MOCK_REPLACEMENTS fwk_module)
++list(APPEND MOCK_REPLACEMENTS fwk_notification)
+ 
+ include(${SCP_ROOT}/unit_test/module_common.cmake)
++
++target_compile_definitions(${UNIT_TEST_TARGET} PUBLIC
++                           "BUILD_HAS_NOTIFICATION")
+diff --git a/product/automotive-rd/rdaspen/module/pfdi_monitor/test/fwk_module_idx.h b/product/automotive-rd/rdaspen/module/pfdi_monitor/test/fwk_module_idx.h
+index 062510776..c516ba350 100644
+--- a/product/automotive-rd/rdaspen/module/pfdi_monitor/test/fwk_module_idx.h
++++ b/product/automotive-rd/rdaspen/module/pfdi_monitor/test/fwk_module_idx.h
+@@ -13,6 +13,7 @@
+ enum fwk_module_idx {
+     FWK_MODULE_IDX_TIMER,
+     FWK_MODULE_IDX_PFDI_MONITOR,
++    FWK_MODULE_IDX_POWER_DOMAIN,
+     FWK_MODULE_IDX_TEST_MODULE,
+     FWK_MODULE_IDX_COUNT,
+ };
+@@ -23,6 +24,9 @@ static const fwk_id_t fwk_module_id_timer =
+ static const fwk_id_t fwk_module_id_pfdi_monitor =
+     FWK_ID_MODULE_INIT(FWK_MODULE_IDX_PFDI_MONITOR);
+ 
++static const fwk_id_t fwk_module_id_power_domain =
++    FWK_ID_MODULE_INIT(FWK_MODULE_IDX_POWER_DOMAIN);
++
+ static const fwk_id_t fwk_module_id_test_module =
+     FWK_ID_MODULE_INIT(FWK_MODULE_IDX_TEST_MODULE);
+ 
+diff --git a/product/automotive-rd/rdaspen/module/pfdi_monitor/test/mod_pfdi_monitor_unit_test.c b/product/automotive-rd/rdaspen/module/pfdi_monitor/test/mod_pfdi_monitor_unit_test.c
+index 7a74caa87..2da16ec75 100644
+--- a/product/automotive-rd/rdaspen/module/pfdi_monitor/test/mod_pfdi_monitor_unit_test.c
++++ b/product/automotive-rd/rdaspen/module/pfdi_monitor/test/mod_pfdi_monitor_unit_test.c
+@@ -9,6 +9,7 @@
+ 
+ #include <Mockfwk_id.h>
+ #include <Mockfwk_module.h>
++#include <Mockfwk_notification.h>
+ 
+ #include <mod_pfdi_monitor.h>
+ #include <mod_timer.h>
+@@ -124,6 +125,20 @@ void pfdi_monitor_state_machine(void)
+         fwk_id_get_element_idx_IgnoreAndReturn(idx);
+         fwk_module_get_element_name_IgnoreAndReturn("Test");
+ 
++        fwk_id_t pd_transition_source_id =
++            FWK_ID_ELEMENT(FWK_MODULE_IDX_POWER_DOMAIN, idx);
++        fwk_id_build_element_id_ExpectAndReturn(
++            fwk_module_id_power_domain, idx, pd_transition_source_id);
++
++        fwk_id_t pd_transition_notification_id = FWK_ID_NOTIFICATION_INIT(
++            FWK_MODULE_IDX_POWER_DOMAIN,
++            MOD_PD_NOTIFICATION_IDX_POWER_STATE_TRANSITION);
++        fwk_notification_subscribe_ExpectAndReturn(
++            pd_transition_notification_id,
++            pd_transition_source_id,
++            element_id,
++            FWK_SUCCESS);
++
+         ctx.core_ctx_table[idx].alarm_api = &alarm_api;
+ 
+         /* Start PFDI monitor */
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/fmw_notification.h b/product/automotive-rd/rdaspen/si0_ramfw/include/fmw_notification.h
+new file mode 100644
+index 000000000..80fa6b555
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/fmw_notification.h
+@@ -0,0 +1,13 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#ifndef FMW_NOTIFICATION_H
++#define FMW_NOTIFICATION_H
++
++#define FMW_NOTIFICATION_MAX 128
++
++#endif /* FMW_NOTIFICATION_H */
+-- 
+2.34.1
+

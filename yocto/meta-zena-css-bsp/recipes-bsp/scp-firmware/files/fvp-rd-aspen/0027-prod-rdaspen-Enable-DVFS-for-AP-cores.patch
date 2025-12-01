@@ -1,0 +1,1536 @@
+From 0a99ec88036d9ba9a5102524f6c54949a5ca0a87 Mon Sep 17 00:00:00 2001
+From: Archish Venkatesh <Archish.Venkatesh@arm.com>
+Date: Wed, 24 Sep 2025 15:02:27 +0530
+Subject: [PATCH] prod/rdaspen: Enable DVFS for AP cores
+
+Configure MHUv3 non-secure channel for OSPM along with p2a
+notifications between AP and SI0.
+Bind the SCMI service to transport channel.
+
+Enable core/cluster DVFS domains and configure
+OPP and respective clock and PSU module.
+
+Configure the fast channel shared memory between AP and SI0
+for performance protocol interfaces.
+
+Upstream-Status: Pending
+
+Signed-off-by: Archish Venkatesh <archish.venkatesh@arm.com>
+---
+ .../module/ros_clock/test/config_ros_clock.h  |  16 +-
+ .../rdaspen/module/ros_clock/test/si0_clock.h |   4 +-
+ .../rdaspen/si0_ramfw/Buildoptions.cmake      |  11 +
+ .../rdaspen/si0_ramfw/CMakeLists.txt          |  10 +
+ .../rdaspen/si0_ramfw/Firmware.cmake          |   9 +
+ .../rdaspen/si0_ramfw/config_dvfs.c           | 149 +++++++++
+ .../rdaspen/si0_ramfw/config_fch_polled.c     | 155 +++++++++
+ .../rdaspen/si0_ramfw/config_mhu3.c           |  23 +-
+ .../rdaspen/si0_ramfw/config_mock_psu.c       |  85 +++++
+ .../rdaspen/si0_ramfw/config_psu.c            |  72 ++++
+ .../rdaspen/si0_ramfw/config_ros_clock.c      |  16 +-
+ .../rdaspen/si0_ramfw/config_scmi.c           |  48 ++-
+ .../rdaspen/si0_ramfw/config_scmi_perf.c      |  96 ++++++
+ .../rdaspen/si0_ramfw/config_transport.c      | 311 +++++++++++++++++-
+ .../rdaspen/si0_ramfw/include/si0_cfgd_dvfs.h |  22 ++
+ .../rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h |   2 +-
+ .../rdaspen/si0_ramfw/include/si0_cfgd_psu.h  |  22 ++
+ .../rdaspen/si0_ramfw/include/si0_cfgd_scmi.h |  29 ++
+ .../si0_ramfw/include/si0_cfgd_timer.h        |   7 +
+ .../si0_ramfw/include/si0_cfgd_transport.h    |  25 ++
+ .../rdaspen/si0_ramfw/include/si0_clock.h     |   4 +-
+ .../rdaspen/si0_ramfw/include/si0_mmap.h      |  21 ++
+ .../rdaspen/si0_ramfw/include/si0_mock_psu.h  |  22 ++
+ .../rdaspen/si0_ramfw/include/si0_scmi_perf.h |  25 ++
+ 24 files changed, 1165 insertions(+), 19 deletions(-)
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/config_dvfs.c
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/config_fch_polled.c
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/config_mock_psu.c
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/config_psu.c
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/config_scmi_perf.c
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_dvfs.h
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_psu.h
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/include/si0_mock_psu.h
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/include/si0_scmi_perf.h
+
+diff --git a/product/automotive-rd/rdaspen/module/ros_clock/test/config_ros_clock.h b/product/automotive-rd/rdaspen/module/ros_clock/test/config_ros_clock.h
+index e4ce1f525..92618738a 100644
+--- a/product/automotive-rd/rdaspen/module/ros_clock/test/config_ros_clock.h
++++ b/product/automotive-rd/rdaspen/module/ros_clock/test/config_ros_clock.h
+@@ -30,9 +30,19 @@ static const struct mod_ros_clock_rate rate_table_clusterclk[] = {
+ /* Core clock rate table */
+ static const struct mod_ros_clock_rate rate_table_coreclk[] = {
+     {
+-        .rate = CLOCK_RATE_COREROSCLK,
++        .rate = CLOCK_RATE_COREROSCLK0,
+         .source = MOD_ROS_CLOCK_CORE_CLK_SOURCE_COREPLL0CLK,
+-        .divider = CLOCK_RATE_COREPLL0CLK / CLOCK_RATE_COREROSCLK,
++        .divider = CLOCK_RATE_COREPLL0CLK / CLOCK_RATE_COREROSCLK0,
++    },
++    {
++        .rate = CLOCK_RATE_COREROSCLK1,
++        .source = MOD_ROS_CLOCK_CORE_CLK_SOURCE_COREPLL0CLK,
++        .divider = CLOCK_RATE_COREPLL0CLK / CLOCK_RATE_COREROSCLK1,
++    },
++    {
++        .rate = CLOCK_RATE_COREROSCLK2,
++        .source = MOD_ROS_CLOCK_CORE_CLK_SOURCE_COREPLL0CLK,
++        .divider = CLOCK_RATE_COREPLL0CLK / CLOCK_RATE_COREROSCLK2,
+     },
+ };
+ 
+@@ -133,7 +143,7 @@ static const struct fwk_element ros_clock_table[] = {
+             .control_reg = &ROS_CLOCK_PTR->CORECLK,
+             .rate_table = rate_table_coreclk,
+             .rate_count = FWK_ARRAY_SIZE(rate_table_coreclk),
+-            .initial_rate = CLOCK_RATE_COREROSCLK,
++            .initial_rate = CLOCK_RATE_COREROSCLK2,
+         }),
+     },
+     [CFGD_MOD_ROS_CLOCK_EIDX_SYS] = {
+diff --git a/product/automotive-rd/rdaspen/module/ros_clock/test/si0_clock.h b/product/automotive-rd/rdaspen/module/ros_clock/test/si0_clock.h
+index abce14031..bb4518b9d 100644
+--- a/product/automotive-rd/rdaspen/module/ros_clock/test/si0_clock.h
++++ b/product/automotive-rd/rdaspen/module/ros_clock/test/si0_clock.h
+@@ -33,7 +33,9 @@
+  * RoS clock rates.
+  */
+ #define CLOCK_RATE_CLUSTERROSCLK (1500UL * FWK_MHZ)
+-#define CLOCK_RATE_COREROSCLK    (2500UL * FWK_MHZ)
++#define CLOCK_RATE_COREROSCLK0   (1800UL * FWK_MHZ)
++#define CLOCK_RATE_COREROSCLK1   (2000UL * FWK_MHZ)
++#define CLOCK_RATE_COREROSCLK2   (2500UL * FWK_MHZ)
+ #define CLOCK_RATE_SYSROSCLK     (2000UL * FWK_MHZ)
+ #define CLOCK_RATE_GICROSCLK     (2000UL * FWK_MHZ)
+ #define CLOCK_RATE_IOROSCLK      (2500UL * FWK_MHZ)
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/Buildoptions.cmake b/product/automotive-rd/rdaspen/si0_ramfw/Buildoptions.cmake
+index 979f4d328..85b4f0fed 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/Buildoptions.cmake
++++ b/product/automotive-rd/rdaspen/si0_ramfw/Buildoptions.cmake
+@@ -10,3 +10,14 @@ cmake_dependent_option(
+     "${SCP_ENABLE_SCMI_PFDI_MONITOR_INIT}"
+     "DEFINED SCP_ENABLE_SCMI_PFDI_MONITOR_INIT"
+     "${SCP_ENABLE_SCMI_PFDI_MONITOR}")
++
++cmake_dependent_option(
++    SCP_ENABLE_SCMI_PERF_FAST_CHANNELS "Enable the SCMI-perf Fast channels?"
++    "${SCP_ENABLE_SCMI_PERF_FAST_CHANNELS_INIT}"
++    "DEFINED SCP_ENABLE_SCMI_PERF_FAST_CHANNELS_INIT"
++    "${SCP_ENABLE_SCMI_PERF_FAST_CHANNELS}")
++
++if(SCP_ENABLE_SCMI_PERF_FAST_CHANNELS)
++    option(BUILD_HAS_MOD_TRANSPORT_FC
++           "SCMI-PERF fast channel requires transport layer to be enabled" ON)
++endif()
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt b/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
+index 00c546968..606bf5522 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
++++ b/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
+@@ -42,8 +42,18 @@ target_sources(rdaspen-si0-bl2 PRIVATE
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_ssu.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_sbistc.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_safety_island_platform.c"
++    "${CMAKE_CURRENT_SOURCE_DIR}/config_dvfs.c"
++    "${CMAKE_CURRENT_SOURCE_DIR}/config_psu.c"
++    "${CMAKE_CURRENT_SOURCE_DIR}/config_scmi_perf.c"
++    "${CMAKE_CURRENT_SOURCE_DIR}/config_mock_psu.c"
+     )
+ 
++if(SCP_ENABLE_SCMI_PERF_FAST_CHANNELS)
++    target_sources(rdaspen-si0-bl2 PRIVATE
++        "${CMAKE_CURRENT_SOURCE_DIR}/config_fch_polled.c"
++)
++endif()
++
+ if(SCP_ENABLE_DEBUGGER)
+     target_compile_definitions(rdaspen-si0-bl2 PRIVATE BUILD_HAS_DEBUGGER)
+     target_sources(rdaspen-si0-bl2 PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/config_debugger_cli.c"
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+index 9432d3540..29c92dc1b 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
++++ b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+@@ -24,6 +24,10 @@ set(SCP_ENABLE_SCMI_NOTIFICATIONS TRUE)
+ 
+ set(SCP_ENABLE_SCMI_PFDI_MONITOR_INIT FALSE)
+ 
++set(SCP_ENABLE_SCMI_PERF_FAST_CHANNELS_INIT FALSE)
++
++set(SCP_ENABLE_SCMI_PERF_FAST_CHANNELS TRUE)
++
+ if (NOT DEFINED SCP_PC_CONFIGURED_CORES_COUNT)
+     set(SCP_PC_CONFIGURED_CORES_COUNT 4)
+ endif()
+@@ -80,6 +84,11 @@ list(APPEND SCP_MODULES
+     "si0-platform"
+     "ras-handlers"
+     "safety-island-platform"
++    "dvfs"
++    "scmi-perf"
++    "mock-psu"
++    "psu"
++    "fch-polled"
+ )
+ 
+ if(SCP_ENABLE_DEBUGGER)
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_dvfs.c b/product/automotive-rd/rdaspen/si0_ramfw/config_dvfs.c
+new file mode 100644
+index 000000000..5b794b72c
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_dvfs.c
+@@ -0,0 +1,149 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include "si0_cfgd_dvfs.h"
++#include "si0_cfgd_psu.h"
++#include "si0_cfgd_timer.h"
++#include "si0_clock.h"
++
++#include <mod_dvfs.h>
++#include <mod_scmi_perf.h>
++
++#include <fwk_element.h>
++#include <fwk_macros.h>
++#include <fwk_module.h>
++#include <fwk_module_idx.h>
++
++/*
++ * The power cost figures in this file are built using the dynamic power
++ * consumption formula (P = CfV^2), where C represents the capacitance of one
++ * processing element in the domain (a core or shader core). This power figure
++ * is scaled linearly with the number of processing elements in the performance
++ * domain to give a rough representation of the overall power draw. The
++ * capacitance constants are given in mW/MHz/V^2 and were taken from the Linux
++ * device trees, which provide a dynamic-power-coefficient field in uW/MHz/V^2.
++ * This conversion of units, from uW/MHz/V^2 to mW/MHz/V^2, is done by dividing
++ * by 1000.
++ */
++
++/*
++ * dynamic-power-coeffient/1000.
++ * This value may be assumed just to show the DVFS capabilities on FVP.
++ * The actual value may vary on silicon platform.
++ */
++#define CORTEX_A720AE_DPC 0.495
++
++static struct mod_dvfs_opp operating_points_cpu[4] = {
++    {
++        .level = 1800 * 1000000UL,
++        .frequency = 1800 * FWK_KHZ,
++        .voltage = 750,
++        .power = (uint32_t)(CORTEX_A720AE_DPC * 1800 * 0.750 * 0.750),
++    },
++    {
++        .level = 2000 * 1000000UL,
++        .frequency = 2000 * FWK_KHZ,
++        .voltage = 850,
++        .power = (uint32_t)(CORTEX_A720AE_DPC * 2000 * 0.850 * 0.850),
++    },
++    {
++        .level = 2500 * 1000000UL,
++        .frequency = 2500 * FWK_KHZ,
++        .voltage = 950,
++        .power = (uint32_t)(CORTEX_A720AE_DPC * 2500 * 0.950 * 0.950),
++    },
++    { 0 }
++};
++
++static const struct mod_dvfs_domain_config cpu_cluster0 = {
++    .psu_id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_PSU, PSU_ELEMENT_IDX_CLUSTER0),
++    .clock_id =
++        FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_CLOCK, CFGD_MOD_CLOCK_EIDX_CORE),
++    .alarm_id = FWK_ID_SUB_ELEMENT_INIT(
++        FWK_MODULE_IDX_TIMER,
++        1,
++        SI0_CFGD_DVFS_ALARM_IDX_CLUSTER0),
++    .retry_us = 1000,
++    .latency = 1200,
++    .sustained_idx = 2,
++    .opps = operating_points_cpu,
++};
++
++static const struct mod_dvfs_domain_config cpu_cluster1 = {
++    .psu_id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_PSU, PSU_ELEMENT_IDX_CLUSTER1),
++    .clock_id =
++        FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_CLOCK, CFGD_MOD_CLOCK_EIDX_CORE),
++    .alarm_id = FWK_ID_SUB_ELEMENT_INIT(
++        FWK_MODULE_IDX_TIMER,
++        1,
++        SI0_CFGD_DVFS_ALARM_IDX_CLUSTER1),
++    .retry_us = 1000,
++    .latency = 1200,
++    .sustained_idx = 2,
++    .opps = operating_points_cpu,
++};
++
++static const struct mod_dvfs_domain_config cpu_cluster2 = {
++    .psu_id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_PSU, PSU_ELEMENT_IDX_CLUSTER2),
++    .clock_id =
++        FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_CLOCK, CFGD_MOD_CLOCK_EIDX_CORE),
++    .alarm_id = FWK_ID_SUB_ELEMENT_INIT(
++        FWK_MODULE_IDX_TIMER,
++        1,
++        SI0_CFGD_DVFS_ALARM_IDX_CLUSTER2),
++    .retry_us = 1000,
++    .latency = 1200,
++    .sustained_idx = 2,
++    .opps = operating_points_cpu,
++};
++
++static const struct mod_dvfs_domain_config cpu_cluster3 = {
++    .psu_id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_PSU, PSU_ELEMENT_IDX_CLUSTER3),
++    .clock_id =
++        FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_CLOCK, CFGD_MOD_CLOCK_EIDX_CORE),
++    .alarm_id = FWK_ID_SUB_ELEMENT_INIT(
++        FWK_MODULE_IDX_TIMER,
++        1,
++        SI0_CFGD_DVFS_ALARM_IDX_CLUSTER3),
++    .retry_us = 1000,
++    .latency = 1200,
++    .sustained_idx = 2,
++    .opps = operating_points_cpu,
++};
++
++static const struct fwk_element element_table[DVFS_ELEMENT_IDX_COUNT + 1] = {
++    [DVFS_ELEMENT_IDX_CLUSTER0] =
++    {
++        .name = "DVFS_CPU_CLUSTER0",
++        .data = &cpu_cluster0,
++    },
++    [DVFS_ELEMENT_IDX_CLUSTER1] =
++    {
++        .name = "DVFS_CPU_CLUSTER1",
++        .data = &cpu_cluster1,
++    },
++    [DVFS_ELEMENT_IDX_CLUSTER2] =
++    {
++        .name = "DVFS_CPU_CLUSTER2",
++        .data = &cpu_cluster2,
++    },
++    [DVFS_ELEMENT_IDX_CLUSTER3] =
++    {
++        .name = "DVFS_CPU_CLUSTER3",
++        .data = &cpu_cluster3,
++    },
++    { 0 },
++};
++
++static const struct fwk_element *dvfs_get_element_table(fwk_id_t module_id)
++{
++    return element_table;
++}
++
++const struct fwk_module_config config_dvfs = {
++    .elements = FWK_MODULE_DYNAMIC_ELEMENTS(dvfs_get_element_table),
++};
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_fch_polled.c b/product/automotive-rd/rdaspen/si0_ramfw/config_fch_polled.c
+new file mode 100644
+index 000000000..3733e7126
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_fch_polled.c
+@@ -0,0 +1,155 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include "si0_cfgd_dvfs.h"
++#include "si0_cfgd_scmi.h"
++#include "si0_cfgd_timer.h"
++#include "si0_mmap.h"
++
++#include <mod_fch_polled.h>
++#include <mod_scmi_perf.h>
++
++#include <fwk_element.h>
++#include <fwk_id.h>
++#include <fwk_module.h>
++#include <fwk_module_idx.h>
++
++#include <stdint.h>
++
++#define FC_LEVEL_SET_ADDR(PERF_IDX) \
++    (SI0_AP_SCMI_FAST_CHANNEL_BASE + \
++     MOD_SCMI_PERF_FAST_CHANNEL_OFFSET_LEVEL_SET + \
++     (MOD_SCMI_PERF_FAST_CHANNEL_OFFSET_TOTAL * PERF_IDX))
++
++#define FC_LIMIT_SET_ADDR(PERF_IDX) \
++    (SI0_AP_SCMI_FAST_CHANNEL_BASE + \
++     MOD_SCMI_PERF_FAST_CHANNEL_OFFSET_LIMIT_SET + \
++     (MOD_SCMI_PERF_FAST_CHANNEL_OFFSET_TOTAL * PERF_IDX))
++
++#define FC_LEVEL_GET_ADDR(PERF_IDX) \
++    (SI0_AP_SCMI_FAST_CHANNEL_BASE + \
++     MOD_SCMI_PERF_FAST_CHANNEL_OFFSET_LEVEL_GET + \
++     (MOD_SCMI_PERF_FAST_CHANNEL_OFFSET_TOTAL * PERF_IDX))
++
++#define FC_LIMIT_GET_ADDR(PERF_IDX) \
++    (SI0_AP_SCMI_FAST_CHANNEL_BASE + \
++     MOD_SCMI_PERF_FAST_CHANNEL_OFFSET_LIMIT_GET + \
++     (MOD_SCMI_PERF_FAST_CHANNEL_OFFSET_TOTAL * PERF_IDX))
++
++#define FC_LEVEL_SET_AP_ADDR(PERF_IDX) \
++    (FC_LEVEL_SET_ADDR(PERF_IDX) - SI0_AP_SCMI_PAYLOAD_NS_A2P_BASE + \
++     SI0_AP_PERIPHERAL_SRAM_AP_VIEW_ADDR)
++
++#define FC_LIMIT_SET_AP_ADDR(PERF_IDX) \
++    (FC_LIMIT_SET_ADDR(PERF_IDX) - SI0_AP_SCMI_PAYLOAD_NS_A2P_BASE + \
++     SI0_AP_PERIPHERAL_SRAM_AP_VIEW_ADDR)
++
++#define FC_LEVEL_GET_AP_ADDR(PERF_IDX) \
++    (FC_LEVEL_GET_ADDR(PERF_IDX) - SI0_AP_SCMI_PAYLOAD_NS_A2P_BASE + \
++     SI0_AP_PERIPHERAL_SRAM_AP_VIEW_ADDR)
++
++#define FC_LIMIT_GET_AP_ADDR(PERF_IDX) \
++    (FC_LIMIT_GET_ADDR(PERF_IDX) - SI0_AP_SCMI_PAYLOAD_NS_A2P_BASE + \
++     SI0_AP_PERIPHERAL_SRAM_AP_VIEW_ADDR)
++
++#define FCH_ADDR_INIT(scp_addr, ap_addr, len) \
++    &((struct mod_fch_polled_channel_config){ \
++        .fch_addr = { \
++            .local_view_address = scp_addr, \
++            .target_view_address = ap_addr, \
++            .length = len, \
++        } })
++
++#define FCH_LEVEL_SET_ENTRY(CL) \
++    { \
++        .name = "FCH_CLUSTER" #CL "_PERF_LEVEL_SET", \
++        .data = FCH_ADDR_INIT( \
++            FC_LEVEL_SET_ADDR(DVFS_ELEMENT_IDX_CLUSTER##CL), \
++            FC_LEVEL_SET_AP_ADDR(DVFS_ELEMENT_IDX_CLUSTER##CL), \
++            FCH_POLLED_LEVEL_SET_LENGTH) \
++    }
++
++#define FCH_LIMIT_SET_ENTRY(CL) \
++    { \
++        .name = "FCH_CLUSTER" #CL "_PERF_LIMIT_SET", \
++        .data = FCH_ADDR_INIT( \
++            FC_LIMIT_SET_ADDR(DVFS_ELEMENT_IDX_CLUSTER##CL), \
++            FC_LIMIT_SET_AP_ADDR(DVFS_ELEMENT_IDX_CLUSTER##CL), \
++            FCH_POLLED_LIMIT_SET_LENGTH) \
++    }
++
++#define FCH_LEVEL_GET_ENTRY(CL) \
++    { \
++        .name = "FCH_CLUSTER" #CL "_PERF_LEVEL_GET", \
++        .data = FCH_ADDR_INIT( \
++            FC_LEVEL_GET_ADDR(DVFS_ELEMENT_IDX_CLUSTER##CL), \
++            FC_LEVEL_GET_AP_ADDR(DVFS_ELEMENT_IDX_CLUSTER##CL), \
++            FCH_POLLED_LEVEL_GET_LENGTH) \
++    }
++
++#define FCH_LIMIT_GET_ENTRY(CL) \
++    { \
++        .name = "FCH_CLUSTER" #CL "_PERF_LIMIT_GET", \
++        .data = FCH_ADDR_INIT( \
++            FC_LIMIT_GET_ADDR(DVFS_ELEMENT_IDX_CLUSTER##CL), \
++            FC_LIMIT_GET_AP_ADDR(DVFS_ELEMENT_IDX_CLUSTER##CL), \
++            FCH_POLLED_LIMIT_GET_LENGTH) \
++    }
++
++static struct mod_fch_polled_config module_config = {
++    .fch_alarm_id = FWK_ID_SUB_ELEMENT_INIT(
++        FWK_MODULE_IDX_TIMER,
++        1,
++        SI0_CFGD_FAST_CHANNEL_TIMER_IDX),
++    .fch_poll_rate = FCH_MIN_POLL_RATE_US,
++    .rate_limit = (4 * 1000),
++    .attributes = 0,
++};
++
++enum fch_polled_length {
++    FCH_POLLED_LEVEL_SET_LENGTH = sizeof(uint32_t),
++    FCH_POLLED_LIMIT_SET_LENGTH =
++        sizeof(struct mod_scmi_perf_fast_channel_limit),
++    FCH_POLLED_LEVEL_GET_LENGTH = sizeof(uint32_t),
++    FCH_POLLED_LIMIT_GET_LENGTH =
++        sizeof(struct mod_scmi_perf_fast_channel_limit)
++};
++
++static const struct fwk_element fch_polled_element_table[] = {
++    [RDASPEN_PLAT_FCH_CLUSTER0_PERF_LEVEL_SET] = FCH_LEVEL_SET_ENTRY(0),
++    [RDASPEN_PLAT_FCH_CLUSTER0_PERF_LIMIT_SET] = FCH_LIMIT_SET_ENTRY(0),
++    [RDASPEN_PLAT_FCH_CLUSTER0_PERF_LEVEL_GET] = FCH_LEVEL_GET_ENTRY(0),
++    [RDASPEN_PLAT_FCH_CLUSTER0_PERF_LIMIT_GET] = FCH_LIMIT_GET_ENTRY(0),
++
++    [RDASPEN_PLAT_FCH_CLUSTER1_PERF_LEVEL_SET] = FCH_LEVEL_SET_ENTRY(1),
++    [RDASPEN_PLAT_FCH_CLUSTER1_PERF_LIMIT_SET] = FCH_LIMIT_SET_ENTRY(1),
++    [RDASPEN_PLAT_FCH_CLUSTER1_PERF_LEVEL_GET] = FCH_LEVEL_GET_ENTRY(1),
++    [RDASPEN_PLAT_FCH_CLUSTER1_PERF_LIMIT_GET] = FCH_LIMIT_GET_ENTRY(1),
++
++    [RDASPEN_PLAT_FCH_CLUSTER2_PERF_LEVEL_SET] = FCH_LEVEL_SET_ENTRY(2),
++    [RDASPEN_PLAT_FCH_CLUSTER2_PERF_LIMIT_SET] = FCH_LIMIT_SET_ENTRY(2),
++    [RDASPEN_PLAT_FCH_CLUSTER2_PERF_LEVEL_GET] = FCH_LEVEL_GET_ENTRY(2),
++    [RDASPEN_PLAT_FCH_CLUSTER2_PERF_LIMIT_GET] = FCH_LIMIT_GET_ENTRY(2),
++
++    [RDASPEN_PLAT_FCH_CLUSTER3_PERF_LEVEL_SET] = FCH_LEVEL_SET_ENTRY(3),
++    [RDASPEN_PLAT_FCH_CLUSTER3_PERF_LIMIT_SET] = FCH_LIMIT_SET_ENTRY(3),
++    [RDASPEN_PLAT_FCH_CLUSTER3_PERF_LEVEL_GET] = FCH_LEVEL_GET_ENTRY(3),
++    [RDASPEN_PLAT_FCH_CLUSTER3_PERF_LIMIT_GET] = FCH_LIMIT_GET_ENTRY(3),
++
++    [RDASPEN_PLAT_FCH_COUNT] = { 0 },
++};
++
++static const struct fwk_element *fch_polled_get_element_table(
++    fwk_id_t module_id)
++{
++    return fch_polled_element_table;
++}
++
++const struct fwk_module_config config_fch_polled = {
++    .data = &module_config,
++    .elements = FWK_MODULE_DYNAMIC_ELEMENTS(fch_polled_get_element_table),
++};
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c b/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
+index 4a0db0862..e9ba8ad2d 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
+@@ -90,10 +90,19 @@ struct mod_mhu3_channel_config
+             MOD_MHU3_INIT_DBCH(16, 0, 16, 0),
+     };
+ 
+-/* SI0<->AP RAS Sync Secure MHUv3 doorbell channel configuration */
+-struct mod_mhu3_channel_config si02ap_s_ras_dbch_config[] = {
+-    /* PBX CH 0, FLAG 0, MBX CH 0, FLAG 0 is used for RAS sync */
++/*
++ * SI0<->AP RAS Sync and SCMI performance protocol with non secure
++ * doorbell channel configuration
++ */
++struct mod_mhu3_channel_config si02ap_ns_dbch_config[] = {
++    /* PBX CH 0, FLAG 1, MBX CH 0, FLAG 1 is used for RAS sync */
+     [0] = MOD_MHU3_INIT_DBCH(0, 1, 0, 1),
++    /* PBX CH 0, FLAG 0, MBX CH 0, FLAG 0 used for SCMI performance protocol */
++    [1] = MOD_MHU3_INIT_DBCH(0, 0, 0, 0),
++#ifdef BUILD_HAS_SCMI_NOTIFICATIONS
++    /* PBX CH 0, FLAG 2, MBX CH 0, FLAG 2 used for SCMI performance protocol */
++    [2] = MOD_MHU3_INIT_DBCH(0, 2, 0, 2),
++#endif
+ };
+ 
+ /* Module element table */
+@@ -122,14 +131,14 @@ static const struct fwk_element mhu_element_table[]  = {
+             .resp_wait_timeout_us = RESP_WAIT_TIMEOUT_US,
+         },
+     },
+-    [SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_S_RAS] = {
+-        .name = "SI02AP_RAS_S_MHU_DBCH",
+-        .sub_element_count = FWK_ARRAY_SIZE(si02ap_s_ras_dbch_config),
++    [SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_NS] = {
++        .name = "SI02AP_NS_MHU_DBCH",
++        .sub_element_count = FWK_ARRAY_SIZE(si02ap_ns_dbch_config),
+         .data = &(struct mod_mhu3_device_config) {
+             .irq = (unsigned int) CL0_MHU3_AP2SI0_NS_IRQ,
+             .in = SI0_AP2SI0_NS_MHUV3_RCV_BASE,
+             .out = SI0_SI02AP_NS_MHUV3_SEND_BASE,
+-            .channels = si02ap_s_ras_dbch_config,
++            .channels = si02ap_ns_dbch_config,
+             .timer_id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TIMER, 0),
+             .resp_wait_timeout_us = RESP_WAIT_TIMEOUT_US,
+         },
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_mock_psu.c b/product/automotive-rd/rdaspen/si0_ramfw/config_mock_psu.c
+new file mode 100644
+index 000000000..a852d192b
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_mock_psu.c
+@@ -0,0 +1,85 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include <si0_mock_psu.h>
++
++#include <mod_mock_psu.h>
++
++#include <fwk_element.h>
++#include <fwk_module.h>
++
++static const struct fwk_element element_table[MOCK_PSU_ELEMENT_IDX_COUNT + 1] = {
++    [MOCK_PSU_ELEMENT_IDX_CLUSTER0] = {
++        .name = "MOCK_PSU_GROUP_CLUSTER0",
++        .data =
++            &(const struct mod_mock_psu_element_cfg){
++                .async_alarm_id = FWK_ID_NONE_INIT,
++                .async_alarm_api_id = FWK_ID_NONE_INIT,
++
++                .async_response_id = FWK_ID_NONE_INIT,
++                .async_response_api_id = FWK_ID_NONE_INIT,
++
++                .default_enabled = true,
++                .default_voltage = 950,
++            },
++    },
++
++    [MOCK_PSU_ELEMENT_IDX_CLUSTER1] = {
++        .name = "MOCK_PSU_GROUP_CLUSTER1",
++        .data =
++            &(const struct mod_mock_psu_element_cfg){
++                .async_alarm_id = FWK_ID_NONE_INIT,
++                .async_alarm_api_id = FWK_ID_NONE_INIT,
++
++                .async_response_id = FWK_ID_NONE_INIT,
++                .async_response_api_id = FWK_ID_NONE_INIT,
++
++                .default_enabled = true,
++                .default_voltage = 950,
++            },
++    },
++
++    [MOCK_PSU_ELEMENT_IDX_CLUSTER2] = {
++        .name = "MOCK_PSU_GROUP_CLUSTER2",
++        .data =
++            &(const struct mod_mock_psu_element_cfg){
++                .async_alarm_id = FWK_ID_NONE_INIT,
++                .async_alarm_api_id = FWK_ID_NONE_INIT,
++
++                .async_response_id = FWK_ID_NONE_INIT,
++                .async_response_api_id = FWK_ID_NONE_INIT,
++
++                .default_enabled = true,
++                .default_voltage = 950,
++            },
++    },
++
++    [MOCK_PSU_ELEMENT_IDX_CLUSTER3] = {
++        .name = "MOCK_PSU_GROUP_CLUSTER3",
++        .data =
++            &(const struct mod_mock_psu_element_cfg){
++                .async_alarm_id = FWK_ID_NONE_INIT,
++                .async_alarm_api_id = FWK_ID_NONE_INIT,
++
++                .async_response_id = FWK_ID_NONE_INIT,
++                .async_response_api_id = FWK_ID_NONE_INIT,
++
++                .default_enabled = true,
++                .default_voltage = 950,
++            },
++    },
++    { 0 }
++};
++
++static const struct fwk_element *get_element_table(fwk_id_t module_id)
++{
++    return element_table;
++}
++
++const struct fwk_module_config config_mock_psu = {
++    .elements = FWK_MODULE_DYNAMIC_ELEMENTS(get_element_table),
++};
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_psu.c b/product/automotive-rd/rdaspen/si0_ramfw/config_psu.c
+new file mode 100644
+index 000000000..52e36967d
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_psu.c
+@@ -0,0 +1,72 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include <si0_cfgd_psu.h>
++#include <si0_mock_psu.h>
++
++#include <mod_mock_psu.h>
++#include <mod_psu.h>
++
++#include <fwk_element.h>
++#include <fwk_module.h>
++#include <fwk_module_idx.h>
++
++static const struct fwk_element element_table[PSU_ELEMENT_IDX_COUNT + 1] = {
++    [PSU_ELEMENT_IDX_CLUSTER0] = {
++        .name = "PSU_GROUP_CLUSTER0",
++        .data =
++            &(const struct mod_psu_element_cfg){
++                .driver_id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_MOCK_PSU,
++                    MOCK_PSU_ELEMENT_IDX_CLUSTER0),
++                .driver_api_id = FWK_ID_API_INIT(
++                    FWK_MODULE_IDX_MOCK_PSU,
++                    MOD_MOCK_PSU_API_IDX_DRIVER) },
++    },
++
++    [PSU_ELEMENT_IDX_CLUSTER1] = {
++        .name = "PSU_GROUP_CLUSTER1",
++        .data =
++            &(const struct mod_psu_element_cfg){
++                .driver_id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_MOCK_PSU,
++                    MOCK_PSU_ELEMENT_IDX_CLUSTER1),
++                .driver_api_id = FWK_ID_API_INIT(
++                    FWK_MODULE_IDX_MOCK_PSU,
++                    MOD_MOCK_PSU_API_IDX_DRIVER) },
++    },
++
++    [PSU_ELEMENT_IDX_CLUSTER2] = {
++        .name = "PSU_GROUP_CLUSTER2",
++        .data =
++            &(const struct mod_psu_element_cfg){
++                .driver_id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_MOCK_PSU,
++                    MOCK_PSU_ELEMENT_IDX_CLUSTER2),
++                .driver_api_id = FWK_ID_API_INIT(
++                    FWK_MODULE_IDX_MOCK_PSU,
++                    MOD_MOCK_PSU_API_IDX_DRIVER) },
++    },
++
++    [PSU_ELEMENT_IDX_CLUSTER3] = {
++        .name = "PSU_GROUP_CLUSTER3",
++        .data =
++            &(const struct mod_psu_element_cfg){
++                .driver_id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_MOCK_PSU,
++                    MOCK_PSU_ELEMENT_IDX_CLUSTER3),
++                .driver_api_id = FWK_ID_API_INIT(
++                    FWK_MODULE_IDX_MOCK_PSU,
++                    MOD_MOCK_PSU_API_IDX_DRIVER) },
++    },
++    { 0 }
++};
++
++static const struct fwk_element *psu_get_element_table(fwk_id_t module_id)
++{
++    return element_table;
++}
++
++const struct fwk_module_config config_psu = {
++    .elements = FWK_MODULE_DYNAMIC_ELEMENTS(psu_get_element_table),
++};
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_ros_clock.c b/product/automotive-rd/rdaspen/si0_ramfw/config_ros_clock.c
+index e4ce1f525..92618738a 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_ros_clock.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_ros_clock.c
+@@ -30,9 +30,19 @@ static const struct mod_ros_clock_rate rate_table_clusterclk[] = {
+ /* Core clock rate table */
+ static const struct mod_ros_clock_rate rate_table_coreclk[] = {
+     {
+-        .rate = CLOCK_RATE_COREROSCLK,
++        .rate = CLOCK_RATE_COREROSCLK0,
+         .source = MOD_ROS_CLOCK_CORE_CLK_SOURCE_COREPLL0CLK,
+-        .divider = CLOCK_RATE_COREPLL0CLK / CLOCK_RATE_COREROSCLK,
++        .divider = CLOCK_RATE_COREPLL0CLK / CLOCK_RATE_COREROSCLK0,
++    },
++    {
++        .rate = CLOCK_RATE_COREROSCLK1,
++        .source = MOD_ROS_CLOCK_CORE_CLK_SOURCE_COREPLL0CLK,
++        .divider = CLOCK_RATE_COREPLL0CLK / CLOCK_RATE_COREROSCLK1,
++    },
++    {
++        .rate = CLOCK_RATE_COREROSCLK2,
++        .source = MOD_ROS_CLOCK_CORE_CLK_SOURCE_COREPLL0CLK,
++        .divider = CLOCK_RATE_COREPLL0CLK / CLOCK_RATE_COREROSCLK2,
+     },
+ };
+ 
+@@ -133,7 +143,7 @@ static const struct fwk_element ros_clock_table[] = {
+             .control_reg = &ROS_CLOCK_PTR->CORECLK,
+             .rate_table = rate_table_coreclk,
+             .rate_count = FWK_ARRAY_SIZE(rate_table_coreclk),
+-            .initial_rate = CLOCK_RATE_COREROSCLK,
++            .initial_rate = CLOCK_RATE_COREROSCLK2,
+         }),
+     },
+     [CFGD_MOD_ROS_CLOCK_EIDX_SYS] = {
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi.c b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi.c
+index 3d59eb2a3..a9fda0ea3 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi.c
+@@ -110,6 +110,46 @@ static const struct fwk_element service_table[SI0_CFGD_MOD_SCMI_EIDX_COUNT + 1]
+     [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_1] = SCMI_PFDI_MONITOR_AP(3, 1),
+     [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_2] = SCMI_PFDI_MONITOR_AP(3, 2),
+     [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_3] = SCMI_PFDI_MONITOR_AP(3, 3),
++    [SI0_CFGD_MOD_SCMI_IDX_OSPM_A2P] = {
++        .name = "OSPM_A2P",
++        .data = &((struct mod_scmi_service_config) {
++            .transport_id = FWK_ID_ELEMENT_INIT(
++                FWK_MODULE_IDX_TRANSPORT,
++                SI0_CFGD_MOD_TRANSPORT_IDX_OSPM_A2P),
++            .transport_api_id = FWK_ID_API_INIT(
++                FWK_MODULE_IDX_TRANSPORT,
++                MOD_TRANSPORT_API_IDX_SCMI_TO_TRANSPORT),
++            .transport_notification_init_id = FWK_ID_NOTIFICATION_INIT(
++                FWK_MODULE_IDX_TRANSPORT,
++                MOD_TRANSPORT_NOTIFICATION_IDX_INITIALIZED),
++            .scmi_agent_id = SI0_SCMI_AGENT_IDX_OSPM,
++#ifdef BUILD_HAS_SCMI_NOTIFICATIONS
++            .scmi_p2a_id = FWK_ID_ELEMENT_INIT(
++                FWK_MODULE_IDX_SCMI,
++                SI0_CFGD_MOD_SCMI_IDX_OSPM_P2A),
++#else
++            .scmi_p2a_id = FWK_ID_NONE_INIT,
++#endif
++        }),
++    },
++#ifdef BUILD_HAS_SCMI_NOTIFICATIONS
++    [SI0_CFGD_MOD_SCMI_IDX_OSPM_P2A] = {
++        .name = "OSPM_P2A",
++        .data = &((struct mod_scmi_service_config) {
++            .transport_id = FWK_ID_ELEMENT_INIT(
++                FWK_MODULE_IDX_TRANSPORT,
++                SI0_CFGD_MOD_TRANSPORT_IDX_OSPM_P2A),
++            .transport_api_id = FWK_ID_API_INIT(
++                FWK_MODULE_IDX_TRANSPORT,
++                MOD_TRANSPORT_API_IDX_SCMI_TO_TRANSPORT),
++            .transport_notification_init_id = FWK_ID_NOTIFICATION_INIT(
++                FWK_MODULE_IDX_TRANSPORT,
++                MOD_TRANSPORT_NOTIFICATION_IDX_INITIALIZED),
++            .scmi_agent_id = SI0_SCMI_AGENT_IDX_RSE,
++            .scmi_p2a_id = FWK_ID_NONE_INIT,
++        }),
++    },
++#endif
+     [SI0_CFGD_MOD_SCMI_EIDX_COUNT] = { 0 }
+ };
+ 
+@@ -131,13 +171,17 @@ static struct mod_scmi_agent agent_table[SI0_SCMI_AGENT_IDX_COUNT] = {
+         .type = SCMI_AGENT_TYPE_OTHER,
+         .name = "SI0_SCMI_AGENT_PFDI_MONITOR",
+     },
++    [SI0_SCMI_AGENT_IDX_OSPM] = {
++        .type = SCMI_AGENT_TYPE_OSPM,
++        .name = "SI0_SCMI_AGENT_OSPM",
++    },
+ };
+ 
+ const struct fwk_module_config config_scmi = {
+     .data =
+         &(struct mod_scmi_config){
+-            .protocol_count_max = 5,
+-            .protocol_requester_count_max = 2,
++            .protocol_count_max = 6,
++            .protocol_requester_count_max = 3,
+             .agent_count = FWK_ARRAY_SIZE(agent_table) - 1,
+             .agent_table = agent_table,
+             .vendor_identifier = "arm",
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_perf.c b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_perf.c
+new file mode 100644
+index 000000000..eced8f5e5
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_perf.c
+@@ -0,0 +1,96 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include "si0_cfgd_dvfs.h"
++#include "si0_cfgd_scmi.h"
++#include "si0_cfgd_timer.h"
++#include "si0_cfgd_transport.h"
++
++#include <internal/scmi_perf.h>
++#include <si0_mmap.h>
++
++#include <mod_scmi_perf.h>
++#include <mod_transport.h>
++
++#include <fwk_module.h>
++#include <fwk_module_idx.h>
++
++#include <stdint.h>
++
++static const struct mod_scmi_perf_domain_config
++    domains[DVFS_ELEMENT_IDX_COUNT] = {
++        [DVFS_ELEMENT_IDX_CLUSTER0] = {
++#ifdef BUILD_HAS_SCMI_PERF_FAST_CHANNELS
++         .fch_config = (struct scmi_perf_fch_config[]) {
++            [MOD_SCMI_PERF_FAST_CHANNEL_LEVEL_SET] =
++                FCH_INIT(SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER0_LEVEL_SET),
++            [MOD_SCMI_PERF_FAST_CHANNEL_LIMIT_SET] =
++                FCH_INIT(SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER0_LIMIT_SET),
++            [MOD_SCMI_PERF_FAST_CHANNEL_LEVEL_GET] =
++                FCH_INIT(SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER0_LEVEL_GET),
++            [MOD_SCMI_PERF_FAST_CHANNEL_LIMIT_GET] =
++                FCH_INIT(SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER0_LIMIT_GET),
++        },
++        .supports_fast_channels = true,
++#endif
++        },
++        [DVFS_ELEMENT_IDX_CLUSTER1] = {
++#ifdef BUILD_HAS_SCMI_PERF_FAST_CHANNELS
++         .fch_config = (struct scmi_perf_fch_config[]) {
++            [MOD_SCMI_PERF_FAST_CHANNEL_LEVEL_SET] =
++                FCH_INIT(SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER1_LEVEL_SET),
++            [MOD_SCMI_PERF_FAST_CHANNEL_LIMIT_SET] =
++                FCH_INIT(SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER1_LIMIT_SET),
++            [MOD_SCMI_PERF_FAST_CHANNEL_LEVEL_GET] =
++                FCH_INIT(SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER1_LEVEL_GET),
++            [MOD_SCMI_PERF_FAST_CHANNEL_LIMIT_GET] =
++                FCH_INIT(SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER1_LIMIT_GET),
++         },
++         .supports_fast_channels = true,
++#endif
++        },
++        [DVFS_ELEMENT_IDX_CLUSTER2] = {
++#ifdef BUILD_HAS_SCMI_PERF_FAST_CHANNELS
++         .fch_config = (struct scmi_perf_fch_config[]) {
++            [MOD_SCMI_PERF_FAST_CHANNEL_LEVEL_SET] =
++                FCH_INIT(SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER2_LEVEL_SET),
++            [MOD_SCMI_PERF_FAST_CHANNEL_LIMIT_SET] =
++                FCH_INIT(SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER2_LIMIT_SET),
++            [MOD_SCMI_PERF_FAST_CHANNEL_LEVEL_GET] =
++                FCH_INIT(SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER2_LEVEL_GET),
++            [MOD_SCMI_PERF_FAST_CHANNEL_LIMIT_GET] =
++                FCH_INIT(SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER2_LIMIT_GET),
++         },
++         .supports_fast_channels = true,
++#endif
++        },
++        [DVFS_ELEMENT_IDX_CLUSTER3] = {
++#ifdef BUILD_HAS_SCMI_PERF_FAST_CHANNELS
++         .fch_config = (struct scmi_perf_fch_config[]) {
++            [MOD_SCMI_PERF_FAST_CHANNEL_LEVEL_SET] =
++                FCH_INIT(SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER3_LEVEL_SET),
++            [MOD_SCMI_PERF_FAST_CHANNEL_LIMIT_SET] =
++                FCH_INIT(SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER3_LIMIT_SET),
++            [MOD_SCMI_PERF_FAST_CHANNEL_LEVEL_GET] =
++                FCH_INIT(SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER3_LEVEL_GET),
++            [MOD_SCMI_PERF_FAST_CHANNEL_LIMIT_GET] =
++                FCH_INIT(SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER3_LIMIT_GET),
++         },
++         .supports_fast_channels = true,
++#endif
++        },
++    };
++
++const struct fwk_module_config config_scmi_perf = {
++    .data = &((struct mod_scmi_perf_config){
++        .domains = &domains,
++        .perf_doms_count = FWK_ARRAY_SIZE(domains),
++#ifdef BUILD_HAS_SCMI_PERF_FAST_CHANNELS
++        .fast_channels_rate_limit = SCMI_PERF_FC_MIN_RATE_LIMIT
++#endif
++    }),
++};
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c b/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
+index 01397f607..a52473e94 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
+@@ -11,9 +11,11 @@
+ #include "platform_core.h"
+ #include "si0_cfgd_mhu3.h"
+ #include "si0_cfgd_power_domain.h"
++#include "si0_cfgd_scmi.h"
+ #include "si0_cfgd_transport.h"
+ #include "si0_mmap.h"
+ 
++#include <mod_fch_polled.h>
+ #include <mod_mhu3.h>
+ #include <mod_ras_handlers.h>
+ #include <mod_si0_platform.h>
+@@ -144,7 +146,7 @@ static const struct fwk_element element_table[]  = {
+                 .driver_id =
+                     FWK_ID_SUB_ELEMENT_INIT(
+                         FWK_MODULE_IDX_MHU3,
+-                        SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_S_RAS,
++                        SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_NS,
+                         0),
+                 .driver_api_id =
+                     FWK_ID_API_INIT(
+@@ -172,6 +174,313 @@ static const struct fwk_element element_table[]  = {
+     [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_1] = TRANSPORT_PFDI_MONITOR_AP(3, 1),
+     [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_2] = TRANSPORT_PFDI_MONITOR_AP(3, 2),
+     [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_3] = TRANSPORT_PFDI_MONITOR_AP(3, 3),
++    [SI0_CFGD_MOD_TRANSPORT_IDX_OSPM_A2P] = {
++        .name = "OSPM_A2P",
++        .data = &((
++            struct mod_transport_channel_config) {
++                .transport_type = MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_OUT_BAND,
++                .policies = MOD_TRANSPORT_POLICY_INIT_MAILBOX,
++                .channel_type = MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER,
++                .out_band_mailbox_address =
++                    (uintptr_t) SI0_AP_SCMI_PAYLOAD_NS_A2P_BASE,
++                .out_band_mailbox_size = SI0_SCMI_PAYLOAD_SIZE,
++                .driver_id =
++                    FWK_ID_SUB_ELEMENT_INIT(
++                        FWK_MODULE_IDX_MHU3,
++                        SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_NS,
++                        1),
++                .driver_api_id =
++                    FWK_ID_API_INIT(
++                        FWK_MODULE_IDX_MHU3,
++                        MOD_MHU3_API_IDX_TRANSPORT_DRIVER),
++        }),
++    },
++#ifdef BUILD_HAS_SCMI_NOTIFICATIONS
++    [SI0_CFGD_MOD_TRANSPORT_IDX_OSPM_P2A] = {
++        .name = "OSPM_P2A",
++        .data = &((
++            struct mod_transport_channel_config) {
++                .transport_type = MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_OUT_BAND,
++                .policies = MOD_TRANSPORT_POLICY_INIT_MAILBOX,
++                .channel_type = MOD_TRANSPORT_CHANNEL_TYPE_REQUESTER,
++                .out_band_mailbox_address =
++                    (uintptr_t) SI0_AP_SCMI_PAYLOAD_NS_P2A_BASE,
++                .out_band_mailbox_size = SI0_SCMI_PAYLOAD_SIZE,
++                .driver_id =
++                    FWK_ID_SUB_ELEMENT_INIT(
++                        FWK_MODULE_IDX_MHU3,
++                        SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_NS,
++                        2),
++                .driver_api_id =
++                    FWK_ID_API_INIT(
++                        FWK_MODULE_IDX_MHU3,
++                        MOD_MHU3_API_IDX_TRANSPORT_DRIVER),
++        }),
++    },
++#endif
++#ifdef BUILD_HAS_MOD_TRANSPORT_FC
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER0_LEVEL_SET] = {
++        .name = "FCH_CLUSTER0_PERF_LEVEL_SET",
++        .data = &((
++            struct mod_transport_channel_config){
++            .transport_type =
++                MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_FAST_CHANNELS,
++            .channel_type =
++                MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER,
++            .driver_id = FWK_ID_ELEMENT_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                RDASPEN_PLAT_FCH_CLUSTER0_PERF_LEVEL_SET),
++            .driver_api_id = FWK_ID_API_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                MOD_FCH_POLLED_API_IDX_TRANSPORT),
++        }),
++    },
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER0_LIMIT_SET] = {
++        .name = "FCH_CLUSTER0_PERF_LIMIT_SET",
++        .data = &((
++            struct mod_transport_channel_config){
++            .transport_type =
++                MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_FAST_CHANNELS,
++            .channel_type =
++                MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER,
++            .driver_id = FWK_ID_ELEMENT_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                RDASPEN_PLAT_FCH_CLUSTER0_PERF_LIMIT_SET),
++            .driver_api_id = FWK_ID_API_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                MOD_FCH_POLLED_API_IDX_TRANSPORT),
++        }),
++    },
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER0_LEVEL_GET] = {
++        .name = "FCH_CLUSTER0_PERF_LEVEL_GET",
++        .data = &((
++            struct mod_transport_channel_config){
++            .transport_type =
++                MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_FAST_CHANNELS,
++            .channel_type =
++                MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER,
++            .driver_id = FWK_ID_ELEMENT_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                RDASPEN_PLAT_FCH_CLUSTER0_PERF_LEVEL_GET),
++            .driver_api_id = FWK_ID_API_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                MOD_FCH_POLLED_API_IDX_TRANSPORT),
++        }),
++    },
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER0_LIMIT_GET] = {
++        .name = "FCH_CLUSTER0_PERF_LIMIT_GET",
++        .data = &((
++            struct mod_transport_channel_config){
++            .transport_type =
++                MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_FAST_CHANNELS,
++            .channel_type =
++                MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER,
++            .driver_id = FWK_ID_ELEMENT_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                RDASPEN_PLAT_FCH_CLUSTER0_PERF_LIMIT_GET),
++            .driver_api_id = FWK_ID_API_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                MOD_FCH_POLLED_API_IDX_TRANSPORT),
++        }),
++    },
++
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER1_LEVEL_SET] = {
++        .name = "FCH_CLUSTER1_PERF_LEVEL_SET",
++        .data = &((
++            struct mod_transport_channel_config){
++            .transport_type =
++                MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_FAST_CHANNELS,
++            .channel_type =
++                MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER,
++            .driver_id = FWK_ID_ELEMENT_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                RDASPEN_PLAT_FCH_CLUSTER1_PERF_LEVEL_SET),
++            .driver_api_id = FWK_ID_API_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                MOD_FCH_POLLED_API_IDX_TRANSPORT),
++        }),
++    },
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER1_LIMIT_SET] = {
++        .name = "FCH_CLUSTER1_PERF_LIMIT_SET",
++        .data = &((
++            struct mod_transport_channel_config){
++            .transport_type =
++                MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_FAST_CHANNELS,
++            .channel_type =
++                MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER,
++            .driver_id = FWK_ID_ELEMENT_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                RDASPEN_PLAT_FCH_CLUSTER1_PERF_LIMIT_SET),
++            .driver_api_id = FWK_ID_API_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                MOD_FCH_POLLED_API_IDX_TRANSPORT),
++        }),
++    },
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER1_LEVEL_GET] = {
++        .name = "FCH_CLUSTER1_PERF_LEVEL_GET",
++        .data = &((
++            struct mod_transport_channel_config){
++            .transport_type =
++                MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_FAST_CHANNELS,
++            .channel_type =
++                MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER,
++            .driver_id = FWK_ID_ELEMENT_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                RDASPEN_PLAT_FCH_CLUSTER1_PERF_LEVEL_GET),
++            .driver_api_id = FWK_ID_API_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                MOD_FCH_POLLED_API_IDX_TRANSPORT),
++        }),
++    },
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER1_LIMIT_GET] = {
++        .name = "FCH_CLUSTER1_PERF_LIMIT_GET",
++        .data = &((
++            struct mod_transport_channel_config){
++            .transport_type =
++                MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_FAST_CHANNELS,
++            .channel_type =
++                MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER,
++            .driver_id = FWK_ID_ELEMENT_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                RDASPEN_PLAT_FCH_CLUSTER1_PERF_LIMIT_GET),
++            .driver_api_id = FWK_ID_API_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                MOD_FCH_POLLED_API_IDX_TRANSPORT),
++        }),
++    },
++
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER2_LEVEL_SET] = {
++        .name = "FCH_CLUSTER2_PERF_LEVEL_SET",
++        .data = &((
++            struct mod_transport_channel_config){
++            .transport_type =
++                MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_FAST_CHANNELS,
++            .channel_type =
++                MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER,
++            .driver_id = FWK_ID_ELEMENT_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                RDASPEN_PLAT_FCH_CLUSTER2_PERF_LEVEL_SET),
++            .driver_api_id = FWK_ID_API_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                MOD_FCH_POLLED_API_IDX_TRANSPORT),
++        }),
++    },
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER2_LIMIT_SET] = {
++        .name = "FCH_CLUSTER2_PERF_LIMIT_SET",
++        .data = &((
++            struct mod_transport_channel_config){
++            .transport_type =
++                MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_FAST_CHANNELS,
++            .channel_type =
++                MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER,
++            .driver_id = FWK_ID_ELEMENT_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                RDASPEN_PLAT_FCH_CLUSTER2_PERF_LIMIT_SET),
++            .driver_api_id = FWK_ID_API_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                MOD_FCH_POLLED_API_IDX_TRANSPORT),
++        }),
++    },
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER2_LEVEL_GET] = {
++        .name = "FCH_CLUSTER2_PERF_LEVEL_GET",
++        .data = &((
++            struct mod_transport_channel_config){
++            .transport_type =
++                MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_FAST_CHANNELS,
++            .channel_type =
++                MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER,
++            .driver_id = FWK_ID_ELEMENT_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                RDASPEN_PLAT_FCH_CLUSTER2_PERF_LEVEL_GET),
++            .driver_api_id = FWK_ID_API_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                MOD_FCH_POLLED_API_IDX_TRANSPORT),
++        }),
++    },
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER2_LIMIT_GET] = {
++        .name = "FCH_CLUSTER2_PERF_LIMIT_GET",
++        .data = &((
++            struct mod_transport_channel_config){
++            .transport_type =
++                MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_FAST_CHANNELS,
++            .channel_type =
++                MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER,
++            .driver_id = FWK_ID_ELEMENT_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                RDASPEN_PLAT_FCH_CLUSTER2_PERF_LIMIT_GET),
++            .driver_api_id = FWK_ID_API_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                MOD_FCH_POLLED_API_IDX_TRANSPORT),
++        }),
++    },
++
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER3_LEVEL_SET] = {
++        .name = "FCH_CLUSTER3_PERF_LEVEL_SET",
++        .data = &((
++            struct mod_transport_channel_config){
++            .transport_type =
++                MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_FAST_CHANNELS,
++            .channel_type =
++                MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER,
++            .driver_id = FWK_ID_ELEMENT_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                RDASPEN_PLAT_FCH_CLUSTER3_PERF_LEVEL_SET),
++            .driver_api_id = FWK_ID_API_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                MOD_FCH_POLLED_API_IDX_TRANSPORT),
++        }),
++    },
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER3_LIMIT_SET] = {
++        .name = "FCH_CLUSTER3_PERF_LIMIT_SET",
++        .data = &((
++            struct mod_transport_channel_config){
++            .transport_type =
++                MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_FAST_CHANNELS,
++            .channel_type =
++                MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER,
++            .driver_id = FWK_ID_ELEMENT_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                RDASPEN_PLAT_FCH_CLUSTER3_PERF_LIMIT_SET),
++            .driver_api_id = FWK_ID_API_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                MOD_FCH_POLLED_API_IDX_TRANSPORT),
++        }),
++    },
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER3_LEVEL_GET] = {
++        .name = "FCH_CLUSTER3_PERF_LEVEL_GET",
++        .data = &((
++            struct mod_transport_channel_config){
++            .transport_type =
++                MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_FAST_CHANNELS,
++            .channel_type =
++                MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER,
++            .driver_id = FWK_ID_ELEMENT_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                RDASPEN_PLAT_FCH_CLUSTER3_PERF_LEVEL_GET),
++            .driver_api_id = FWK_ID_API_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                MOD_FCH_POLLED_API_IDX_TRANSPORT),
++        }),
++    },
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER3_LIMIT_GET] = {
++        .name = "FCH_CLUSTER3_PERF_LIMIT_GET",
++        .data = &((
++            struct mod_transport_channel_config){
++            .transport_type =
++                MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_FAST_CHANNELS,
++            .channel_type =
++                MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER,
++            .driver_id = FWK_ID_ELEMENT_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                RDASPEN_PLAT_FCH_CLUSTER3_PERF_LIMIT_GET),
++            .driver_api_id = FWK_ID_API_INIT(
++                FWK_MODULE_IDX_FCH_POLLED,
++                MOD_FCH_POLLED_API_IDX_TRANSPORT),
++        }),
++    },
++
++#endif
++
+     [SI0_CFGD_MOD_TRANSPORT_EIDX_COUNT] = { 0 },
+ };
+ 
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_dvfs.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_dvfs.h
+new file mode 100644
+index 000000000..a32de740f
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_dvfs.h
+@@ -0,0 +1,22 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Contains list of DVFS element ID's.
++ */
++
++#ifndef SI0_CFGD_DVFS_H
++#define SI0_CFGD_DVFS_H
++
++enum dvfs_element_idx {
++    DVFS_ELEMENT_IDX_CLUSTER0,
++    DVFS_ELEMENT_IDX_CLUSTER1,
++    DVFS_ELEMENT_IDX_CLUSTER2,
++    DVFS_ELEMENT_IDX_CLUSTER3,
++    DVFS_ELEMENT_IDX_COUNT,
++};
++
++#endif /* SI0_CFGD_DVFS_H */
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h
+index ab3ab6327..175349653 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h
+@@ -15,7 +15,7 @@
+ enum scp_cfgd_mod_mhu3_device_idx {
+     SI0_CFGD_MOD_MHU3_EIDX_SI0_RSE,
+     SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_S,
+-    SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_S_RAS,
++    SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_NS,
+     SI0_CFGD_MOD_MHU3_EIDX_COUNT
+ };
+ 
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_psu.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_psu.h
+new file mode 100644
+index 000000000..c32ea4df2
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_psu.h
+@@ -0,0 +1,22 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Contains element ID's required for PSU module configuration.
++ */
++
++#ifndef SI0_CFGD_PSU_H
++#define SI0_CFGD_PSU_H
++
++enum psu_id {
++    PSU_ELEMENT_IDX_CLUSTER0,
++    PSU_ELEMENT_IDX_CLUSTER1,
++    PSU_ELEMENT_IDX_CLUSTER2,
++    PSU_ELEMENT_IDX_CLUSTER3,
++    PSU_ELEMENT_IDX_COUNT,
++};
++
++#endif /* SI0_CFGD_PSU_H */
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h
+index f3d6a0053..0d04071e5 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h
+@@ -17,6 +17,7 @@ enum si0_scmi_agent_idx {
+     SI0_SCMI_AGENT_IDX_RSE = 1,
+     SI0_SCMI_AGENT_IDX_PSCI = 2,
+     SI0_SCMI_AGENT_IDX_PFDI_MONITOR = 3,
++    SI0_SCMI_AGENT_IDX_OSPM = 4,
+     SI0_SCMI_AGENT_IDX_COUNT,
+ };
+ 
+@@ -43,7 +44,35 @@ enum si0_cfgd_mod_scmi_element_idx {
+     SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_1,
+     SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_2,
+     SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_3,
++    SI0_CFGD_MOD_SCMI_IDX_OSPM_A2P,
++#ifdef BUILD_HAS_SCMI_NOTIFICATIONS
++    SI0_CFGD_MOD_SCMI_IDX_OSPM_P2A,
++#endif
+     SI0_CFGD_MOD_SCMI_EIDX_COUNT,
+ };
+ 
++/* SCP<->AP Fast channels indexes */
++enum rdaspen_plat_fch_idx {
++    RDASPEN_PLAT_FCH_CLUSTER0_PERF_LEVEL_SET,
++    RDASPEN_PLAT_FCH_CLUSTER0_PERF_LIMIT_SET,
++    RDASPEN_PLAT_FCH_CLUSTER0_PERF_LEVEL_GET,
++    RDASPEN_PLAT_FCH_CLUSTER0_PERF_LIMIT_GET,
++
++    RDASPEN_PLAT_FCH_CLUSTER1_PERF_LEVEL_SET,
++    RDASPEN_PLAT_FCH_CLUSTER1_PERF_LIMIT_SET,
++    RDASPEN_PLAT_FCH_CLUSTER1_PERF_LEVEL_GET,
++    RDASPEN_PLAT_FCH_CLUSTER1_PERF_LIMIT_GET,
++
++    RDASPEN_PLAT_FCH_CLUSTER2_PERF_LEVEL_SET,
++    RDASPEN_PLAT_FCH_CLUSTER2_PERF_LIMIT_SET,
++    RDASPEN_PLAT_FCH_CLUSTER2_PERF_LEVEL_GET,
++    RDASPEN_PLAT_FCH_CLUSTER2_PERF_LIMIT_GET,
++
++    RDASPEN_PLAT_FCH_CLUSTER3_PERF_LEVEL_SET,
++    RDASPEN_PLAT_FCH_CLUSTER3_PERF_LIMIT_SET,
++    RDASPEN_PLAT_FCH_CLUSTER3_PERF_LEVEL_GET,
++    RDASPEN_PLAT_FCH_CLUSTER3_PERF_LIMIT_GET,
++
++    RDASPEN_PLAT_FCH_COUNT,
++};
+ #endif /* SI0_CFGD_SCMI_H */
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_timer.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_timer.h
+index ca986014b..a523495b2 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_timer.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_timer.h
+@@ -41,6 +41,13 @@ enum si0_cfgd_mod_timer_si0_timer_alarm_idx {
+     SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER3_CORE1,
+     SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER3_CORE2,
+     SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER3_CORE3,
++    SI0_CFGD_DVFS_ALARM_IDX_CLUSTER0,
++    SI0_CFGD_DVFS_ALARM_IDX_CLUSTER1,
++    SI0_CFGD_DVFS_ALARM_IDX_CLUSTER2,
++    SI0_CFGD_DVFS_ALARM_IDX_CLUSTER3,
++#ifdef BUILD_HAS_SCMI_PERF_FAST_CHANNELS
++    SI0_CFGD_FAST_CHANNEL_TIMER_IDX,
++#endif
+     SI0_CFGD_MOD_TIMER_SI0_TIMER_ALARM_IDX_COUNT,
+ };
+ 
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h
+index 535bf16c1..e1d6dc56b 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h
+@@ -36,6 +36,31 @@ enum scp_cfgd_mod_transport_element_idx {
+     SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_1,
+     SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_2,
+     SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_3,
++    SI0_CFGD_MOD_TRANSPORT_IDX_OSPM_A2P,
++#ifdef BUILD_HAS_SCMI_NOTIFICATIONS
++    SI0_CFGD_MOD_TRANSPORT_IDX_OSPM_P2A,
++#endif
++#if defined(BUILD_HAS_SCMI_PERF_FAST_CHANNELS)
++    SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER0_LEVEL_SET,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER0_LIMIT_SET,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER0_LEVEL_GET,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER0_LIMIT_GET,
++
++    SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER1_LEVEL_SET,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER1_LIMIT_SET,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER1_LEVEL_GET,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER1_LIMIT_GET,
++
++    SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER2_LEVEL_SET,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER2_LIMIT_SET,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER2_LEVEL_GET,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER2_LIMIT_GET,
++
++    SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER3_LEVEL_SET,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER3_LIMIT_SET,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER3_LEVEL_GET,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER3_LIMIT_GET,
++#endif
+     SI0_CFGD_MOD_TRANSPORT_EIDX_COUNT,
+ };
+ 
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_clock.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_clock.h
+index abce14031..bb4518b9d 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_clock.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_clock.h
+@@ -33,7 +33,9 @@
+  * RoS clock rates.
+  */
+ #define CLOCK_RATE_CLUSTERROSCLK (1500UL * FWK_MHZ)
+-#define CLOCK_RATE_COREROSCLK    (2500UL * FWK_MHZ)
++#define CLOCK_RATE_COREROSCLK0   (1800UL * FWK_MHZ)
++#define CLOCK_RATE_COREROSCLK1   (2000UL * FWK_MHZ)
++#define CLOCK_RATE_COREROSCLK2   (2500UL * FWK_MHZ)
+ #define CLOCK_RATE_SYSROSCLK     (2000UL * FWK_MHZ)
+ #define CLOCK_RATE_GICROSCLK     (2000UL * FWK_MHZ)
+ #define CLOCK_RATE_IOROSCLK      (2500UL * FWK_MHZ)
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+index 343af7b7d..d08c04bc9 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+@@ -159,6 +159,18 @@ static_assert(
+     (SI0_ATW6_AP_PERIPHERAL_SRAM_BASE)
+ #define SI0_AP_PERIPHERAL_SRAM_SHARED_SECURE_SIZE (8 * FWK_KIB)
+ 
++/* Non-secure Shared memory offset between AP and SI0 for SCMI */
++#define SI0_AP_PERIPHERAL_SRAM_SHARED_NONSECURE_OFFSET (0x104000UL)
++
++/* Non secure shared memory between AP and SI0 */
++#define SI0_AP_PERIPHERAL_SRAM_SHARED_NONSECURE_BASE \
++    (SI0_ATW6_AP_PERIPHERAL_SRAM_BASE + \
++     SI0_AP_PERIPHERAL_SRAM_SHARED_NONSECURE_OFFSET)
++#define SI0_AP_PERIPHERAL_SRAM_SHARED_NONSECURE_SIZE (4 * FWK_KIB)
++
++#define SI0_AP_PERIPHERAL_SRAM_AP_VIEW_ADDR \
++    (SI0_AP_PERIPHERAL_SRAM_SHARED_NONSECURE_OFFSET)
++
+ /*
+  * SDS Memory Region inside Secure AP Peripheral SRAM that is shared between
+  * AP and SI0.
+@@ -206,4 +218,13 @@ static_assert(
+         (SI0_RSE_SCMI_PAYLOAD_BASE + SI0_SCMI_PAYLOAD_SIZE)
+ #endif
+ 
++/* SCMI Non-Secure Payload Areas */
++#define SI0_AP_SCMI_PAYLOAD_NS_A2P_BASE \
++    (SI0_AP_PERIPHERAL_SRAM_SHARED_NONSECURE_BASE)
++#define SI0_AP_SCMI_PAYLOAD_NS_P2A_BASE \
++    (SI0_AP_SCMI_PAYLOAD_NS_A2P_BASE + SI0_SCMI_PAYLOAD_SIZE)
++
++#define SI0_AP_SCMI_FAST_CHANNEL_BASE \
++    (SI0_AP_SCMI_PAYLOAD_NS_P2A_BASE + SI0_SCMI_PAYLOAD_SIZE)
++
+ #endif /* SI0_MMAP_H */
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mock_psu.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mock_psu.h
+new file mode 100644
+index 000000000..d7c6d245c
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mock_psu.h
+@@ -0,0 +1,22 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Definitions for mock PSU module configuration.
++ */
++
++#ifndef SI0_MOCK_PSU_H
++#define SI0_MOCK_PSU_H
++
++enum mock_psu_id {
++    MOCK_PSU_ELEMENT_IDX_CLUSTER0,
++    MOCK_PSU_ELEMENT_IDX_CLUSTER1,
++    MOCK_PSU_ELEMENT_IDX_CLUSTER2,
++    MOCK_PSU_ELEMENT_IDX_CLUSTER3,
++    MOCK_PSU_ELEMENT_IDX_COUNT,
++};
++
++#endif /* SI0_MOCK_PSU_H */
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_scmi_perf.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_scmi_perf.h
+new file mode 100644
+index 000000000..2d8908070
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_scmi_perf.h
+@@ -0,0 +1,25 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#ifndef SI0_SCMI_PERF_H
++#define SI0_SCMI_PERF_H
++
++#include "si0_mmap.h"
++
++#include <mod_fch_polled.h>
++#include <mod_scmi_perf.h>
++
++#include <stdint.h>
++
++#define FCH_POLLED_LEVEL_SET_LENGTH sizeof(uint32_t)
++#define FCH_POLLED_LIMIT_SET_LENGTH \
++    sizeof(struct mod_scmi_perf_fast_channel_limit)
++#define FCH_POLLED_LEVEL_GET_LENGTH sizeof(uint32_t)
++#define FCH_POLLED_LIMIT_GET_LENGTH \
++    sizeof(struct mod_scmi_perf_fast_channel_limit)
++
++#endif /* SI0_SCMI_PERF_H */
+-- 
+2.34.1
+

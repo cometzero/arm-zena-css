@@ -1,0 +1,194 @@
+From bc67f37af85a25cb9761ba8c0a17fa9df3da42ea Mon Sep 17 00:00:00 2001
+From: Ahmed Azeem <ahmed.azeem@arm.com>
+Date: Sun, 15 Jun 2025 22:18:22 +0100
+Subject: [PATCH] arch/aarch64: Add utility function to intr priority
+
+- Adds functionaity to add SPI interrupt priorities
+- Updates arch_reg.h to add register offsets for IPRIORITY.
+
+Upstream-Status: Pending
+Signed-off-by: Ahmed Azeem <ahmed.azeem@arm.com>
+---
+ arch/arm/aarch64/include/arch_reg.h  |  1 +
+ arch/arm/aarch64/src/arch_gic.c      | 14 ++++++++++++++
+ arch/arm/arm-m/src/arch_nvic.c       |  5 +++++
+ arch/none/host/src/arch_interrupt.c  |  5 +++++
+ arch/none/optee/src/arch_interrupt.c |  5 +++++
+ framework/include/fwk_arch.h         | 11 +++++++++++
+ framework/include/fwk_interrupt.h    | 11 +++++++++++
+ framework/src/fwk_interrupt.c        |  5 +++++
+ framework/test/interrupt_functions.c |  6 ++++++
+ 9 files changed, 63 insertions(+)
+
+diff --git a/arch/arm/aarch64/include/arch_reg.h b/arch/arm/aarch64/include/arch_reg.h
+index 5234ebcab..09160745c 100644
+--- a/arch/arm/aarch64/include/arch_reg.h
++++ b/arch/arm/aarch64/include/arch_reg.h
+@@ -136,6 +136,7 @@
+ #define GICR_ICENABLER0 0x0180u
+ #define GICR_ISPENDR0   0x0200u
+ #define GICR_ICPENDR0   0x0280u
++#define GICD_IPRIORITY  0x0400u
+ 
+ #define GICD_ISENABLER(N) (0x0100u + (4 * (N)))
+ #define GICD_ICENABLER(N) (0x0180u + (4 * (N)))
+diff --git a/arch/arm/aarch64/src/arch_gic.c b/arch/arm/aarch64/src/arch_gic.c
+index 3e350ae91..fd057a5a5 100644
+--- a/arch/arm/aarch64/src/arch_gic.c
++++ b/arch/arm/aarch64/src/arch_gic.c
+@@ -251,6 +251,20 @@ int arch_interrupt_set_pending(unsigned int interrupt)
+     return FWK_SUCCESS;
+ }
+ 
++int arch_interrupt_set_intr_priority(unsigned int interrupt, unsigned int val)
++{
++    switch (interrupt_type_from_id(interrupt)) {
++    case INTERRUPT_TYPE_SPI:
++        unsigned int n = interrupt >> 2;
++        fwk_mmio_write_32(FMW_GICD_BASE + GICD_IPRIORITY + (n << 2), val);
++        break;
++    default:
++        return FWK_E_SUPPORT;
++    }
++
++    return FWK_SUCCESS;
++}
++
+ int arch_interrupt_clear_pending(unsigned int interrupt)
+ {
+     switch (interrupt_type_from_id(interrupt)) {
+diff --git a/arch/arm/arm-m/src/arch_nvic.c b/arch/arm/arm-m/src/arch_nvic.c
+index 3b149666c..58793e1fb 100644
+--- a/arch/arm/arm-m/src/arch_nvic.c
++++ b/arch/arm/arm-m/src/arch_nvic.c
+@@ -141,6 +141,11 @@ int arch_interrupt_set_pending(unsigned int interrupt)
+     return FWK_SUCCESS;
+ }
+ 
++int arch_interrupt_set_intr_priority(unsigned int interrupt, unsigned int val)
++{
++    return FWK_E_SUPPORT;
++}
++
+ int arch_interrupt_clear_pending(unsigned int interrupt)
+ {
+     if (interrupt >= irq_count) {
+diff --git a/arch/none/host/src/arch_interrupt.c b/arch/none/host/src/arch_interrupt.c
+index 2bfb1ea90..2efe94682 100644
+--- a/arch/none/host/src/arch_interrupt.c
++++ b/arch/none/host/src/arch_interrupt.c
+@@ -54,6 +54,11 @@ int arch_interrupt_set_pending(unsigned int interrupt)
+     return FWK_E_SUPPORT;
+ }
+ 
++int arch_interrupt_set_intr_priority(unsigned int interrupt, unsigned int val)
++{
++    return FWK_E_SUPPORT;
++}
++
+ int arch_interrupt_clear_pending(unsigned int interrupt)
+ {
+     return FWK_E_SUPPORT;
+diff --git a/arch/none/optee/src/arch_interrupt.c b/arch/none/optee/src/arch_interrupt.c
+index 13072d6e0..f64f2d7bd 100644
+--- a/arch/none/optee/src/arch_interrupt.c
++++ b/arch/none/optee/src/arch_interrupt.c
+@@ -56,6 +56,11 @@ int arch_interrupt_set_pending(unsigned int interrupt)
+     return FWK_E_SUPPORT;
+ }
+ 
++int arch_interrupt_set_intr_priority(unsigned int interrupt, unsigned int val)
++{
++    return FWK_E_SUPPORT;
++}
++
+ int arch_interrupt_clear_pending(unsigned int interrupt)
+ {
+     return FWK_E_SUPPORT;
+diff --git a/framework/include/fwk_arch.h b/framework/include/fwk_arch.h
+index d37195c7a..c3a8d1fc8 100644
+--- a/framework/include/fwk_arch.h
++++ b/framework/include/fwk_arch.h
+@@ -122,6 +122,17 @@ int arch_interrupt_set_pending(unsigned int interrupt);
+  */
+ int arch_interrupt_clear_pending(unsigned int interrupt);
+ 
++/*!
++ * \brief Set interrupt priority.
++ *
++ * \param interrupt Interrupt number.
++ * \param val Interrupt priority.
++ *
++ * \retval ::FWK_SUCCESS Operation succeeded.
++ * \retval ::FWK_E_PARAM One or more parameters were invalid.
++ */
++int arch_interrupt_set_intr_priority(unsigned int interrupt, unsigned int val);
++
+ /*!
+  * \brief Set an IRQ interrupt service routine.
+  *
+diff --git a/framework/include/fwk_interrupt.h b/framework/include/fwk_interrupt.h
+index a39bd8628..4158f6a13 100644
+--- a/framework/include/fwk_interrupt.h
++++ b/framework/include/fwk_interrupt.h
+@@ -169,6 +169,17 @@ int fwk_interrupt_set_pending(unsigned int interrupt);
+  */
+ int fwk_interrupt_clear_pending(unsigned int interrupt);
+ 
++/*!
++ * \brief Set interrupt priority interrupt.
++ *
++ * \param interrupt Interrupt number.
++ * \param val Interrupt priority value, dependant on the interrupt controller
++ *
++ * \retval ::FWK_SUCCESS Operation succeeded.
++ * \retval ::FWK_E_PARAM One or more parameters were invalid.
++ */
++int fwk_interrupt_set_intr_priority(unsigned int interrupt, unsigned int val);
++
+ /*!
+  * \brief Assign an interrupt service routine to an interrupt.
+  *
+diff --git a/framework/src/fwk_interrupt.c b/framework/src/fwk_interrupt.c
+index b3345c6fa..b3a591f14 100644
+--- a/framework/src/fwk_interrupt.c
++++ b/framework/src/fwk_interrupt.c
+@@ -64,6 +64,11 @@ int fwk_interrupt_clear_pending(unsigned int interrupt)
+     return arch_interrupt_clear_pending(interrupt);
+ }
+ 
++int fwk_interrupt_set_intr_priority(unsigned int interrupt, unsigned int val)
++{
++    return arch_interrupt_set_intr_priority(interrupt, val);
++}
++
+ int fwk_interrupt_set_isr(unsigned int interrupt, void (*isr)(void))
+ {
+     if (isr == NULL) {
+diff --git a/framework/test/interrupt_functions.c b/framework/test/interrupt_functions.c
+index 055844da3..dc329473e 100644
+--- a/framework/test/interrupt_functions.c
++++ b/framework/test/interrupt_functions.c
+@@ -26,6 +26,7 @@ int is_pending_return_val;
+ int configure_return_val;
+ int set_pending_return_val;
+ int clear_pending_return_val;
++int set_intr_priority;
+ int set_isr_return_val;
+ int set_isr_param_return_val;
+ int set_isr_nmi_return_val;
+@@ -94,6 +95,11 @@ int arch_interrupt_clear_pending(unsigned int interrupt)
+     return clear_pending_return_val;
+ }
+ 
++int arch_interrupt_set_intr_priority(unsigned int interrupt, unsigned int val)
++{
++    return set_intr_priority;
++}
++
+ int arch_interrupt_set_isr(unsigned int interrupt, void (*isr)(void))
+ {
+     return set_isr_return_val;
+-- 
+2.34.1
+

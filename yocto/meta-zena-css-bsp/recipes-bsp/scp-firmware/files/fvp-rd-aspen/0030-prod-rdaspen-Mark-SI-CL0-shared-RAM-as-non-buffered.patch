@@ -1,0 +1,54 @@
+From a1e9ec65ca1a1cfb29c0eb5be2cc72a08de02ff9 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Thu, 21 Aug 2025 12:56:33 +0100
+Subject: [PATCH] prod/rdaspen: Mark SI CL0 shared RAM as non-buffered
+
+The shared memory region between the Runtime Secure Engine and
+Safety Island Cluster 0 is currently set for buffered access,
+which prevents the Runtime Secure Engine from observing updates made
+by the Safety Island. Set this region as non-buffered to ensure
+data coherency between the two domains.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ arch/arm/aarch64/include/arch_reg.h                         | 1 +
+ product/automotive-rd/rdaspen/si0_ramfw/config_armv8r_mpu.c | 3 ++-
+ 2 files changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm/aarch64/include/arch_reg.h b/arch/arm/aarch64/include/arch_reg.h
+index 09160745c..5454fda25 100644
+--- a/arch/arm/aarch64/include/arch_reg.h
++++ b/arch/arm/aarch64/include/arch_reg.h
+@@ -73,6 +73,7 @@
+  */
+ #define MAIR_DEVICE_NGNRNE 0x0
+ #define MAIR_NORMAL_WB_NT  0xFF
++#define MAIR_NORMAL_NC     0x44
+ 
+ /*
+  * SCTLR_EL3 values
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_armv8r_mpu.c b/product/automotive-rd/rdaspen/si0_ramfw/config_armv8r_mpu.c
+index e6a1a31a1..434b25a98 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_armv8r_mpu.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_armv8r_mpu.c
+@@ -18,6 +18,7 @@
+ static uint8_t mem_attributes[] = {
+     MAIR_NORMAL_WB_NT,
+     MAIR_DEVICE_NGNRNE,
++    MAIR_NORMAL_NC,
+ };
+ 
+ static struct mod_armv8r_mpu_region mem_regions[] = {
+@@ -109,7 +110,7 @@ static struct mod_armv8r_mpu_region mem_regions[] = {
+       .prlar = PRLAR_VALUE(
+           SI0_RSE_SHARED_SRAM_BASE + SI0_RSE_SHARED_SRAM_SIZE - 1,
+           PRLAR_NS_SECURE,
+-          MPU_ATTR_0,
++          MPU_ATTR_2,
+           PRLAR_EN_ENABLED) },
+     { .prbar = PRBAR_VALUE(
+           SI1_CLUSTER_UTILITY_BUS_BASE,
+-- 
+2.43.0
+

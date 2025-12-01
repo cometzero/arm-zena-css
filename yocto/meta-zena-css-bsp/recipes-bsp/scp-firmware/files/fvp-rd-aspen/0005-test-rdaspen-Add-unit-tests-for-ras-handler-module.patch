@@ -1,0 +1,307 @@
+From a3774e104c307a7fb40fded753d1c9963e6980e0 Mon Sep 17 00:00:00 2001
+From: Ahmed Azeem <ahmed.azeem@arm.com>
+Date: Tue, 3 Jun 2025 08:12:41 +0100
+Subject: [PATCH] test/rdaspen: Add unit tests for ras handler module
+
+Introduce `test_ras_handlers_init` to verify successful initialization
+of the RAS handlers with a valid IP count.
+
+Add `test_ras_handlers_failed_init` to ensure initialization fails
+when IP count is zero.
+
+Create `test_ras_handlers_search_by_intr_id` to simulate element
+initialization and verify that `find_descriptor_idx` returns the correct
+index for each interrupt descriptor.
+
+Upstream-Status: Pending
+Signed-off-by: Ahmed Azeem <ahmed.azeem@arm.com>
+---
+ .../ras_handlers/src/mod_ras_handlers.c       |  4 -
+ .../module/ras_handlers/test/CMakeLists.txt   | 21 +++++
+ .../ras_handlers/test/config_ras_defines.h    | 72 +++++++++++++++
+ .../module/ras_handlers/test/fwk_module_idx.h | 34 +++++++
+ .../test/mod_ras_handlers_unit_test.c         | 88 +++++++++++++++++++
+ product/test/CMakeLists.txt                   |  2 +
+ 6 files changed, 217 insertions(+), 4 deletions(-)
+ create mode 100644 product/automotive-rd/rdaspen/module/ras_handlers/test/CMakeLists.txt
+ create mode 100644 product/automotive-rd/rdaspen/module/ras_handlers/test/config_ras_defines.h
+ create mode 100644 product/automotive-rd/rdaspen/module/ras_handlers/test/fwk_module_idx.h
+ create mode 100644 product/automotive-rd/rdaspen/module/ras_handlers/test/mod_ras_handlers_unit_test.c
+
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c b/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c
+index 54f8eb7fc..2f561c9be 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c
+@@ -7,9 +7,6 @@
+ 
+ #include "internal/ras_defines.h"
+ 
+-#include "si0_mmap.h"
+-#include "platform_core.h"
+-
+ #include <fwk_id.h>
+ #include <fwk_log.h>
+ #include <fwk_module.h>
+@@ -201,7 +198,6 @@ static int mod_ras_handler_init(
+     ras_ctx.descriptors = fwk_mm_calloc(element_count,
+                                         sizeof(struct mod_ras_isr_desc));
+     ras_ctx.desc_count = element_count;
+-
+     return FWK_SUCCESS;
+ }
+ 
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/test/CMakeLists.txt b/product/automotive-rd/rdaspen/module/ras_handlers/test/CMakeLists.txt
+new file mode 100644
+index 000000000..3292d363a
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/test/CMakeLists.txt
+@@ -0,0 +1,21 @@
++#
++# Arm SCP/MCP Software
++# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++set(TEST_SRC mod_ras_handlers)
++set(TEST_FILE mod_ras_handlers)
++
++set(UNIT_TEST_TARGET mod_ras_handlers_unit_test)
++
++set(MODULE_SRC ${PRODUCT_ROOT}/${TEST_MODULE}/src)
++set(MODULE_INC ${PRODUCT_ROOT}/${TEST_MODULE}/include)
++
++set(MODULE_UT_SRC ${CMAKE_CURRENT_LIST_DIR})
++set(MODULE_UT_INC ${CMAKE_CURRENT_LIST_DIR})
++
++list(APPEND MOCK_REPLACEMENTS fwk_id)
++list(APPEND MOCK_REPLACEMENTS fwk_module)
++
++include(${SCP_ROOT}/unit_test/module_common.cmake)
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/test/config_ras_defines.h b/product/automotive-rd/rdaspen/module/ras_handlers/test/config_ras_defines.h
+new file mode 100644
+index 000000000..385847d8d
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/test/config_ras_defines.h
+@@ -0,0 +1,72 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     RAS Handler Service Test Defines.
++ */
++
++#ifndef CONFIG_RAS_DEFINES_H
++#define CONFIG_RAS_DEFINES_H
++
++#include <mod_ras_handlers.h>
++#include <fwk_macros.h>
++
++#define CLUSTER_X_BASE 0xDCDCDCD0
++#define CLUSTER_ERR_REG_MOCK(core_idx) (CLUSTER_X_BASE + (0x8 * core_idx))
++
++#define GIC_LEVEL  0x0
++#define GIC_EDGE   0x2
++
++/*!
++ * \brief RAS IP indexes.
++ */
++enum ras_ip_list_idx {
++    RAS_CLUSTERX_IP_IDX,
++    IPCOUNT,
++};
++
++/*!
++ * \brief RAS IP Interrupts.
++ */
++enum ras_ip_intr_idx {
++    TEST_RAS_CLUSTERX_INTR_IDX = 340,
++};
++
++static const uintptr_t error_records_clx[] = {
++    CLUSTER_ERR_REG_MOCK(0),
++    CLUSTER_ERR_REG_MOCK(1),
++    CLUSTER_ERR_REG_MOCK(2),
++    CLUSTER_ERR_REG_MOCK(3),
++};
++
++static const uintptr_t error_records_ip[] = {
++    0x0,
++    0xCDCDCDCD,
++    0xCDCDCDC5,
++    0xCDCDCDBD,
++};
++
++static const unsigned int cpu_clx_pe_ids[] = { 0, 1, 2, 3 };
++
++static const struct mod_ras_isr_desc valid_intr_desc[] = {
++    {
++        .interrupt_no = TEST_RAS_CLUSTERX_INTR_IDX,
++        .ip_type  = TYPE_CPU_IP,
++        .interrupt_trigger_type = GIC_LEVEL,
++        .pe_ids = cpu_clx_pe_ids,
++        .pe_count = FWK_ARRAY_SIZE(cpu_clx_pe_ids),
++        .err_records_base = error_records_clx,
++        .err_record_count = FWK_ARRAY_SIZE(error_records_clx),
++        .mhu_in_base = 0xFDFDFDFEULL,
++        .mhu_out_base = 0xFDFDFDFDULL,
++        .mhu_channel = 0,
++        .mhu_flag = 0x2,
++        .mhu_poll_retries = 1000,
++    },
++};
++
++
++#endif /* CONFIG_RAS_DEFINES_H */
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/test/fwk_module_idx.h b/product/automotive-rd/rdaspen/module/ras_handlers/test/fwk_module_idx.h
+new file mode 100644
+index 000000000..9cb6aa08b
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/test/fwk_module_idx.h
+@@ -0,0 +1,34 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#ifndef TEST_FWK_MODULE_MODULE_IDX_H
++#define TEST_FWK_MODULE_MODULE_IDX_H
++
++#include <fwk_id.h>
++#include "config_ras_defines.h"
++
++enum fwk_module_idx {
++    FWK_MODULE_IDX_RAS_HANDLERS,
++    FWK_MODULE_IDX_TEST_MODULE,
++    FWK_MODULE_IDX_COUNT,
++};
++
++static const fwk_id_t fwk_module_id_ras_handlers =
++    FWK_ID_MODULE_INIT(FWK_MODULE_IDX_RAS_HANDLERS);
++
++static const fwk_id_t fwk_module_id_test_module =
++    FWK_ID_MODULE_INIT(FWK_MODULE_IDX_TEST_MODULE);
++
++static const fwk_id_t fwk_element_id_ras_handlers[] ={
++    FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TEST_MODULE,0),
++    FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TEST_MODULE,1),
++    FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TEST_MODULE,2),
++    FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TEST_MODULE,3),
++};
++
++
++#endif /* TEST_FWK_MODULE_MODULE_IDX_H */
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/test/mod_ras_handlers_unit_test.c b/product/automotive-rd/rdaspen/module/ras_handlers/test/mod_ras_handlers_unit_test.c
+new file mode 100644
+index 000000000..a5473948f
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/test/mod_ras_handlers_unit_test.c
+@@ -0,0 +1,88 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include "unity.h"
++
++#include <Mockfwk_id.h>
++#include <Mockfwk_module.h>
++
++#include <fwk_module_idx.h>
++#include UNIT_TEST_SRC
++#include "config_ras_defines.h"
++
++
++void setUp(void)
++{
++    /* Do Nothing */
++}
++
++void tearDown(void)
++{
++    /* Do Nothing */
++}
++
++void test_ras_handlers_init(void)
++{
++    int status;
++
++    /* Tests the IP count sanity */
++    status = mod_ras_handler_init(
++        fwk_module_id_ras_handlers, IPCOUNT, NULL);
++    TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++}
++
++void test_ras_handlers_failed_init(void)
++{
++    int status;
++
++    /* Tests the IP count sanity */
++    status = mod_ras_handler_init(
++        fwk_module_id_ras_handlers,0,NULL);
++    TEST_ASSERT_EQUAL(FWK_E_PARAM, status);
++}
++
++void test_ras_handlers_search_by_intr_id(void)
++{
++    int status;
++    status = mod_ras_handler_init(
++        fwk_module_id_ras_handlers, IPCOUNT, NULL);
++
++    TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++
++    /* Simulate Element Initialisation */
++    for (unsigned int idx = RAS_CLUSTERX_IP_IDX; idx < IPCOUNT; idx++) {
++        fwk_id_t element_id = FWK_ID_ELEMENT(FWK_MODULE_IDX_TEST_MODULE, idx);
++        fwk_id_get_element_idx_ExpectAndReturn(element_id, idx);
++
++        status = mod_ras_handler_elements_init(element_id, IPCOUNT,
++            &valid_intr_desc[idx]);
++        TEST_ASSERT_EQUAL(FWK_SUCCESS,status);
++
++        unsigned fidx = find_descriptor_idx(TEST_RAS_CLUSTERX_INTR_IDX + idx);
++        /* The result should be the same index since we are searching the same list*/
++        TEST_ASSERT_EQUAL(idx,fidx);
++    }
++
++}
++
++int ras_handlers_test_main(void)
++{
++    UNITY_BEGIN();
++
++    RUN_TEST(test_ras_handlers_init);
++    RUN_TEST(test_ras_handlers_failed_init);
++    RUN_TEST(test_ras_handlers_search_by_intr_id);
++
++    return UNITY_END();
++}
++
++#if !defined(TEST_ON_TARGET)
++int main(void)
++{
++    return ras_handlers_test_main();
++}
++#endif
+diff --git a/product/test/CMakeLists.txt b/product/test/CMakeLists.txt
+index a09217d65..360fd013e 100644
+--- a/product/test/CMakeLists.txt
++++ b/product/test/CMakeLists.txt
+@@ -119,6 +119,8 @@ list(APPEND UNIT_PRODUCT automotive-rd/module/sbistc)
+ list(APPEND UNIT_PRODUCT automotive-rd/module/ssu)
+ list(APPEND UNIT_PRODUCT automotive-rd/rd1ae/module/safety_island_platform)
+ list(APPEND UNIT_PRODUCT automotive-rd/rdaspen/module/cluster_control)
++list(APPEND UNIT_PRODUCT automotive-rd/rdaspen/module/si0_platform)
++list(APPEND UNIT_PRODUCT automotive-rd/rdaspen/module/ras_handlers)
+ list(APPEND UNIT_PRODUCT automotive-rd/rdaspen/module/ros_clock)
+ list(APPEND UNIT_PRODUCT automotive-rd/rdaspen/module/si0_platform)
+ list(APPEND UNIT_PRODUCT optee/common/module/mbx)
+-- 
+2.34.1
+

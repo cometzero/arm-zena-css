@@ -1,0 +1,721 @@
+From 86d925c04f4e3465bafca62ac2a21dea1977cf32 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Wed, 5 Mar 2025 15:01:19 +0000
+Subject: [PATCH] prod/rdaspen: Introduce PFDI monitor module
+
+Introduce the PFDI monitor module, which checks if the PFDI
+running on the cores of a subsystem are run periodically.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../module/pfdi_monitor/CMakeLists.txt        |  18 +
+ .../rdaspen/module/pfdi_monitor/Module.cmake  |  10 +
+ .../module/pfdi_monitor/doc/pfdi_monitor.md   | 110 +++++
+ .../pfdi_monitor/include/mod_pfdi_monitor.h   |  74 +++
+ .../pfdi_monitor/src/mod_pfdi_monitor.c       | 453 ++++++++++++++++++
+ 5 files changed, 665 insertions(+)
+ create mode 100644 product/automotive-rd/rdaspen/module/pfdi_monitor/CMakeLists.txt
+ create mode 100644 product/automotive-rd/rdaspen/module/pfdi_monitor/Module.cmake
+ create mode 100644 product/automotive-rd/rdaspen/module/pfdi_monitor/doc/pfdi_monitor.md
+ create mode 100644 product/automotive-rd/rdaspen/module/pfdi_monitor/include/mod_pfdi_monitor.h
+ create mode 100644 product/automotive-rd/rdaspen/module/pfdi_monitor/src/mod_pfdi_monitor.c
+
+diff --git a/product/automotive-rd/rdaspen/module/pfdi_monitor/CMakeLists.txt b/product/automotive-rd/rdaspen/module/pfdi_monitor/CMakeLists.txt
+new file mode 100644
+index 000000000..4fef599a6
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/pfdi_monitor/CMakeLists.txt
+@@ -0,0 +1,18 @@
++#
++# Arm SCP/MCP Software
++# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++add_library(${SCP_MODULE_TARGET} SCP_MODULE)
++
++target_include_directories(${SCP_MODULE_TARGET}
++                           PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
++
++target_sources(
++    ${SCP_MODULE_TARGET}
++    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/mod_pfdi_monitor.c")
++
++target_link_libraries(
++    ${SCP_MODULE_TARGET}
++    PRIVATE module-transport module-timer module-scmi)
+diff --git a/product/automotive-rd/rdaspen/module/pfdi_monitor/Module.cmake b/product/automotive-rd/rdaspen/module/pfdi_monitor/Module.cmake
+new file mode 100644
+index 000000000..caabce9e8
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/pfdi_monitor/Module.cmake
+@@ -0,0 +1,10 @@
++#
++# Arm SCP/MCP Software
++# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++
++set(SCP_MODULE "pfdi-monitor")
++
++set(SCP_MODULE_TARGET "module-pfdi-monitor")
+diff --git a/product/automotive-rd/rdaspen/module/pfdi_monitor/doc/pfdi_monitor.md b/product/automotive-rd/rdaspen/module/pfdi_monitor/doc/pfdi_monitor.md
+new file mode 100644
+index 000000000..25a560053
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/pfdi_monitor/doc/pfdi_monitor.md
+@@ -0,0 +1,110 @@
++\ingroup GroupPLATFORMModule PLATFORM Product Modules
++\addtogroup GroupPFDIMonitor Aspen PFDI Monitor
++
++# RD-Aspen PFDI Monitor module
++
++## Overview
++
++The **PFDI Monitor** module provides runtime monitoring of per-core Platform Fault Detection Interface (PFDI) activity in safety-critical environments. It uses timer-based alarms to track PFDI timeouts and refresh intervals for each core within a subsystem. The module is protocol-agnostic and exposes an API for any external component (e.g., transport layer, vendor protocol) to request PFDI refreshes.
++
++---
++
++## Configuration
++
++
++Each **element** (core) requires the following configuration:
++
++```c
++struct mod_pfdi_monitor_core_config {
++    fwk_id_t alarm_id;
++    unsigned int oor_pfdi_period_us;
++    unsigned int boot_timeout_us;
++    unsigned int onl_pfdi_period_us;
++};
++```
++
++- `alarm_id`: Alarm used for monitoring this core.
++- `oor_pfdi_period_us`: Timeout to receive the Out-of-Reset PFDI status.
++- `boot_timeout_us`: Timeout after successful OoR before expecting Online PFDI status.
++- `onl_pfdi_period_us`: Period between successive Online PFDI checks.
++
++No module-level configuration is needed.
++
++---
++
++## Dependencies
++
++The PFDI Monitor module binds to the following APIs:
++
++| Module       | API Identifier             |
++|--------------|----------------------------|
++| `MOD_TIMER`  | `MOD_TIMER_API_ID_ALARM`   |
++
++---
++
++## API
++
++The module provides an API to report PFDI status for individual cores:
++
++```c
++struct mod_pfdi_monitor_api {
++    int (*oor_status)(fwk_id_t id, uint32_t status);
++    int (*onl_status)(fwk_id_t id, uint32_t status);
++};
++```
++
++- `oor_status(id, status)`: Report Out-of-Reset PFDI status.
++- `onl_status(id, status)`: Report Online PFDI status.
++
++Both APIs accept:
++
++- `id`: Core element ID.
++- `status`: Non-zero for failure, zero for success.
++
++They return standard framework status codes.
++
++---
++
++## Event Handling
++
++The module handles three internal event types:
++
++| Event Index                         | Description                                |
++| ----------------------------------- | ------------------------------------------ |
++| `PFDI_MONITOR_EVENT_IDX_OOR_STATUS` | Received Out-of-Reset PFDI status.         |
++| `PFDI_MONITOR_EVENT_IDX_ONL_STATUS` | Received Online PFDI status.               |
++| `PFDI_MONITOR_EVENT_IDX_TIMEOUT`    | Timer expired waiting for expected status. |
++
++Failure to receive valid status within configured intervals leads to logging errors.
++
++---
++
++## Function Summary
++
++- `pfdi_monitor_init()`: Initialize core contexts.
++- `pfdi_monitor_element_init()`: Setup configuration per core.
++- `pfdi_monitor_start()`: Start OoR monitoring.
++- `pfdi_monitor_bind()`: Bind to timer alarms.
++- `pfdi_monitor_process_bind_request()`: Expose the PFDI Monitor API.
++- `pfdi_monitor_process_event()`: Handle status or timeout events.
++
++---
++
++## Example Usage
++
++An external module (e.g., a transport layer) can bind to the PFDI Monitor API and report core PFDI statuses:
++
++```c
++const struct mod_pfdi_monitor_api *pfdi_api;
++
++fwk_module_bind(
++    FWK_ID_MODULE(FWK_MODULE_IDX_PFDI_MONITOR),
++    FWK_ID_API(FWK_MODULE_IDX_PFDI_MONITOR, MOD_PFDI_MONITOR_API_IDX_PFDI_MONITOR),
++    &pfdi_api);
++
++// Report Out-of-Reset status
++pfdi_api->oor_status(core_id, status);
++
++// Later, report Online status
++pfdi_api->onl_status(core_id, status);
++```
+diff --git a/product/automotive-rd/rdaspen/module/pfdi_monitor/include/mod_pfdi_monitor.h b/product/automotive-rd/rdaspen/module/pfdi_monitor/include/mod_pfdi_monitor.h
+new file mode 100644
+index 000000000..c925e8a99
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/pfdi_monitor/include/mod_pfdi_monitor.h
+@@ -0,0 +1,74 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     PFDI Monitor
++ */
++
++#ifndef MOD_PFDI_MONITOR_H
++#define MOD_PFDI_MONITOR_H
++
++#include <fwk_id.h>
++
++#include <stdint.h>
++
++/*!
++ * \brief API indices
++ */
++enum mod_pfdi_monitor_api_idx {
++    MOD_PFDI_MONITOR_API_IDX_PFDI_MONITOR,
++    MOD_PFDI_MONITOR_API_IDX_COUNT
++};
++
++/*!
++ * \brief PFDI monitor API.
++ */
++struct mod_pfdi_monitor_api {
++    /*!
++     * \brief Report the Out-of-Reset PFDI status for a core
++     *
++     * \param id PFDI monitor core element ID
++     * \param status PFDI tests status
++     *
++     * \retval ::FWK_SUCCESS The operation succeeded.
++     * \retval ::FWK_E_PARAM One or more parameters were incorrect.
++     * \retval ::FWK_E_INIT The core framework component is not initialized.
++     * \retval ::FWK_E_OS Operating system error.
++     *
++     * \return One of the standard framework error codes.
++     */
++    int (*oor_status)(fwk_id_t id, uint32_t status);
++    /*!
++     * \brief Report the Online PFDI status for a core
++     *
++     * \param id PFDI monitor core element ID
++     * \param status PFDI tests status
++     *
++     * \retval ::FWK_SUCCESS The operation succeeded.
++     * \retval ::FWK_E_PARAM One or more parameters were incorrect.
++     * \retval ::FWK_E_INIT The core framework component is not initialized.
++     * \retval ::FWK_E_OS Operating system error.
++     *
++     * \return One of the standard framework error codes.
++     */
++    int (*onl_status)(fwk_id_t id, uint32_t status);
++};
++
++/*!
++ * \brief PFDI monitor core configuration data.
++ */
++struct mod_pfdi_monitor_core_config {
++    /*! Alarm identifier */
++    fwk_id_t alarm_id;
++    /*! The out-of-reset PFDI alarm interval in microseconds */
++    unsigned int oor_pfdi_period_us;
++    /*! The timeout for the first online PFDI in microseconds */
++    unsigned int boot_timeout_us;
++    /*! The online PFDI alarm interval in microseconds */
++    unsigned int onl_pfdi_period_us;
++};
++
++#endif /* MOD_PFDI_MONITOR_H */
+diff --git a/product/automotive-rd/rdaspen/module/pfdi_monitor/src/mod_pfdi_monitor.c b/product/automotive-rd/rdaspen/module/pfdi_monitor/src/mod_pfdi_monitor.c
+new file mode 100644
+index 000000000..b3fac35db
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/pfdi_monitor/src/mod_pfdi_monitor.c
+@@ -0,0 +1,453 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include <mod_pfdi_monitor.h>
++#include <mod_timer.h>
++
++#include <fwk_assert.h>
++#include <fwk_core.h>
++#include <fwk_id.h>
++#include <fwk_log.h>
++#include <fwk_mm.h>
++#include <fwk_module.h>
++
++#define MOD_NAME "[PFDI_MONITOR] "
++
++enum pfdi_monitor_event_idx {
++    PFDI_MONITOR_EVENT_IDX_OOR_STATUS,
++    PFDI_MONITOR_EVENT_IDX_ONL_STATUS,
++    PFDI_MONITOR_EVENT_IDX_TIMEOUT,
++    PFDI_MONITOR_EVENT_IDX_COUNT
++};
++
++enum pfdi_monitor_core_state {
++    PFDI_MONITOR_STATE_WAIT_FOR_OOR,
++    PFDI_MONITOR_STATE_WAIT_FOR_BOOT,
++    PFDI_MONITOR_STATE_WAIT_FOR_ONL,
++};
++
++/* Core context */
++struct pfdi_monitor_core_context {
++    /* Timer alarm API */
++    const struct mod_timer_alarm_api *alarm_api;
++    /* Wait for boot flag */
++    enum pfdi_monitor_core_state core_state;
++    /* PFDI core configuration data */
++    const struct mod_pfdi_monitor_core_config *core_cfg;
++};
++
++/* Module context */
++struct pfdi_monitor_ctx {
++    /* PFDI core context data */
++    struct pfdi_monitor_core_context *core_ctx_table;
++    /* Number of cores running the PFDI */
++    uint32_t core_count;
++};
++
++static struct pfdi_monitor_ctx ctx;
++
++static int pfdi_monitor_oor_status(fwk_id_t id, uint32_t status)
++{
++    int ret;
++    unsigned int element_idx = fwk_id_get_element_idx(id);
++    struct fwk_event event = {
++        .source_id = FWK_ID_MODULE(FWK_MODULE_IDX_PFDI_MONITOR),
++        .target_id = FWK_ID_ELEMENT(FWK_MODULE_IDX_PFDI_MONITOR, element_idx),
++        .id = FWK_ID_EVENT_INIT(
++            FWK_MODULE_IDX_PFDI_MONITOR, PFDI_MONITOR_EVENT_IDX_OOR_STATUS),
++        .params = { status },
++    };
++
++    if (element_idx >= ctx.core_count) {
++        return FWK_E_PARAM;
++    }
++
++    ret = fwk_put_event(&event);
++    if (ret != FWK_SUCCESS) {
++        /*
++         * Do not return an error. Simply discard the event with
++         * an error message, to prevent a malicious PFDI caller
++         * from overwhelming the PFDI monitor causing
++         * a Denial of Service attack.
++         */
++        FWK_LOG_ERR(
++            MOD_NAME "Error! Failed to add OoR event for %s",
++            fwk_module_get_element_name(id));
++    }
++
++    return FWK_SUCCESS;
++}
++
++static int pfdi_monitor_onl_status(fwk_id_t id, uint32_t status)
++{
++    int ret;
++    unsigned int element_idx = fwk_id_get_element_idx(id);
++    struct fwk_event event = {
++        .source_id = FWK_ID_MODULE(FWK_MODULE_IDX_PFDI_MONITOR),
++        .target_id = FWK_ID_ELEMENT(FWK_MODULE_IDX_PFDI_MONITOR, element_idx),
++        .id = FWK_ID_EVENT_INIT(
++            FWK_MODULE_IDX_PFDI_MONITOR, PFDI_MONITOR_EVENT_IDX_ONL_STATUS),
++        .params = { status },
++    };
++
++    if (element_idx >= ctx.core_count) {
++        return FWK_E_PARAM;
++    }
++
++    ret = fwk_put_event(&event);
++    if (ret != FWK_SUCCESS) {
++        /*
++         * Do not return an error. Simply discard the event with
++         * an error message, to prevent a malicious PFDI caller
++         * from overwhelming the PFDI monitor causing
++         * a Denial of Service attack.
++         */
++        FWK_LOG_ERR(
++            MOD_NAME "Error! Failed to add Onl event for %s",
++            fwk_module_get_element_name(id));
++    }
++
++    return FWK_SUCCESS;
++}
++
++static struct mod_pfdi_monitor_api pfdi_monitor_api = {
++    .oor_status = pfdi_monitor_oor_status,
++    .onl_status = pfdi_monitor_onl_status,
++};
++
++static void pfdi_monitor_timeout(uintptr_t id)
++{
++    int status;
++    uint32_t element_idx = (uint32_t)id;
++    struct fwk_event event = {
++        .source_id = FWK_ID_MODULE(FWK_MODULE_IDX_PFDI_MONITOR),
++        .target_id = FWK_ID_ELEMENT(FWK_MODULE_IDX_PFDI_MONITOR, element_idx),
++        .id = FWK_ID_EVENT_INIT(
++            FWK_MODULE_IDX_PFDI_MONITOR, PFDI_MONITOR_EVENT_IDX_TIMEOUT),
++    };
++
++    if (element_idx >= ctx.core_count) {
++        fwk_trap();
++    }
++
++    status = fwk_put_event(&event);
++
++    if (status != FWK_SUCCESS) {
++        /*
++         * Do not return an error. Simply discard the event with
++         * an error message, to prevent a malicious PFDI caller
++         * from overwhelming the PFDI monitor causing
++         * a Denial of Service attack.
++         */
++        FWK_LOG_ERR(
++            MOD_NAME "Error! Failed to add timeout event for %s",
++            fwk_module_get_element_name(fwk_id_build_element_id(
++                fwk_module_id_pfdi_monitor, element_idx)));
++    }
++}
++
++static int pfdi_monitor_init(
++    fwk_id_t module_id,
++    unsigned int element_count,
++    const void *data)
++{
++    if (element_count == 0) {
++        return FWK_E_PARAM;
++    }
++
++    ctx.core_ctx_table =
++        fwk_mm_calloc(element_count, sizeof(struct pfdi_monitor_core_context));
++
++    ctx.core_count = element_count;
++
++    return FWK_SUCCESS;
++}
++
++static int pfdi_monitor_element_init(
++    fwk_id_t id,
++    unsigned int sub_element_count,
++    const void *data)
++{
++    struct pfdi_monitor_core_context *core_ctx;
++    const struct mod_pfdi_monitor_core_config *core_cfg;
++    unsigned int element_idx = fwk_id_get_element_idx(id);
++
++    if (element_idx >= ctx.core_count) {
++        return FWK_E_PARAM;
++    }
++
++    core_cfg = (struct mod_pfdi_monitor_core_config *)data;
++
++    if (core_cfg == NULL) {
++        return FWK_E_DATA;
++    }
++
++    core_ctx = &ctx.core_ctx_table[element_idx];
++    core_ctx->core_cfg = core_cfg;
++    core_ctx->core_state = PFDI_MONITOR_STATE_WAIT_FOR_OOR;
++
++    return FWK_SUCCESS;
++}
++
++static int pfdi_monitor_start(fwk_id_t id)
++{
++    int status;
++    struct pfdi_monitor_core_context *core_ctx;
++    const struct mod_pfdi_monitor_core_config *core_cfg;
++    unsigned int element_idx;
++
++    if (fwk_id_is_type(id, FWK_ID_TYPE_MODULE)) {
++        return FWK_SUCCESS;
++    }
++
++    element_idx = fwk_id_get_element_idx(id);
++
++    if (element_idx >= ctx.core_count) {
++        return FWK_E_PARAM;
++    }
++
++    core_ctx = &ctx.core_ctx_table[element_idx];
++    core_cfg = core_ctx->core_cfg;
++    status = core_ctx->alarm_api->start(
++        core_cfg->alarm_id,
++        core_cfg->oor_pfdi_period_us,
++        MOD_TIMER_ALARM_TYPE_ONCE,
++        pfdi_monitor_timeout,
++        (uintptr_t)fwk_id_get_element_idx(id));
++
++    if (status != FWK_SUCCESS) {
++        FWK_LOG_ERR(
++            MOD_NAME "Error! Failed to start PFDI monitoring for %s",
++            fwk_module_get_element_name(id));
++    } else {
++        FWK_LOG_INFO(
++            MOD_NAME "Started PFDI monitoring for %s",
++            fwk_module_get_element_name(id));
++        FWK_LOG_DEBUG(
++            MOD_NAME "%s waiting for OoR PFDI status ...",
++            fwk_module_get_element_name(id));
++    }
++
++    return status;
++}
++
++static int pfdi_monitor_bind(fwk_id_t id, unsigned int round)
++{
++    unsigned int element_idx;
++    struct pfdi_monitor_core_context *core_ctx;
++    const struct mod_pfdi_monitor_core_config *core_cfg;
++
++    if (round != 0) {
++        return FWK_SUCCESS;
++    }
++
++    if (fwk_id_is_type(id, FWK_ID_TYPE_MODULE)) {
++        return FWK_SUCCESS;
++    }
++
++    element_idx = fwk_id_get_element_idx(id);
++
++    if (element_idx >= ctx.core_count) {
++        return FWK_E_PARAM;
++    }
++
++    core_ctx = &ctx.core_ctx_table[element_idx];
++    core_cfg = core_ctx->core_cfg;
++
++    return fwk_module_bind(
++        core_cfg->alarm_id, MOD_TIMER_API_ID_ALARM, &core_ctx->alarm_api);
++}
++
++static int pfdi_monitor_process_bind_request(
++    fwk_id_t source_id,
++    fwk_id_t target_id,
++    fwk_id_t api_id,
++    const void **api)
++{
++    int status;
++    enum mod_pfdi_monitor_api_idx api_idx;
++
++    if (!api) {
++        return FWK_E_PARAM;
++    }
++
++    api_idx = (enum mod_pfdi_monitor_api_idx)fwk_id_get_api_idx(api_id);
++
++    switch (api_idx) {
++    case MOD_PFDI_MONITOR_API_IDX_PFDI_MONITOR:
++        *api = &pfdi_monitor_api;
++        status = FWK_SUCCESS;
++        break;
++
++    default:
++        status = FWK_E_PARAM;
++        break;
++    }
++
++    return status;
++}
++
++static int pfdi_monitor_process_event(
++    const struct fwk_event *event,
++    struct fwk_event *resp_event)
++{
++    struct pfdi_monitor_core_context *core_ctx;
++    const struct mod_pfdi_monitor_core_config *core_cfg;
++    unsigned int element_idx;
++    int status;
++
++    if (!event) {
++        return FWK_E_PARAM;
++    }
++
++    element_idx = fwk_id_get_element_idx(event->target_id);
++    if (element_idx >= ctx.core_count) {
++        return FWK_E_PARAM;
++    }
++
++    core_ctx = &ctx.core_ctx_table[element_idx];
++    core_cfg = core_ctx->core_cfg;
++
++    switch (fwk_id_get_event_idx(event->id)) {
++    case (unsigned int)PFDI_MONITOR_EVENT_IDX_OOR_STATUS:
++
++        /* Check if the core is in a wrong state */
++        if (core_ctx->core_state != PFDI_MONITOR_STATE_WAIT_FOR_OOR) {
++            FWK_LOG_ERR(
++                MOD_NAME
++                "Received OoR PFDI status for %s after Onl PFDI status",
++                fwk_module_get_element_name(event->target_id));
++
++            return FWK_E_ACCESS;
++        }
++
++        /* Stop the alarm */
++        status = core_ctx->alarm_api->stop(core_cfg->alarm_id);
++        if ((status != FWK_SUCCESS) && (status != FWK_E_STATE)) {
++            FWK_LOG_ERR(
++                MOD_NAME "Error! Failed to stop PFDI monitoring alarm for %s",
++                fwk_module_get_element_name(event->target_id));
++
++            return status;
++        }
++
++        /* Check if the OoR PFDI succeeded */
++        if (event->params[0] != 0) {
++            FWK_LOG_ERR(
++                MOD_NAME "OoR PFDI for %s failed, stopping PFDI monitoring",
++                fwk_module_get_element_name(event->target_id));
++
++            return FWK_SUCCESS;
++        }
++
++        /* Restart the alarm to wait for boot */
++        status = core_ctx->alarm_api->start(
++            core_cfg->alarm_id,
++            core_cfg->boot_timeout_us,
++            MOD_TIMER_ALARM_TYPE_ONCE,
++            pfdi_monitor_timeout,
++            (uintptr_t)element_idx);
++
++        if (status != FWK_SUCCESS) {
++            FWK_LOG_ERR(
++                MOD_NAME "Error! Failed to start PFDI monitoring alarm for %s",
++                fwk_module_get_element_name(event->target_id));
++
++            return status;
++        }
++
++        /* Change the state to wait for boot */
++        core_ctx->core_state = PFDI_MONITOR_STATE_WAIT_FOR_BOOT;
++
++        FWK_LOG_DEBUG(
++            MOD_NAME "OoR PFDI for %s succeeded, waiting for boot ...",
++            fwk_module_get_element_name(event->target_id));
++
++        return FWK_SUCCESS;
++
++    case (unsigned int)PFDI_MONITOR_EVENT_IDX_ONL_STATUS:
++
++        /* Check if the core is in a wrong state */
++        if (core_ctx->core_state == PFDI_MONITOR_STATE_WAIT_FOR_OOR) {
++            FWK_LOG_ERR(
++                MOD_NAME
++                "Received Onl PFDI status for %s before OoR PFDI status",
++                fwk_module_get_element_name(event->target_id));
++
++            return FWK_E_ACCESS;
++        }
++
++        /* Stop the alarm */
++        status = core_ctx->alarm_api->stop(core_cfg->alarm_id);
++        if ((status != FWK_SUCCESS) && (status != FWK_E_STATE)) {
++            FWK_LOG_ERR(
++                MOD_NAME "Error! Failed to stop PFDI monitoring alarm for %s",
++                fwk_module_get_element_name(event->target_id));
++
++            return status;
++        }
++
++        /* Check if the Onl PFDI succeeded */
++        if (event->params[0] != 0) {
++            FWK_LOG_ERR(
++                MOD_NAME "Onl PFDI for %s failed, stopping PFDI monitoring",
++                fwk_module_get_element_name(event->target_id));
++
++            return FWK_SUCCESS;
++        }
++
++        /* Restart the alarm to wait for Onl PFDI again */
++        status = core_ctx->alarm_api->start(
++            core_cfg->alarm_id,
++            core_cfg->onl_pfdi_period_us,
++            MOD_TIMER_ALARM_TYPE_ONCE,
++            pfdi_monitor_timeout,
++            (uintptr_t)element_idx);
++        if (status != FWK_SUCCESS) {
++            FWK_LOG_ERR(
++                MOD_NAME "Error! Failed to start PFDI monitoring alarm for %s",
++                fwk_module_get_element_name(event->target_id));
++
++            return status;
++        }
++
++        /* Change the state to wait for Onl PFDI */
++        core_ctx->core_state = PFDI_MONITOR_STATE_WAIT_FOR_ONL;
++
++        FWK_LOG_DEBUG(
++            MOD_NAME "Onl PFDI for %s succeeded",
++            fwk_module_get_element_name(event->target_id));
++
++        return FWK_SUCCESS;
++
++    case (unsigned int)PFDI_MONITOR_EVENT_IDX_TIMEOUT:
++        FWK_LOG_ERR(
++            MOD_NAME "Error! PFDI monitor timeout for %s",
++            fwk_module_get_element_name(event->target_id));
++
++        return FWK_SUCCESS;
++
++    default:
++        FWK_LOG_ERR(
++            MOD_NAME "Invalid PFDI monitor event: %s", FWK_ID_STR(event->id));
++
++        return FWK_E_PARAM;
++    }
++}
++
++/* Module description */
++const struct fwk_module module_pfdi_monitor = {
++    .type = FWK_MODULE_TYPE_SERVICE,
++    .api_count = MOD_PFDI_MONITOR_API_IDX_COUNT,
++    .init = pfdi_monitor_init,
++    .element_init = pfdi_monitor_element_init,
++    .start = pfdi_monitor_start,
++    .bind = pfdi_monitor_bind,
++    .process_bind_request = pfdi_monitor_process_bind_request,
++    .process_event = pfdi_monitor_process_event,
++    .event_count = PFDI_MONITOR_EVENT_IDX_COUNT,
++};
+-- 
+2.34.1
+

@@ -1,0 +1,85 @@
+#
+# SPDX-FileCopyrightText: <text>Copyright 2024-2025 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+
+inherit pv-tracker
+
+PV = "2.16.0+git${SRCPV}"
+# renovate: name=fvp-rd-aspen/scp-firmware url=https://git.gitlab.arm.com/firmware/SCP-firmware.git branch=main
+SRCREV = "07181be79ae968be1479f0c714325ac1a31fe075"
+
+# Patch needs rebasing, but not necessary for now
+SRC_URI:remove = "file://0001-OPTEE-Private-Includes.patch"
+
+FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
+# cSpell:disable
+SRC_URI:append = " \
+    file://0001-arch-aarch64-Fix-nested-interrupt-issue.patch \
+    file://0002-arch-aarch64-Add-utility-function-to-intr-priority.patch \
+    file://0003-prod-rdaspen-Introduce-ras-handlers-module-and-FHI-f.patch \
+    file://0004-prod-rdaspen-add-SI-side-CPU-RAS-fault-sync-handshak.patch \
+    file://0005-test-rdaspen-Add-unit-tests-for-ras-handler-module.patch \
+    file://0006-prod-rdaspen-SSU-states-for-RAS-errors.patch \
+    file://0007-prod-rdaspen-Refactor-mhu-in-RAS-module.patch \
+    file://0008-prod-test_ras-Update-unit-tests-for-MHU-refactor.patch \
+    file://0009-prod-rdaspen-Introduce-PFDI-monitor-module.patch \
+    file://0010-prod-rdaspen-Introduce-SCMI-PFDI-monitor-module.patch \
+    file://0011-prod-rdaspen-Increase-shared-SRAM-size.patch \
+    file://0012-prod-rdaspen-Configure-PFDI-monitor-modules.patch \
+    file://0013-prod-rdaspen-Add-PFDI-monitor-module-unit-tests.patch \
+    file://0014-prod-rdaspen-Add-SCMI-PFDI-monitor-unit-tests.patch \
+    file://0015-prod-rdaspen-Update-SCMI-PFDI-monitor-payload-size.patch \
+    file://0016-prod-rdaspen-Handle-PD-transitions-in-PFDI-Monitor.patch \
+    file://0017-prod-rdaspen-Add-check-debug-print-for-TFP-error.patch \
+    file://0018-prod-rdaspen-Add-helper-to-read-SI-SCR-system-config.patch \
+    file://0019-product-rdaspen-Update-NI710AE-component-IDs-for-MID.patch \
+    file://0020-product-rdaspen-Configure-PPU-for-SI-CL1-and-add-MPU.patch \
+    file://0021-product-rdaspen-Add-power-domain-config-for-SI-CL1.patch \
+    file://0022-product-automotive-rd-Introduce-gicx00_multiview-mod.patch \
+    file://0023-product-rdaspen-Integrate-GIC-multiview.patch \
+    file://0024-product-rdaspen-Add-Safety-Island-platform-module.patch \
+    file://0025-product-rdaspen-Add-Safety-Island-Cluster-config-for.patch \
+    file://0026-product-rdaspen-Update-SMD-part-number.patch \
+    file://0027-prod-rdaspen-Enable-DVFS-for-AP-cores.patch \
+    file://0028-prod-rdaspen-Rework-FMU-fault-handling.patch \
+    file://0029-product-rdaspen-add-ras-intr-to-gic-multiview.patch \
+    file://0030-prod-rdaspen-Mark-SI-CL0-shared-RAM-as-non-buffered.patch \
+    file://0031-mod-cmn_cyprus-Implement-support-for-more-than-2-sub.patch \
+    file://0032-prod-rdaspen-Map-non-hash-DRAM-regions.patch \
+    file://0033-mod-cmn_cyprus-Force-non-hash-region-address.patch \
+    file://0034-prod-rdaspen-Mark-Cluster-0-shared-RAM-as-non-buffer.patch \
+    file://0035-mod-scmi_perf-Stop-SCMI-perf-FCH-events-on-debug-CLI.patch \
+    file://0036-prod-rdaspen-Update-configuration-for-SBISTC.patch \
+    file://0037-prod-rdaspen-Remove-MHU-sync-design-for-RAS-sync.patch \
+    file://0038-prod-rdapsen-Refactor-RAS-module-tests.patch \
+    file://0039-prod-rdaspen-Introduce-NI710-AE-FMU-module.patch \
+    file://0040-prod-rdaspen-Introduce-NI710-AE-FMU-Test-FMU-module.patch \
+    file://0041-prod-fmu-Introduce-NI-710AE-FMU-unit-tests.patch \
+    file://0042-prod-rdaspen-Initialize-CMN-before-accessing-periphe.patch \
+    file://0043-prod-automoive-rd-GIC-multiview-module-improvements.patch \
+    file://0044-prod-rd-aspen-Add-the-AP-GIC-multiview-configuration.patch \
+    file://0045-prod-rdaspen-Align-NI-710AE-System-Control-node-inde.patch \
+"
+# cSpell:enable
+
+COMPATIBLE_MACHINE = "fvp-rd-aspen"
+SCP_PRODUCT_GROUP  = "automotive-rd"
+SCP_PLATFORM       = "rdaspen"
+FW_TARGETS         = "si0"
+FW_INSTALL         = "ramfw"
+SCP_LOG_LEVEL      = "INFO"
+CMAKE_BUILD_TYPE   = "Debug"
+
+INSANE_SKIP:${PN}-dbg += "buildpaths"
+
+# SI cluster 0 uses the AArch64 architecture
+DEPENDS += "gcc-aarch64-none-elf-native"
+
+EXTRA_OECMAKE += " \
+    -D SCP_ENABLE_DEBUGGER=1 \
+    -D SCP_ENABLE_SCMI_PFDI_MONITOR="${PFDI_SUPPORT}" \
+    -D SCP_PC_CONFIGURED_CORES_COUNT=${RD_ASPEN_PC_CPUS_COUNT} \
+    -D SCP_PFDI_ONLINE_TIMEOUT_US=100000UL \
+"

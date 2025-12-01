@@ -1,0 +1,499 @@
+From 6c8f55bfe6140f29b9daf4d4d66d48951c4f7fbf Mon Sep 17 00:00:00 2001
+From: Ahmed Azeem <ahmed.azeem@arm.com>
+Date: Thu, 13 Nov 2025 09:41:51 +0000
+Subject: [PATCH] prod/rdaspen: Remove MHU sync design for RAS sync
+
+This removes the MHU sync between the AP and SI0
+the current implementation on SI0 side only covers
+the following Outband errors.
+
+Which covers the following error type for CPU IP:
+- UE - Uncontainable Errors
+
+The AP will assert and not be able to return to
+normal execution, but SI will clear the error and
+raise the SSU Alarm.
+
+This updates the GIC multiview with the new ERR
+interrupts instead of FHI interrupts
+
+Upstream-Status: Pending
+Signed-off-by: Ahmed Azeem <ahmed.azeem@arm.com>
+---
+ .../module/ras_handlers/CMakeLists.txt        |   2 +-
+ .../ras_handlers/include/mod_ras_handlers.h   |  25 +---
+ .../ras_handlers/src/mod_ras_handlers.c       | 141 +++---------------
+ .../si0_ramfw/config_gicx00_multiview.c       |   8 +-
+ .../rdaspen/si0_ramfw/config_mhu3.c           |   4 +-
+ .../rdaspen/si0_ramfw/config_ras_handlers.c   |  29 ++--
+ .../rdaspen/si0_ramfw/config_transport.c      |  25 ----
+ .../si0_ramfw/include/si0_cfgd_transport.h    |   1 -
+ .../rdaspen/si0_ramfw/include/si0_irq.h       |   8 +-
+ 9 files changed, 44 insertions(+), 199 deletions(-)
+
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/CMakeLists.txt b/product/automotive-rd/rdaspen/module/ras_handlers/CMakeLists.txt
+index 92fbe1441..b7250fb43 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/CMakeLists.txt
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/CMakeLists.txt
+@@ -14,4 +14,4 @@ target_sources(${SCP_MODULE_TARGET}
+                PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/mod_ras_handlers.c")
+ 
+ target_link_libraries(${SCP_MODULE_TARGET}
+-                PRIVATE module-ssu module-transport module-timer)
++                PRIVATE module-ssu )
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/include/mod_ras_handlers.h b/product/automotive-rd/rdaspen/module/ras_handlers/include/mod_ras_handlers.h
+index fc6983779..810004a00 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/include/mod_ras_handlers.h
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/include/mod_ras_handlers.h
+@@ -9,8 +9,6 @@
+ #define MOD_RAS_HANDLER_H
+ 
+ #include <mod_ssu.h>
+-#include <mod_timer.h>
+-#include <mod_transport.h>
+ 
+ #include <fwk_id.h>
+ #include <fwk_interrupt.h>
+@@ -39,16 +37,6 @@ enum ras_ip_type {
+     TYPE_CPU_IP = 1,
+ };
+ 
+-/*!
+- * \brief RAS handler API
+- */
+-enum mod_ras_handler_api {
+-    /*! api to allow signals to be bound to MHU sync */
+-    MOD_RAS_API_IDX_SIGNALS,
+-    /*! Number of exposed interfaces */
+-    MOD_RAS_API_COUNT
+-};
+-
+ /*!
+  * \brief Platform interupts descriptions acts as a dictionary to classify RAS
+  *  interrupts to various IPs, and assign interrupt handlers.
+@@ -76,27 +64,22 @@ struct mod_ras_isr_desc {
+  * \brief SCP platform configuration data.
+  */
+ struct mod_ras_config {
+-    /*! Transport channel identifier */
+-    fwk_id_t transport_elem_id;
+     /*! SSU system API ID to be used */
+     fwk_id_t ssu_sys_elem_id;
+-    /*! Timer ID  for timeout of the Sync */
+-    fwk_id_t timer_elem_id;
+-    /*! Timeout for the sync doorbell wait */
+-    uint32_t ras_sync_wait_us;
+ };
+ 
+ /*!
+  * \brief RAS context configuration.
+  */
+ struct ras_context {
++    /*! ISR based RAS descriptors for RAS IPs */
+     struct mod_ras_isr_desc *descriptors;
++    /*! Number of ISR Descriptors */
+     unsigned int desc_count;
++    /*! RAS module configuration */
+     const struct mod_ras_config *ras_config;
++    /*! SSU API context */
+     struct mod_ssu_sys_register_api *ssu_sys_reg_api_ctx;
+-    struct mod_transport_firmware_api *transport_api;
+-    const struct mod_timer_api *timer_api;
+-    bool ap_door_bell_recieved;
+ };
+ 
+ /*!
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c b/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c
+index 5c99c25dc..6fd6e5fa4 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c
+@@ -53,39 +53,7 @@ static void check_tfp_error(uint64_t err_status)
+     }
+ }
+ 
+-/* Utility function to check if AP doorbell is rung */
+-static bool is_ap_doorbell_rung(void *unused)
+-{
+-    return ras_ctx.ap_door_bell_recieved;
+-}
+-
+-/*
+- * Module 'transport' signal interface implementation.
+- */
+-static int signal_error(fwk_id_t unused)
+-{
+-    return FWK_SUCCESS;
+-}
+-
+-static int signal_message(fwk_id_t unused)
+-{
+-    ras_ctx.ap_door_bell_recieved = true;
+-    return FWK_SUCCESS;
+-}
+-
+-const struct mod_transport_firmware_signal_api platform_transport_signal_api = {
+-    .signal_error = signal_error,
+-    .signal_message = signal_message,
+-};
+-
+-/*
+- * Helper function to retrieve the 'transport' module signal API.
+- */
+-const void *get_platform_transport_signal_api(void)
+-{
+-    return &platform_transport_signal_api;
+-}
+-
++/* Do a linear search to see if the RAS desc matches the arrived interrupt */
+ static unsigned int find_descriptor_idx(unsigned int intr)
+ {
+     unsigned int idx = 0;
+@@ -97,16 +65,15 @@ static unsigned int find_descriptor_idx(unsigned int intr)
+     return -1;
+ }
+ 
++/* CPU RAS interrupt handler only deals with Outband Errors, Which only cover UE
++ */
+ static void cpu_ras_intr_handler()
+ {
+     uint32_t intr;
+-    int status;
+     unsigned int cpu_idx = 0;
+     uint64_t erx_status;
+     struct ext_cpu_ras_cluster_regs *reg = NULL;
+     uint32_t desc_idx;
+-    /* make sure this flag is set to false in the begining of the interrupt */
+-    ras_ctx.ap_door_bell_recieved = false;
+ 
+     /* Retrieve  Interrupt Number */
+     fwk_interrupt_get_current(&intr);
+@@ -131,62 +98,34 @@ static void cpu_ras_intr_handler()
+         fwk_interrupt_clear_pending(intr);
+         return;
+     }
++
++    FWK_LOG_INFO("Faulty CPU Identified: %x", cpu_idx);
+     /* Record the Erx status */
+     erx_status = reg->ERRXSTATUS;
+-    status = ras_ctx.transport_api->trigger_interrupt(
+-        ras_ctx.ras_config->transport_elem_id);
+ 
+     FWK_LOG_INFO("%s ERXSTATUS = 0x%lx", CPU_HANDLE_MOD_NAME, reg->ERRXSTATUS);
+     FWK_LOG_INFO("%s ERXMISC0 = 0x%lx", CPU_HANDLE_MOD_NAME, reg->ERRXMISC0);
+ 
+-    if (status == FWK_E_STATE) {
+-        FWK_LOG_WARN("%s Door bell to AP failed ", CPU_HANDLE_MOD_NAME);
+-        fwk_interrupt_clear_pending(intr);
+-        return;
+-    }
+-
+-    if (erx_status & ERX_STATUS_CE) {
+-        FWK_LOG_INFO("%s Fault Type = Correctable Error", CPU_HANDLE_MOD_NAME);
+-    }
+-
+-    else if (erx_status & ERX_STATUS_DE) {
+-        FWK_LOG_INFO("%s Fault Type = Deferred Error", CPU_HANDLE_MOD_NAME);
+-        ras_ctx.ssu_sys_reg_api_ctx->set_sys_ctrl(
+-            ras_ctx.ras_config->ssu_sys_elem_id, MOD_SSU_FSM_NCE_STATE);
+-    }
+-
+-    else if (erx_status & ERX_STATUS_UC) {
+-        FWK_LOG_INFO(
+-            "%s Fault Type = Uncontainable Error", CPU_HANDLE_MOD_NAME);
+-        ras_ctx.ssu_sys_reg_api_ctx->set_sys_ctrl(
+-            ras_ctx.ras_config->ssu_sys_elem_id, MOD_SSU_FSM_CE_STATE);
+-    }
++    /* Only Outband Errors SSU triggered */
++    FWK_LOG_INFO("%s Fault Type = Uncontainable Error", CPU_HANDLE_MOD_NAME);
++    ras_ctx.ssu_sys_reg_api_ctx->set_sys_ctrl(
++        ras_ctx.ras_config->ssu_sys_elem_id, MOD_SSU_FSM_CE_STATE);
+ 
+     /* Check if Transient fault */
+     check_tfp_error(erx_status);
+ 
+-    status = ras_ctx.timer_api->wait(
+-        ras_ctx.ras_config->timer_elem_id,
+-        ras_ctx.ras_config->ras_sync_wait_us,
+-        &is_ap_doorbell_rung,
+-        NULL);
++    erx_status = reg->ERRXSTATUS;
++    reg->ERRXSTATUS = erx_status;
++    reg->ERRXMISC0 = 0x0;
++
++    /* Clear these injection flags aswell for security purposes*/
++    reg->ERRXPFGCDN = 0x0;
++    reg->ERRXPFGCTL = 0x0;
++
++    FWK_LOG_WARN("%s SI Clears Error record", CPU_HANDLE_MOD_NAME);
++    FWK_LOG_WARN("%s ERXSTATUS = 0x%lx", CPU_HANDLE_MOD_NAME, reg->ERRXSTATUS);
++    FWK_LOG_WARN("%s ERXMISC0 = 0x%lx", CPU_HANDLE_MOD_NAME, reg->ERRXMISC0);
+ 
+-    if (status != FWK_SUCCESS) {
+-        /* Clear the RAS Error record since AP didn't reply */
+-        erx_status = reg->ERRXSTATUS;
+-        reg->ERRXSTATUS = erx_status;
+-        reg->ERRXMISC0 = 0x0;
+-
+-        /* Clear these injection flags aswell for security purposes*/
+-        reg->ERRXPFGCDN = 0x0;
+-        reg->ERRXPFGCTL = 0x0;
+-
+-        FWK_LOG_WARN("%s SI Clears Error record", CPU_HANDLE_MOD_NAME);
+-        FWK_LOG_WARN(
+-            "%s ERXSTATUS = 0x%lx", CPU_HANDLE_MOD_NAME, reg->ERRXSTATUS);
+-        FWK_LOG_WARN(
+-            "%s ERXMISC0 = 0x%lx", CPU_HANDLE_MOD_NAME, reg->ERRXMISC0);
+-    }
+     fwk_interrupt_clear_pending(intr);
+ }
+ 
+@@ -291,29 +230,6 @@ static int mod_ras_handler_elements_init(
+     return FWK_SUCCESS;
+ }
+ 
+-static int ras_handler_bind_request(
+-    fwk_id_t requester_id,
+-    fwk_id_t target_id,
+-    fwk_id_t api_id,
+-    const void **api)
+-{
+-    int status;
+-    enum mod_ras_handler_api api_id_type;
+-
+-    api_id_type = (enum mod_ras_handler_api)fwk_id_get_api_idx(api_id);
+-
+-    switch (api_id_type) {
+-    case MOD_RAS_API_IDX_SIGNALS:
+-        *api = get_platform_transport_signal_api();
+-        status = FWK_SUCCESS;
+-        break;
+-    default:
+-        status = FWK_E_PARAM;
+-    }
+-
+-    return status;
+-}
+-
+ static int ras_handler_bind(fwk_id_t id, unsigned int round)
+ {
+     int status;
+@@ -322,12 +238,8 @@ static int ras_handler_bind(fwk_id_t id, unsigned int round)
+         return FWK_SUCCESS;
+     }
+ 
+-    fwk_id_t transport_api_id = FWK_ID_API_INIT(
+-        FWK_MODULE_IDX_TRANSPORT, MOD_TRANSPORT_API_IDX_FIRMWARE);
+     fwk_id_t ssu_api_id =
+         FWK_ID_API_INIT(FWK_MODULE_IDX_SSU, MOD_SSU_SYS_API_IDX);
+-    fwk_id_t timer_api_id =
+-        FWK_ID_API_INIT(FWK_MODULE_IDX_TIMER, MOD_TIMER_API_IDX_TIMER);
+ 
+     if (ras_ctx.ras_config == NULL) {
+         return FWK_E_HANDLER;
+@@ -342,17 +254,6 @@ static int ras_handler_bind(fwk_id_t id, unsigned int round)
+         return status;
+     }
+ 
+-    status = fwk_module_bind(
+-        ras_ctx.ras_config->timer_elem_id, timer_api_id, &ras_ctx.timer_api);
+-    if (status != FWK_SUCCESS) {
+-        return status;
+-    }
+-
+-    status = fwk_module_bind(
+-        ras_ctx.ras_config->transport_elem_id,
+-        transport_api_id,
+-        &ras_ctx.transport_api);
+-
+     return status;
+ }
+ 
+@@ -362,6 +263,4 @@ const struct fwk_module module_ras_handlers = {
+     .start = mod_ras_handler_start,
+     .element_init = mod_ras_handler_elements_init,
+     .bind = ras_handler_bind,
+-    .api_count = MOD_RAS_API_COUNT,
+-    .process_bind_request = ras_handler_bind_request,
+ };
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+index e1c7ee120..2bf27b51b 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+@@ -32,10 +32,10 @@ static const struct mod_gicx00_multiview_spi_map spi_map[] = {
+     { CL0_MHU3_RSE2SI0_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { CL0_FMU_CRITICAL, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { CL0_FMU_NON_CRITICAL, MOD_GICX00_MULTIVIEW_VIEW_1 },
+-    { CL0_AP_CLUSTER0_FAULT_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+-    { CL0_AP_CLUSTER1_FAULT_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+-    { CL0_AP_CLUSTER2_FAULT_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+-    { CL0_AP_CLUSTER3_FAULT_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_AP_ERR_CLUSTER0_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_AP_ERR_CLUSTER1_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_AP_ERR_CLUSTER2_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_AP_ERR_CLUSTER3_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+ 
+     /* Safety Island CL1 SPI for view 2 */
+     { CL1_SYSTEM_TIMER_IRQ, MOD_GICX00_MULTIVIEW_VIEW_2 },
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c b/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
+index e9ba8ad2d..53559df3f 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
+@@ -91,11 +91,11 @@ struct mod_mhu3_channel_config
+     };
+ 
+ /*
+- * SI0<->AP RAS Sync and SCMI performance protocol with non secure
++ * SI0<->AP SCMI performance protocol with non secure
+  * doorbell channel configuration
+  */
+ struct mod_mhu3_channel_config si02ap_ns_dbch_config[] = {
+-    /* PBX CH 0, FLAG 1, MBX CH 0, FLAG 1 is used for RAS sync */
++    /* PBX CH 0, FLAG 1, MBX CH 0, FLAG 1  Unused */
+     [0] = MOD_MHU3_INIT_DBCH(0, 1, 0, 1),
+     /* PBX CH 0, FLAG 0, MBX CH 0, FLAG 0 used for SCMI performance protocol */
+     [1] = MOD_MHU3_INIT_DBCH(0, 0, 0, 0),
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c b/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c
+index ae6b14dcc..1ea126de5 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c
+@@ -19,16 +19,11 @@
+  * These are Core Fault SPIs on SI0 that trigger
+  * with Core Fault PPI from AP
+  */
+-#define CLUSTER0_FAULT_INT 324
+-#define CLUSTER1_FAULT_INT 326
+-#define CLUSTER2_FAULT_INT 328
+-#define CLUSTER3_FAULT_INT 330
+-
+-/* RAS MHU Sync based constants */
+-#define RAS_SYNC_FLAG            0x2u
+-#define RAS_SYNC_CHANNEL         0x0u
+-#define RAS_MAX_RETRIES          100000
+-#define RAS_SYNC_WAIT_TIMEOUT_US (800 * 1000)
++#define CLUSTER0_ERR_INT 325
++#define CLUSTER1_ERR_INT 327
++#define CLUSTER2_ERR_INT 329
++#define CLUSTER3_ERR_INT 331
++/* Add priority for RAS interrupts */
+ #define RAS_INTR_PRIORITY        (0x10)
+ 
+ #define CPU_RAS_ERR_RECORD_REG_ADDR(core_idx) \
+@@ -49,12 +44,6 @@ enum ras_ip_idx {
+ static const struct mod_ras_config ras_config_data = {
+     .ssu_sys_elem_id =
+         FWK_ID_ELEMENT(FWK_MODULE_IDX_SSU, CONFIG_SSU_ELEMENT_IDX),
+-    .transport_elem_id = FWK_ID_ELEMENT_INIT(
+-        FWK_MODULE_IDX_TRANSPORT,
+-        SI0_CFGD_MOD_TRANSPORT_EIDX_RAS),
+-    /* Use the REFCLK as the source */
+-    .timer_elem_id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TIMER, 0),
+-    .ras_sync_wait_us = RAS_SYNC_WAIT_TIMEOUT_US,
+ };
+ 
+ // Make this a formal struct with core number and the respective Err Record
+@@ -96,7 +85,7 @@ static const struct fwk_element ras_config_table[] = {
+     [CPU_CL0] = {
+         .name = "Cluster0 Fault IRQ",
+         .data = &((struct mod_ras_isr_desc) {
+-            .interrupt_no = CLUSTER0_FAULT_INT,
++            .interrupt_no = CLUSTER0_ERR_INT,
+             .ip_type  = TYPE_CPU_IP,
+             .interrupt_trigger_type = GIC_LEVEL_TRIGGER_INTR,
+             .interrupt_priority = RAS_INTR_PRIORITY,
+@@ -109,7 +98,7 @@ static const struct fwk_element ras_config_table[] = {
+     [CPU_CL1] = {
+         .name = "Cluster1 Fault IRQ",
+         .data = &((struct mod_ras_isr_desc) {
+-            .interrupt_no = CLUSTER1_FAULT_INT,
++            .interrupt_no = CLUSTER1_ERR_INT,
+             .ip_type  = TYPE_CPU_IP,
+             .interrupt_trigger_type = GIC_LEVEL_TRIGGER_INTR,
+             .interrupt_priority = RAS_INTR_PRIORITY,
+@@ -122,7 +111,7 @@ static const struct fwk_element ras_config_table[] = {
+     [CPU_CL2] = {
+         .name = "Cluster2 Fault IRQ",
+         .data = &((struct mod_ras_isr_desc) {
+-            .interrupt_no = CLUSTER2_FAULT_INT,
++            .interrupt_no = CLUSTER2_ERR_INT,
+             .ip_type  = TYPE_CPU_IP,
+             .interrupt_trigger_type = GIC_LEVEL_TRIGGER_INTR,
+             .interrupt_priority = RAS_INTR_PRIORITY,
+@@ -135,7 +124,7 @@ static const struct fwk_element ras_config_table[] = {
+     [CPU_CL3] = {
+         .name = "Cluster3 Fault IRQ",
+         .data = &((struct mod_ras_isr_desc) {
+-            .interrupt_no = CLUSTER3_FAULT_INT,
++            .interrupt_no = CLUSTER3_ERR_INT,
+             .ip_type  = TYPE_CPU_IP,
+             .interrupt_trigger_type = GIC_LEVEL_TRIGGER_INTR,
+             .interrupt_priority = RAS_INTR_PRIORITY,
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c b/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
+index a52473e94..6d6fbfa8e 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
+@@ -133,31 +133,6 @@ static const struct fwk_element element_table[]  = {
+         }),
+     },
+ #endif
+-    [SI0_CFGD_MOD_TRANSPORT_EIDX_RAS] = {
+-        .name = "RAS Sync",
+-        .data = &((
+-            struct mod_transport_channel_config) {
+-                .transport_type = MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_NONE,
+-                .policies = MOD_TRANSPORT_POLICY_NONE,
+-                .channel_type = MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER,
+-                .out_band_mailbox_address =
+-                    (uintptr_t) SI0_SCMI_PAYLOAD_S_A2P_BASE,
+-                .out_band_mailbox_size = SI0_SCMI_PAYLOAD_SIZE,
+-                .driver_id =
+-                    FWK_ID_SUB_ELEMENT_INIT(
+-                        FWK_MODULE_IDX_MHU3,
+-                        SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_NS,
+-                        0),
+-                .driver_api_id =
+-                    FWK_ID_API_INIT(
+-                        FWK_MODULE_IDX_MHU3,
+-                        MOD_MHU3_API_IDX_TRANSPORT_DRIVER),
+-                .signal_api_id =
+-                    FWK_ID_API_INIT(
+-                        FWK_MODULE_IDX_RAS_HANDLERS,
+-                        MOD_RAS_API_IDX_SIGNALS),
+-        }),
+-    },
+     [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_0] = TRANSPORT_PFDI_MONITOR_AP(0, 0),
+     [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_1] = TRANSPORT_PFDI_MONITOR_AP(0, 1),
+     [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_2] = TRANSPORT_PFDI_MONITOR_AP(0, 2),
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h
+index e1d6dc56b..94558e3b4 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h
+@@ -19,7 +19,6 @@ enum scp_cfgd_mod_transport_element_idx {
+ #ifdef BUILD_HAS_SCMI_NOTIFICATIONS
+     SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_RSE_P2A, /* SCP to RSE notification */
+ #endif
+-    SI0_CFGD_MOD_TRANSPORT_EIDX_RAS,
+     SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_0,
+     SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_1,
+     SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_2,
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
+index 8969f664d..caee5dc72 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
+@@ -20,10 +20,10 @@ typedef enum IRQn {
+     CL0_MHU3_RSE2SI0_IRQ = 105,
+     CL0_FMU_CRITICAL = 128,
+     CL0_FMU_NON_CRITICAL = 129,
+-    CL0_AP_CLUSTER0_FAULT_IRQ = 324,
+-    CL0_AP_CLUSTER1_FAULT_IRQ = 326,
+-    CL0_AP_CLUSTER2_FAULT_IRQ = 328,
+-    CL0_AP_CLUSTER3_FAULT_IRQ = 330,
++    CL0_AP_ERR_CLUSTER0_IRQ = 325,
++    CL0_AP_ERR_CLUSTER1_IRQ = 327,
++    CL0_AP_ERR_CLUSTER2_IRQ = 329,
++    CL0_AP_ERR_CLUSTER3_IRQ = 331,
+ 
+     /* Safety Island CL1 SPI */
+     CL1_SYSTEM_TIMER_IRQ = 33,
+-- 
+2.34.1
+

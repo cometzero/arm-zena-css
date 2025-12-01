@@ -1,0 +1,205 @@
+From a79f1ed1665d43c057d06d4b39deeaa0f68f2247 Mon Sep 17 00:00:00 2001
+From: Rama Krishna Katta <ramakrishna.katta@arm.com>
+Date: Tue, 18 Nov 2025 14:48:34 +0000
+Subject: [PATCH] prod/fmu: Introduce NI-710AE FMU unit tests
+
+Introduce unit tests for the NI-710 FMU sub-module which test each API
+method.
+
+Upstream-Status: Pending
+Signed-off-by: Rama Krishna Katta <ramakrishna.katta@arm.com>
+---
+ .../module/fmu/test/CMakeLists.txt            |   4 +
+ .../module/fmu/test/fmu_ni710ae_unit_test.c   | 152 ++++++++++++++++++
+ .../module/fmu/test/mod_fmu_unit_test.c       |   1 +
+ 3 files changed, 157 insertions(+)
+ create mode 100644 product/automotive-rd/module/fmu/test/fmu_ni710ae_unit_test.c
+
+diff --git a/product/automotive-rd/module/fmu/test/CMakeLists.txt b/product/automotive-rd/module/fmu/test/CMakeLists.txt
+index 4a3beb055..fed18e6f5 100644
+--- a/product/automotive-rd/module/fmu/test/CMakeLists.txt
++++ b/product/automotive-rd/module/fmu/test/CMakeLists.txt
+@@ -44,6 +44,10 @@ set(TEST_SRC fmu_gic_mhu)
+ set(TEST_FILE fmu_gic_mhu)
+ set(UNIT_TEST_TARGET fmu_gic_mhu_unit_test)
+ 
++set(TEST_SRC fmu_ni710ae)
++set(TEST_FILE fmu_ni710ae)
++set(UNIT_TEST_TARGET fmu_ni710ae_unit_test)
++
+ set(MODULE_SRC ${PRODUCT_ROOT}/${TEST_MODULE}/src)
+ set(MODULE_INC ${PRODUCT_ROOT}/${TEST_MODULE}/include)
+ set(MODULE_UT_SRC ${CMAKE_CURRENT_LIST_DIR})
+diff --git a/product/automotive-rd/module/fmu/test/fmu_ni710ae_unit_test.c b/product/automotive-rd/module/fmu/test/fmu_ni710ae_unit_test.c
+new file mode 100644
+index 000000000..b5d134abd
+--- /dev/null
++++ b/product/automotive-rd/module/fmu/test/fmu_ni710ae_unit_test.c
+@@ -0,0 +1,152 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include "scp_unity.h"
++#include "unity.h"
++
++#include <Mockfwk_interrupt.h>
++#include <Mockfwk_module.h>
++
++#include <fwk_macros.h>
++#include <fwk_mm.h>
++#include <fwk_string.h>
++
++#include UNIT_TEST_SRC
++
++#include <mod_fmu.h>
++
++static uint8_t fmu_reg[64 * FWK_KIB] = { 0 };
++
++struct mod_fmu_dev_config fmu_config = {
++    .base = (uintptr_t)&fmu_reg[0],
++    .parent_cr_index = 0,
++    .parent_ncr_index = 1,
++};
++
++void setUp(void)
++{
++    /* Clear the cluster control registers between tests */
++    fwk_str_memset(fmu_reg, 0, sizeof(fmu_reg));
++}
++
++void tearDown(void)
++{
++    /* Do nothing */
++}
++
++void test_fmu_ni710ae_inject(void)
++{
++    int status;
++    struct mod_fmu_fault fault = {
++        .device_idx = 0,
++        .node_idx = 1,
++        .sm_idx = 2,
++    };
++
++    /* Set numer of records value to 1 */
++    fwk_mmio_write_32((uintptr_t)fmu_reg + FMU_ERRDEVID, FWK_BIT(1));
++
++    status = inject(&fmu_config, &fault);
++    TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++}
++
++void test_fmu_ni710ae_next_fault_simple(void)
++{
++    bool exists;
++    struct mod_fmu_fault fault = {
++        .device_idx = 0,
++        .node_idx = 1,
++        .sm_idx = MOD_FMU_SM_SYSTEM_INPUT_ERROR,
++    };
++    bool fault_tracked = false;
++    unsigned int node;
++
++    /* Set up FMU fault response */
++    fwk_mmio_write_32((uintptr_t)fmu_reg + FMU_FIELD_ERRGSR_L(0), FWK_BIT(1));
++    fwk_mmio_write_32(
++        (uintptr_t)fmu_reg + FMU_FIELD_ERRSTATUS(1),
++        MOD_FMU_SM_SYSTEM_INPUT_ERROR << FMU_ERR_STATUS_IERR_SHIFT);
++
++    exists = fault_peek(&fmu_config, &node);
++    fault_ack(&fmu_config, &fault, node, &fault_tracked);
++    TEST_ASSERT_TRUE(exists);
++    TEST_ASSERT_EQUAL(1, fault.node_idx);
++    TEST_ASSERT_EQUAL(MOD_FMU_SM_SYSTEM_INPUT_ERROR, fault.sm_idx);
++    TEST_ASSERT_TRUE(fault_tracked);
++}
++
++void test_fmu_ni710ae_set_enabled(void)
++{
++    int status;
++    struct mod_fmu_fault fault = {
++        .device_idx = 0,
++        .node_idx = 2,
++        .sm_idx = 1,
++    };
++    uint32_t val;
++
++    /* Set numer of records value to 1*/
++    fwk_mmio_write_32((uintptr_t)fmu_reg + FMU_ERRDEVID, FWK_BIT(1));
++
++    /* Set value to true and read back */
++    status = set_enabled(&fmu_config, &fault, true);
++    TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++
++    val = fwk_mmio_read_32(fmu_config.base + FMU_ERR_SMEN);
++    TEST_ASSERT_EQUAL_HEX(0x0003FFFF, val);
++
++    /* Set value to false and read back */
++    status = set_enabled(&fmu_config, &fault, false);
++    TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++
++    val = fwk_mmio_read_32(fmu_config.base + FMU_ERR_SMEN);
++    TEST_ASSERT_EQUAL_HEX(0, val);
++}
++
++void test_fmu_ni710ae_set_critical(void)
++{
++    int status;
++    struct mod_fmu_fault fault = {
++        .device_idx = 0,
++        .node_idx = 2,
++        .sm_idx = 1,
++    };
++    uint32_t val;
++
++    /* Set value to true and read back */
++    status = set_critical(&fmu_config, &fault, true);
++    TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++
++    val = fwk_mmio_read_32(fmu_config.base + FMU_ERR_SMEN);
++    TEST_ASSERT_EQUAL_HEX(0x0003BFFF, val);
++
++    /* Set value to false and read back */
++    status = set_critical(&fmu_config, &fault, false);
++    TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++
++    val = fwk_mmio_read_32(fmu_config.base + FMU_ERR_SMEN);
++    TEST_ASSERT_EQUAL_HEX(0x0003FFFF, val);
++}
++
++int fmu_test_main(void)
++{
++    UNITY_BEGIN();
++
++    RUN_TEST(test_fmu_ni710ae_next_fault_simple);
++    RUN_TEST(test_fmu_ni710ae_set_enabled);
++    RUN_TEST(test_fmu_ni710ae_set_critical);
++    RUN_TEST(test_fmu_ni710ae_inject);
++
++    return UNITY_END();
++}
++
++#if !defined(TEST_ON_TARGET)
++int main(void)
++{
++    return fmu_test_main();
++}
++#endif
+diff --git a/product/automotive-rd/module/fmu/test/mod_fmu_unit_test.c b/product/automotive-rd/module/fmu/test/mod_fmu_unit_test.c
+index 677cabf43..6df164396 100644
+--- a/product/automotive-rd/module/fmu/test/mod_fmu_unit_test.c
++++ b/product/automotive-rd/module/fmu/test/mod_fmu_unit_test.c
+@@ -83,6 +83,7 @@ struct mod_fmu_impl_api mod_fmu_system_api = {
+ };
+ 
+ struct mod_fmu_impl_api mod_fmu_gic_mhu_api = { 0 };
++struct mod_fmu_impl_api mod_ni710ae_fmu_api = { 0 };
+ 
+ void setUp(void)
+ {
+-- 
+2.34.1
+

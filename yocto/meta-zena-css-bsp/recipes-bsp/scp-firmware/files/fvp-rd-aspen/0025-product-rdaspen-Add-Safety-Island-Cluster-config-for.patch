@@ -1,0 +1,92 @@
+From b462d46a03062dedd01d05f6ac83fe962d5dd476 Mon Sep 17 00:00:00 2001
+From: Divin Raj <divin.raj@arm.com>
+Date: Fri, 12 Sep 2025 14:50:40 +0100
+Subject: [PATCH] product/rdaspen: Add Safety Island Cluster config for SI CL1
+
+Add configuration for Safety Island Cluster 1 (SI CL1).
+
+Upstream-Status: Pending
+
+Signed-off-by: Divin Raj <divin.raj@arm.com>
+---
+ .../si0_ramfw/config_safety_island_platform.c | 51 +++++++++++++++++++
+ .../rdaspen/si0_ramfw/include/platform_core.h |  2 +
+ 2 files changed, 53 insertions(+)
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/config_safety_island_platform.c
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_safety_island_platform.c b/product/automotive-rd/rdaspen/si0_ramfw/config_safety_island_platform.c
+new file mode 100644
+index 000000000..fe19d60be
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_safety_island_platform.c
+@@ -0,0 +1,51 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Configuration data for module 'safety_island_platform'.
++ */
++
++#include "platform_core.h"
++#include "si_scr_info.h"
++
++#include <mod_safety_island_platform.h>
++
++#include <fwk_id.h>
++#include <fwk_module.h>
++#include <fwk_module_idx.h>
++
++enum safety_island_cluster_idx {
++    SI_CL1_IDX,
++    SI_CL_COUNT,
++};
++
++static struct fwk_element
++    safety_island_platform_element_table[SI_CL_COUNT + 1] = {
++    [SI_CL1_IDX] = {
++        .name = "Safety Island Cluster 1",
++        .data = &((struct safety_island_cluster_config) {
++            .cluster_layout = {SI_CL1_ID, SI1_CORE_COUNT, SI_CL1_CORE_OFS},
++        }),
++    },
++    [SI_CL_COUNT] = { 0 },
++};
++
++static const struct fwk_element *get_safety_island_platform_element_table(
++    fwk_id_t module_id)
++{
++    /* If the Safety Island Cluster 1 is not present, remove it from the element
++     * table.
++     */
++    if (!si_cl1_present()) {
++        safety_island_platform_element_table[0].name = NULL;
++    }
++    return safety_island_platform_element_table;
++}
++
++const struct fwk_module_config config_safety_island_platform = {
++    .elements =
++        FWK_MODULE_DYNAMIC_ELEMENTS(get_safety_island_platform_element_table),
++};
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/platform_core.h b/product/automotive-rd/rdaspen/si0_ramfw/include/platform_core.h
+index 8b8e5f183..09b076535 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/platform_core.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/platform_core.h
+@@ -18,9 +18,11 @@
+ 
+ /* Safety Island Cluster1 info */
+ 
++#define SI_CL1_ID          0U
+ #define SI1_CORE_COUNT     4U
+ #define SI1_CLUSTER_COUNT  1U
+ #define SI1_TOTAL_ELEMENTS (SI1_CORE_COUNT + SI1_CLUSTER_COUNT)
++#define SI_CL1_CORE_OFS    1U
+ 
+ static inline unsigned int platform_get_cluster_count(void)
+ {
+-- 
+2.34.1
+

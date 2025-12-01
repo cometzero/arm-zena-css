@@ -1,0 +1,323 @@
+From e11403973d2bb8b14b4a2bb169b373b982f73843 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Tue, 1 Jul 2025 16:33:59 +0100
+Subject: [PATCH] prod/rdaspen: Add SCMI PFDI monitor unit tests
+
+Add a basic unit test to validate the SCMI PFDI monitor module
+APIs.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../scmi_pfdi_monitor/test/CMakeLists.txt     |  25 +++
+ .../test/config_scmi_pfdi_monitor.h           |  40 +++++
+ .../scmi_pfdi_monitor/test/fwk_module_idx.h   |  33 ++++
+ .../test/mod_scmi_pfdi_monitor_unit_test.c    | 158 ++++++++++++++++++
+ product/test/CMakeLists.txt                   |   3 +-
+ 5 files changed, 257 insertions(+), 2 deletions(-)
+ create mode 100644 product/automotive-rd/rdaspen/module/scmi_pfdi_monitor/test/CMakeLists.txt
+ create mode 100644 product/automotive-rd/rdaspen/module/scmi_pfdi_monitor/test/config_scmi_pfdi_monitor.h
+ create mode 100644 product/automotive-rd/rdaspen/module/scmi_pfdi_monitor/test/fwk_module_idx.h
+ create mode 100644 product/automotive-rd/rdaspen/module/scmi_pfdi_monitor/test/mod_scmi_pfdi_monitor_unit_test.c
+
+diff --git a/product/automotive-rd/rdaspen/module/scmi_pfdi_monitor/test/CMakeLists.txt b/product/automotive-rd/rdaspen/module/scmi_pfdi_monitor/test/CMakeLists.txt
+new file mode 100644
+index 000000000..cef76d5a1
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/scmi_pfdi_monitor/test/CMakeLists.txt
+@@ -0,0 +1,25 @@
++#
++# Arm SCP/MCP Software
++# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++
++set(TEST_SRC mod_scmi_pfdi_monitor)
++set(TEST_FILE mod_scmi_pfdi_monitor)
++
++set(UNIT_TEST_TARGET mod_scmi_pfdi_monitor_unit_test)
++
++set(MODULE_SRC ${PRODUCT_ROOT}/${TEST_MODULE}/src)
++set(MODULE_INC ${PRODUCT_ROOT}/${TEST_MODULE}/include)
++
++list(APPEND OTHER_MODULE_INC ${PRODUCT_ROOT}/automotive-rd/rdaspen/module/pfdi_monitor/include)
++list(APPEND OTHER_MODULE_INC ${MODULE_ROOT}/scmi/include)
++
++set(MODULE_UT_SRC ${CMAKE_CURRENT_LIST_DIR})
++set(MODULE_UT_INC ${CMAKE_CURRENT_LIST_DIR})
++
++list(APPEND MOCK_REPLACEMENTS fwk_id)
++list(APPEND MOCK_REPLACEMENTS fwk_module)
++
++include(${SCP_ROOT}/unit_test/module_common.cmake)
+diff --git a/product/automotive-rd/rdaspen/module/scmi_pfdi_monitor/test/config_scmi_pfdi_monitor.h b/product/automotive-rd/rdaspen/module/scmi_pfdi_monitor/test/config_scmi_pfdi_monitor.h
+new file mode 100644
+index 000000000..f6e426687
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/scmi_pfdi_monitor/test/config_scmi_pfdi_monitor.h
+@@ -0,0 +1,40 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Configuration data for module 'scmi_pfdi_monitor'.
++ */
++
++#include <mod_scmi_pfdi_monitor.h>
++
++#include <fwk_id.h>
++#include <fwk_module.h>
++#include <fwk_module_idx.h>
++
++enum si0_mod_scmi_pfdi_monitor_element_idx {
++    SI0_MOD_SCMI_PFDI_MONITOR_EIDX_CORE_0,
++    SI0_MOD_SCMI_PFDI_MONITOR_EIDX_CORE_1,
++    SI0_MOD_SCMI_PFDI_MONITOR_EIDX_COUNT,
++};
++
++#define SCMI_PFDI_MONITOR(core) \
++    { \
++        .name = "Core " #core, \
++        .data = &((const struct mod_scmi_pfdi_monitor_core_config){ \
++            .scmi_service_id = FWK_ID_ELEMENT_INIT( \
++                FWK_MODULE_IDX_SCMI, \
++                SI0_MOD_SCMI_PFDI_MONITOR_EIDX_CORE_##core), \
++            .pfdi_monitor_id = FWK_ID_ELEMENT_INIT( \
++                FWK_MODULE_IDX_PFDI_MONITOR, \
++                SI0_MOD_SCMI_PFDI_MONITOR_EIDX_CORE_##core), \
++        }), \
++    }
++
++static const struct fwk_element element_table[] = {
++    [SI0_MOD_SCMI_PFDI_MONITOR_EIDX_CORE_0] = SCMI_PFDI_MONITOR(0),
++    [SI0_MOD_SCMI_PFDI_MONITOR_EIDX_CORE_1] = SCMI_PFDI_MONITOR(1),
++    [SI0_MOD_SCMI_PFDI_MONITOR_EIDX_COUNT] = { 0 },
++};
+diff --git a/product/automotive-rd/rdaspen/module/scmi_pfdi_monitor/test/fwk_module_idx.h b/product/automotive-rd/rdaspen/module/scmi_pfdi_monitor/test/fwk_module_idx.h
+new file mode 100644
+index 000000000..3a066a849
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/scmi_pfdi_monitor/test/fwk_module_idx.h
+@@ -0,0 +1,33 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#ifndef TEST_FWK_MODULE_MODULE_IDX_H
++#define TEST_FWK_MODULE_MODULE_IDX_H
++
++#include <fwk_id.h>
++
++enum fwk_module_idx {
++    FWK_MODULE_IDX_SCMI,
++    FWK_MODULE_IDX_PFDI_MONITOR,
++    FWK_MODULE_IDX_SCMI_PFDI_MONITOR,
++    FWK_MODULE_IDX_TEST_MODULE,
++    FWK_MODULE_IDX_COUNT,
++};
++
++static const fwk_id_t fwk_module_id_scmi =
++    FWK_ID_MODULE_INIT(FWK_MODULE_IDX_SCMI);
++
++static const fwk_id_t fwk_module_id_pfdi_monitor =
++    FWK_ID_MODULE_INIT(FWK_MODULE_IDX_PFDI_MONITOR);
++
++static const fwk_id_t fwk_module_id_scmi_pfdi_monitor =
++    FWK_ID_MODULE_INIT(FWK_MODULE_IDX_SCMI_PFDI_MONITOR);
++
++static const fwk_id_t fwk_module_id_test_module =
++    FWK_ID_MODULE_INIT(FWK_MODULE_IDX_TEST_MODULE);
++
++#endif /* TEST_FWK_MODULE_MODULE_IDX_H */
+diff --git a/product/automotive-rd/rdaspen/module/scmi_pfdi_monitor/test/mod_scmi_pfdi_monitor_unit_test.c b/product/automotive-rd/rdaspen/module/scmi_pfdi_monitor/test/mod_scmi_pfdi_monitor_unit_test.c
+new file mode 100644
+index 000000000..c68223635
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/scmi_pfdi_monitor/test/mod_scmi_pfdi_monitor_unit_test.c
+@@ -0,0 +1,158 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include "unity.h"
++
++#include <Mockfwk_id.h>
++#include <Mockfwk_module.h>
++
++#include <mod_pfdi_monitor.h>
++#include <mod_scmi.h>
++#include <mod_scmi_pfdi_monitor.h>
++
++#include <fwk_module_idx.h>
++#include <fwk_string.h>
++
++#include UNIT_TEST_SRC
++#include "config_scmi_pfdi_monitor.h"
++
++#define PFDI_SUCCESS 0
++#define PFDI_ERROR   1
++
++#define SCMI_PFDI_MONITOR_PROTOCOL_ID UINT32_C(0x90)
++
++uint32_t scmi_response[16];
++
++void setUp(void)
++{
++    /* Do Nothing */
++}
++
++void tearDown(void)
++{
++    /* Do Nothing */
++}
++
++int scmi_respond(fwk_id_t service_id, const void *payload, size_t size)
++{
++    memcpy(scmi_response, payload, size);
++    return FWK_SUCCESS;
++}
++
++static const struct mod_scmi_from_protocol_api scmi_api = {
++    .respond = scmi_respond,
++};
++
++int pfdi_monitor_oor_status(fwk_id_t id, uint32_t status)
++{
++    return FWK_SUCCESS;
++}
++
++int pfdi_monitor_onl_status(fwk_id_t id, uint32_t status)
++{
++    return FWK_SUCCESS;
++}
++
++static const struct mod_pfdi_monitor_api pfdi_monitor_api = {
++    .oor_status = pfdi_monitor_oor_status,
++    .onl_status = pfdi_monitor_onl_status,
++};
++
++bool fwk_id_is_equal_stub(fwk_id_t left, fwk_id_t right, int _)
++{
++    return left.value == right.value;
++}
++
++void scmi_pfdi_monitor_test(void)
++{
++    int status;
++
++    /* Initialize module */
++    status = scmi_pfdi_monitor_init(
++        fwk_module_id_scmi_pfdi_monitor,
++        SI0_MOD_SCMI_PFDI_MONITOR_EIDX_COUNT,
++        NULL);
++
++    TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++
++    for (uint32_t idx = 0; idx < SI0_MOD_SCMI_PFDI_MONITOR_EIDX_COUNT; idx++) {
++        fwk_id_t element_id =
++            FWK_ID_ELEMENT(FWK_MODULE_IDX_SCMI_PFDI_MONITOR, idx);
++
++        fwk_id_get_element_idx_ExpectAndReturn(element_id, idx);
++
++        /* Initialize elements */
++        status = scmi_pfdi_monitor_element_init(
++            element_id, 1, (const void *)element_table[idx].data);
++        TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++
++        fwk_id_is_type_ExpectAndReturn(element_id, FWK_ID_TYPE_MODULE, false);
++
++        /* Bind elements */
++        status = scmi_pfdi_monitor_bind(element_id, 0U);
++        TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++
++        ctx.scmi_api = &scmi_api;
++        ctx.pfdi_monitor_api = &pfdi_monitor_api;
++
++        fwk_id_t api_id = FWK_ID_API(FWK_MODULE_IDX_SCMI_PFDI_MONITOR, 0);
++        const struct mod_scmi_to_protocol_api *api = NULL;
++
++        fwk_id_is_equal_ExpectAndReturn(
++            fwk_module_id_scmi, fwk_module_id_scmi, true);
++
++        /* Bind to PFDI monitor module */
++        status = scmi_pfdi_monitor_process_bind_request(
++            fwk_module_id_scmi, element_id, api_id, (const void **)&api);
++        TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++        TEST_ASSERT_NOT_NULL(api);
++
++        uint8_t protocol_id;
++
++        status = api->get_scmi_protocol_id(fwk_module_id_scmi, &protocol_id);
++        TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++        TEST_ASSERT_EQUAL(SCMI_PFDI_MONITOR_PROTOCOL_ID, protocol_id);
++
++        uint32_t payload[] = { PFDI_SUCCESS };
++
++        fwk_id_is_equal_StubWithCallback(fwk_id_is_equal_stub);
++
++        status = api->message_handler(
++            fwk_module_id_scmi,
++            FWK_ID_ELEMENT(FWK_MODULE_IDX_SCMI, idx),
++            payload,
++            sizeof(payload),
++            SCMI_PFDI_MONITOR_OOR_STATUS);
++        TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++        TEST_ASSERT_EQUAL(scmi_response[0], FWK_SUCCESS);
++
++        status = api->message_handler(
++            fwk_module_id_scmi,
++            FWK_ID_ELEMENT(FWK_MODULE_IDX_SCMI, idx),
++            payload,
++            sizeof(payload),
++            SCMI_PFDI_MONITOR_ONL_STATUS);
++        TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++        TEST_ASSERT_EQUAL(scmi_response[0], FWK_SUCCESS);
++    }
++}
++
++int scmi_pfdi_monitor_test_main(void)
++{
++    UNITY_BEGIN();
++
++    RUN_TEST(scmi_pfdi_monitor_test);
++
++    return UNITY_END();
++}
++
++#if !defined(TEST_ON_TARGET)
++int main(void)
++{
++    return scmi_pfdi_monitor_test_main();
++}
++#endif
+diff --git a/product/test/CMakeLists.txt b/product/test/CMakeLists.txt
+index cbeac1138..1dd0beab4 100644
+--- a/product/test/CMakeLists.txt
++++ b/product/test/CMakeLists.txt
+@@ -115,12 +115,11 @@ list(APPEND SCP_UNITY_SRC ${SCP_ROOT}/unit_test/unity_mocks/scp_unity.c)
+ 
+ #Append common unit tests under product/ below here (alphabetical order)
+ list(APPEND UNIT_PRODUCT automotive-rd/module/fmu)
+-list(APPEND UNIT_PRODUCT automotive-rd/rdaspen/module/pfdi_monitor)
+ list(APPEND UNIT_PRODUCT automotive-rd/module/sbistc)
+ list(APPEND UNIT_PRODUCT automotive-rd/module/ssu)
+ list(APPEND UNIT_PRODUCT automotive-rd/rd1ae/module/safety_island_platform)
+ list(APPEND UNIT_PRODUCT automotive-rd/rdaspen/module/cluster_control)
+-list(APPEND UNIT_PRODUCT automotive-rd/rdaspen/module/si0_platform)
++list(APPEND UNIT_PRODUCT automotive-rd/rdaspen/module/pfdi_monitor)
+ list(APPEND UNIT_PRODUCT automotive-rd/rdaspen/module/ras_handlers)
+ list(APPEND UNIT_PRODUCT automotive-rd/rdaspen/module/ros_clock)
+ list(APPEND UNIT_PRODUCT automotive-rd/rdaspen/module/si0_platform)
+-- 
+2.34.1
+

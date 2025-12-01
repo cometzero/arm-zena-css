@@ -1,0 +1,279 @@
+From 022c2781fd381a60801374b2fc8c07e4b67ab900 Mon Sep 17 00:00:00 2001
+From: Ahmed Azeem <ahmed.azeem@arm.com>
+Date: Tue, 1 Jul 2025 16:35:12 +0100
+Subject: [PATCH] prod/test_ras: Update unit tests for MHU refactor
+
+This updates unit tests for RAS handler module for RD-Aspen, after
+refactoring the MHU to use transport, timer module.
+Covering the following tests:
+1- Bind.
+2- Bind Request.
+
+This also updates the module documentation.
+
+Upstream-Status: Pending
+Signed-off-by: Ahmed Azeem <ahmed.azeem@arm.com>
+---
+ .../module/ras_handlers/test/CMakeLists.txt   |  6 ++
+ .../ras_handlers/test/config_ras_defines.h    |  5 --
+ .../module/ras_handlers/test/fwk_module_idx.h | 15 +++-
+ .../test/mod_ras_handlers_unit_test.c         | 68 ++++++++++++++++++-
+ .../ras_handlers/test/si0_cfgd_transport.h    | 26 +++++++
+ .../rdaspen/si0_ramfw/config_ras_handlers.c   | 18 ++---
+ 6 files changed, 121 insertions(+), 17 deletions(-)
+ create mode 100644 product/automotive-rd/rdaspen/module/ras_handlers/test/si0_cfgd_transport.h
+
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/test/CMakeLists.txt b/product/automotive-rd/rdaspen/module/ras_handlers/test/CMakeLists.txt
+index 2fa8e3b07..a1976de37 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/test/CMakeLists.txt
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/test/CMakeLists.txt
+@@ -15,6 +15,9 @@ set(MODULE_INC ${PRODUCT_ROOT}/${TEST_MODULE}/include)
+ list(APPEND OTHER_MODULE_INC
+         ${PRODUCT_ROOT}/automotive-rd/module/ssu/include)
+ 
++list(APPEND OTHER_MODULE_INC ${MODULE_ROOT}/transport/include)
++list(APPEND OTHER_MODULE_INC ${MODULE_ROOT}/timer/include)
++
+ set(MODULE_UT_SRC ${CMAKE_CURRENT_LIST_DIR})
+ set(MODULE_UT_INC ${CMAKE_CURRENT_LIST_DIR})
+ 
+@@ -22,3 +25,6 @@ list(APPEND MOCK_REPLACEMENTS fwk_id)
+ list(APPEND MOCK_REPLACEMENTS fwk_module)
+ 
+ include(${SCP_ROOT}/unit_test/module_common.cmake)
++
++target_compile_definitions(${UNIT_TEST_TARGET} PUBLIC
++                           "BUILD_HAS_MOD_TRANSPORT")
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/test/config_ras_defines.h b/product/automotive-rd/rdaspen/module/ras_handlers/test/config_ras_defines.h
+index 1e5085df8..49a175c36 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/test/config_ras_defines.h
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/test/config_ras_defines.h
+@@ -61,11 +61,6 @@ static const struct mod_ras_isr_desc valid_intr_desc[] = {
+         .pe_count = FWK_ARRAY_SIZE(cpu_clx_pe_ids),
+         .err_records_base = error_records_clx,
+         .err_record_count = FWK_ARRAY_SIZE(error_records_clx),
+-        .mhu_in_base = 0xFDFDFDFEULL,
+-        .mhu_out_base = 0xFDFDFDFDULL,
+-        .mhu_channel = 0,
+-        .mhu_flag = 0x2,
+-        .mhu_poll_retries = 1000,
+     },
+ };
+ 
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/test/fwk_module_idx.h b/product/automotive-rd/rdaspen/module/ras_handlers/test/fwk_module_idx.h
+index 5a8f296f2..e2db63758 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/test/fwk_module_idx.h
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/test/fwk_module_idx.h
+@@ -9,21 +9,32 @@
+ #define TEST_FWK_MODULE_MODULE_IDX_H
+ 
+ #include <fwk_id.h>
+-#include "config_ras_defines.h"
+ 
+ enum fwk_module_idx {
+     FWK_MODULE_IDX_RAS_HANDLERS,
+     FWK_MODULE_IDX_TEST_MODULE,
++    FWK_MODULE_IDX_SSU,
++    FWK_MODULE_IDX_TRANSPORT,
++    FWK_MODULE_IDX_TIMER,
+     FWK_MODULE_IDX_COUNT,
+ };
+ 
+ static const fwk_id_t fwk_module_id_ras_handlers =
+     FWK_ID_MODULE_INIT(FWK_MODULE_IDX_RAS_HANDLERS);
+ 
++static const fwk_id_t fwk_module_id_ssu =
++    FWK_ID_MODULE_INIT(FWK_MODULE_IDX_SSU);
++
++static const fwk_id_t fwk_module_id_transport =
++    FWK_ID_MODULE_INIT(FWK_MODULE_IDX_TRANSPORT);
++
++static const fwk_id_t fwk_module_id_timer =
++    FWK_ID_MODULE_INIT(FWK_MODULE_IDX_TIMER);
++
+ static const fwk_id_t fwk_module_id_test_module =
+     FWK_ID_MODULE_INIT(FWK_MODULE_IDX_TEST_MODULE);
+ 
+-static const fwk_id_t fwk_element_id_ras_handlers[] ={
++static const fwk_id_t fwk_element_id_ras_handlers[] = {
+     FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TEST_MODULE, 0),
+     FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TEST_MODULE, 1),
+     FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TEST_MODULE, 2),
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/test/mod_ras_handlers_unit_test.c b/product/automotive-rd/rdaspen/module/ras_handlers/test/mod_ras_handlers_unit_test.c
+index 06fa685c3..0ecb5c95a 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/test/mod_ras_handlers_unit_test.c
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/test/mod_ras_handlers_unit_test.c
+@@ -14,6 +14,8 @@
+ #include UNIT_TEST_SRC
+ #include "config_ras_defines.h"
+ 
++#include "si0_cfgd_ssu.h"
++#include "si0_cfgd_transport.h"
+ 
+ void setUp(void)
+ {
+@@ -46,7 +48,7 @@ void test_ras_handlers_failed_init(void)
+ void test_ras_handlers_search_by_intr_id(void)
+ {
+     int status;
+-    status = mod_ras_handler_init(fwk_module_id_ras_handlers , IPCOUNT , NULL);
++    status = mod_ras_handler_init(fwk_module_id_ras_handlers, IPCOUNT , NULL);
+ 
+     TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
+ 
+@@ -67,6 +69,66 @@ void test_ras_handlers_search_by_intr_id(void)
+ 
+ }
+ 
++void test_ras_handlers_request_bind_success(void)
++{
++    fwk_id_get_api_idx_ExpectAnyArgsAndReturn(0);
++    fwk_id_t signal_api_id =
++        FWK_ID_API_INIT(FWK_MODULE_IDX_RAS_HANDLERS, MOD_RAS_API_IDX_SIGNALS);
++
++    const void *api_out = (void *)0x0;
++    int status = ras_handler_bind_request(
++        fwk_module_id_transport,
++        fwk_module_id_ras_handlers,
++        signal_api_id,
++        &api_out);
++
++    TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++}
++
++void test_ras_handlers_request_bind_fail(void)
++{
++    fwk_id_get_api_idx_ExpectAnyArgsAndReturn(-1);
++    /* Add a fake API index in this case lets consider count */
++    fwk_id_t signal_api_id = FWK_ID_API_INIT(FWK_MODULE_IDX_RAS_HANDLERS, 1);
++
++    const void *api_out = (void *)0x0;
++    int status = ras_handler_bind_request(
++        fwk_module_id_transport,
++        fwk_module_id_ras_handlers,
++        signal_api_id,
++        &api_out);
++
++    TEST_ASSERT_EQUAL(FWK_E_PARAM, status);
++}
++
++void test_bind_all_binds_success(void)
++{
++    struct mod_ras_config cfg = {
++        .ssu_sys_elem_id =
++            FWK_ID_ELEMENT(FWK_MODULE_IDX_SSU, CONFIG_SSU_ELEMENT_IDX),
++        .timer_elem_id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TIMER, 0),
++        .transport_elem_id = FWK_ID_ELEMENT_INIT(
++            FWK_MODULE_IDX_TRANSPORT, SI0_CFGD_MOD_TRANSPORT_EIDX_RAS),
++    };
++
++    ras_ctx.ras_config = &cfg;
++
++    // Stub the type-check to always pass
++    fwk_id_is_type_ExpectAnyArgsAndReturn(true);
++    fwk_id_is_type_ExpectAnyArgsAndReturn(true);
++    fwk_id_is_type_ExpectAnyArgsAndReturn(true);
++
++    fwk_module_bind_ExpectAnyArgsAndReturn(FWK_SUCCESS);
++
++    fwk_module_bind_ExpectAnyArgsAndReturn(FWK_SUCCESS);
++
++    fwk_module_bind_ExpectAnyArgsAndReturn(FWK_SUCCESS);
++
++
++    int result = ras_handler_bind(fwk_module_id_ras_handlers, 0);
++    TEST_ASSERT_EQUAL(FWK_SUCCESS, result);
++}
++
+ int ras_handlers_test_main(void)
+ {
+     UNITY_BEGIN();
+@@ -74,6 +136,10 @@ int ras_handlers_test_main(void)
+     RUN_TEST(test_ras_handlers_init);
+     RUN_TEST(test_ras_handlers_failed_init);
+     RUN_TEST(test_ras_handlers_search_by_intr_id);
++    RUN_TEST(test_ras_handlers_request_bind_success);
++    RUN_TEST(test_ras_handlers_request_bind_fail);
++    RUN_TEST(test_bind_all_binds_success);
++    /* TODO Request Bind and Bind functions need to be tested */
+ 
+     return UNITY_END();
+ }
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/test/si0_cfgd_transport.h b/product/automotive-rd/rdaspen/module/ras_handlers/test/si0_cfgd_transport.h
+new file mode 100644
+index 000000000..9478caf0a
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/test/si0_cfgd_transport.h
+@@ -0,0 +1,26 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Definitions for transport module configuration data in SCP
++ *     firmware.
++ */
++
++#ifndef SI0_CFGD_TRANSPORT_H
++#define SI0_CFGD_TRANSPORT_H
++
++/* Module 'transport' element indexes */
++enum scp_cfgd_mod_transport_element_idx {
++    SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_RSE,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PSCI,
++#ifdef BUILD_HAS_SCMI_NOTIFICATIONS
++    SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_RSE_P2A, /* SCP to RSE notification */
++#endif
++    SI0_CFGD_MOD_TRANSPORT_EIDX_RAS,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_COUNT,
++};
++
++#endif /* SI0_CFGD_TRANSPORT_H */
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c b/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c
+index c18a6180b..d4f396978 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c
+@@ -5,9 +5,9 @@
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+ 
+- #include "si0_mmap.h"
+- #include "si0_cfgd_transport.h"
+- #include "si0_cfgd_ssu.h"
++#include "si0_mmap.h"
++#include "si0_cfgd_transport.h"
++#include "si0_cfgd_ssu.h"
+ 
+ #include <mod_ras_handlers.h>
+ 
+@@ -25,11 +25,11 @@
+ #define CLUSTER3_FAULT_INT 330
+ 
+ /* RAS MHU Sync based constants */
+-#define RAS_SYNC_FLAG                  0x2u
+-#define RAS_SYNC_CHANNEL               0x0u
+-#define RAS_MAX_RETRIES                100000
+-#define RAS_SYNC_WAIT_TIMEOUT_US       (800 * 1000)
+-#define RAS_INTR_PRIORITY              (0x10)
++#define RAS_SYNC_FLAG            0x2u
++#define RAS_SYNC_CHANNEL         0x0u
++#define RAS_MAX_RETRIES          100000
++#define RAS_SYNC_WAIT_TIMEOUT_US (800 * 1000)
++#define RAS_INTR_PRIORITY        (0x10)
+ 
+ #define CPU_RAS_ERR_RECORD_REG_ADDR(core_idx) \
+     (SI0_ATW1_CLUSTER_UTILITY_BASE + (core_idx * SI0_CORE_REG_UTILITY_SIZE) + \
+@@ -57,7 +57,7 @@ static const struct mod_ras_config ras_config_data = {
+     .ras_sync_wait_us = RAS_SYNC_WAIT_TIMEOUT_US,
+ };
+ 
+-//Make this a formal struct with core number and the respective Err Record
++// Make this a formal struct with core number and the respective Err Record
+ /* Cluster to Core Mapings for Interrupt configuration */
+ static const unsigned int cpu_cl0_pe_ids[] = { 0, 1, 2, 3 };
+ static const unsigned int cpu_cl1_pe_ids[] = { 4, 5, 6, 7 };
+-- 
+2.34.1
+

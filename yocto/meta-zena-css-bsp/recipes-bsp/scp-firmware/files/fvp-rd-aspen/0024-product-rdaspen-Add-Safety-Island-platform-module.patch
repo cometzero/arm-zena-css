@@ -1,0 +1,895 @@
+From 249cc2ba7f211dafc1a5512c37ca454096d6bde9 Mon Sep 17 00:00:00 2001
+From: Divin Raj <divin.raj@arm.com>
+Date: Wed, 10 Sep 2025 16:19:00 +0100
+Subject: [PATCH] product/rdaspen: Add Safety Island platform module
+
+Add the Safety Island platform module to manage Safety Island
+clusters.
+
+Upstream-Status: Pending
+
+Signed-off-by: Divin Raj <divin.raj@arm.com>
+---
+ .../safety_island_platform/CMakeLists.txt     |  18 ++
+ .../safety_island_platform/Module.cmake       |  10 +
+ .../doc/safety_island_platform.md             |  74 +++++
+ .../include/mod_safety_island_platform.h      |  50 +++
+ .../src/mod_safety_island_platform.c          | 166 ++++++++++
+ .../test/CMakeLists.txt                       |  27 ++
+ .../test/config_safety_island_platform.h      |  49 +++
+ .../test/fwk_module_idx.h                     |  27 ++
+ .../mod_safety_island_platform_unit_test.c    | 299 ++++++++++++++++++
+ .../test/platform_core.h                      |  42 +++
+ .../rdaspen/si0_ramfw/CMakeLists.txt          |   1 +
+ .../rdaspen/si0_ramfw/Firmware.cmake          |   4 +-
+ 12 files changed, 766 insertions(+), 1 deletion(-)
+ create mode 100644 product/automotive-rd/rdaspen/module/safety_island_platform/CMakeLists.txt
+ create mode 100644 product/automotive-rd/rdaspen/module/safety_island_platform/Module.cmake
+ create mode 100644 product/automotive-rd/rdaspen/module/safety_island_platform/doc/safety_island_platform.md
+ create mode 100644 product/automotive-rd/rdaspen/module/safety_island_platform/include/mod_safety_island_platform.h
+ create mode 100644 product/automotive-rd/rdaspen/module/safety_island_platform/src/mod_safety_island_platform.c
+ create mode 100644 product/automotive-rd/rdaspen/module/safety_island_platform/test/CMakeLists.txt
+ create mode 100644 product/automotive-rd/rdaspen/module/safety_island_platform/test/config_safety_island_platform.h
+ create mode 100644 product/automotive-rd/rdaspen/module/safety_island_platform/test/fwk_module_idx.h
+ create mode 100644 product/automotive-rd/rdaspen/module/safety_island_platform/test/mod_safety_island_platform_unit_test.c
+ create mode 100644 product/automotive-rd/rdaspen/module/safety_island_platform/test/platform_core.h
+
+diff --git a/product/automotive-rd/rdaspen/module/safety_island_platform/CMakeLists.txt b/product/automotive-rd/rdaspen/module/safety_island_platform/CMakeLists.txt
+new file mode 100644
+index 000000000..d91b31f04
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/safety_island_platform/CMakeLists.txt
+@@ -0,0 +1,18 @@
++#
++# Arm SCP/MCP Software
++# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++
++add_library(${SCP_MODULE_TARGET} SCP_MODULE)
++
++target_include_directories(${SCP_MODULE_TARGET}
++                           PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
++
++target_sources(${SCP_MODULE_TARGET}
++               PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/mod_safety_island_platform.c")
++
++target_link_libraries(
++    ${SCP_MODULE_TARGET}
++    PRIVATE module-power-domain module-transport)
+diff --git a/product/automotive-rd/rdaspen/module/safety_island_platform/Module.cmake b/product/automotive-rd/rdaspen/module/safety_island_platform/Module.cmake
+new file mode 100644
+index 000000000..b9fbd0fe1
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/safety_island_platform/Module.cmake
+@@ -0,0 +1,10 @@
++#
++# Arm SCP/MCP Software
++# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++
++set(SCP_MODULE "safety-island-platform")
++
++set(SCP_MODULE_TARGET "module-safety-island-platform")
+diff --git a/product/automotive-rd/rdaspen/module/safety_island_platform/doc/safety_island_platform.md b/product/automotive-rd/rdaspen/module/safety_island_platform/doc/safety_island_platform.md
+new file mode 100644
+index 000000000..746152f9a
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/safety_island_platform/doc/safety_island_platform.md
+@@ -0,0 +1,74 @@
++\ingroup GroupModules Modules
++\defgroup GroupSafetyIslandPlatform SafetyIslandPlatform
++
++# Module Safety Island Platform Architecture
++
++Copyright (c) 2025, Arm Limited. All rights reserved.
++
++## Overview
++
++The Safety Island Platform brings the Safety Island cluster online during module startup,
++setting the cores to the ON state.
++
++## Module Design
++
++```
+++------------------------+               +--------------+
++| SAFETY ISLAND PLATFORM |               | POWER DOMAIN |
+++-----------+------------+               +------+-------+
++            |                                   |
++            |                                   |
++            |                                   |
++            |                                   |
++            |                                   |
++            |                                   |
++            |                                   |
++            |                                   |
++            |                                   |
++            |                                   |
++            |        For each cluster core      |
++            |             set_state()           |
++            +---------------------------------->|
++            |                                   +------+
++            |                                   |      | Set the power domain state of
++            |                                   |      | the Safety Island Cluster core
++            |            return status          |<-----+
++            |<----------------------------------+
++            |                                   |
++```
++
++## Configuration Example
++
++The following examples demonstrate how to populate the configuration data for
++the Safety Island Platform module.
++
++```config_safety_island_platform.c```
++
++```C
++static const struct fwk_element
++    safety_island_platform_element_table[SI_CL_COUNT + 1] = {
++    [SI_CL1_IDX] = {
++        .name = "Safety Island Cluster 1",
++        .data = &((struct safety_island_cluster_config) {
++            .cluster_layout = {SI_CL1_ID, SI_CL1_CORE_NUM, SI_CL1_CORE_OFS},
++        }),
++    },
++    [SI_CL_COUNT] = { 0 },
++};
++
++static const struct fwk_element *get_safety_island_platform_element_table(
++    fwk_id_t module_id)
++{
++    return safety_island_platform_element_table;
++}
++
++const struct fwk_module_config config_safety_island_platform = {
++    .elements =
++        FWK_MODULE_DYNAMIC_ELEMENTS(get_safety_island_platform_element_table),
++};
++```
++
++Configuration data must also be provided for each Safety Island Cluster in
++each of the following modules:
++1. Power Domain module
++2. PPU module
+diff --git a/product/automotive-rd/rdaspen/module/safety_island_platform/include/mod_safety_island_platform.h b/product/automotive-rd/rdaspen/module/safety_island_platform/include/mod_safety_island_platform.h
+new file mode 100644
+index 000000000..31eb8e42a
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/safety_island_platform/include/mod_safety_island_platform.h
+@@ -0,0 +1,50 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Safety Island Support
++ */
++
++#ifndef MOD_SAFETY_ISLAND_PLATFORM_H
++#define MOD_SAFETY_ISLAND_PLATFORM_H
++
++#include <mod_power_domain.h>
++
++#include <fwk_id.h>
++
++#include <stdint.h>
++
++/*!
++ * \brief Safety Island cluster layout.
++ */
++struct safety_island_platform_cluster_layout {
++    /*! Safety Island cluster ID */
++    uint32_t id;
++    /*! Safety Island cluster number of cores */
++    uint32_t num_cores;
++    /*! Safety Island cluster core offset */
++    uint32_t core_offset;
++};
++
++/*!
++ * \brief Safety Island cluster configuration data.
++ */
++struct safety_island_cluster_config {
++    /* Safety Island cluster layout */
++    const struct safety_island_platform_cluster_layout cluster_layout;
++};
++
++/*!
++ * \brief Safety Island cluster context data.
++ */
++struct safety_island_cluster_ctx {
++    /*! Safety Island cluster configuration data */
++    const struct safety_island_cluster_config *config;
++    /* Power Domain restricted API pointer */
++    const struct mod_pd_restricted_api *pd_restricted_api;
++};
++
++#endif /* MOD_SAFETY_ISLAND_PLATFORM_H */
+diff --git a/product/automotive-rd/rdaspen/module/safety_island_platform/src/mod_safety_island_platform.c b/product/automotive-rd/rdaspen/module/safety_island_platform/src/mod_safety_island_platform.c
+new file mode 100644
+index 000000000..453b50c13
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/safety_island_platform/src/mod_safety_island_platform.c
+@@ -0,0 +1,166 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Safety Island Platform Module.
++ */
++
++#include "platform_core.h"
++
++#include <mod_power_domain.h>
++#include <mod_safety_island_platform.h>
++
++#include <fwk_assert.h>
++#include <fwk_id.h>
++#include <fwk_log.h>
++#include <fwk_mm.h>
++#include <fwk_module.h>
++#include <fwk_module_idx.h>
++#include <fwk_status.h>
++
++#include <stdbool.h>
++#include <stdint.h>
++
++#define MOD_NAME "[SAFETY_ISLAND_PLATFORM]"
++
++/* Module context */
++struct safety_island_platform_ctx {
++    /* Safety Island Cluster config data */
++    struct safety_island_cluster_ctx *safety_island_ctx_table;
++    /* Number of Safety Island clusters */
++    uint32_t safety_island_cluster_count;
++};
++
++static struct safety_island_platform_ctx ctx;
++
++static int init_si_cluster_cores(fwk_id_t safety_island_cluster_id)
++{
++    unsigned int pd_state;
++    uint32_t core;
++    struct safety_island_cluster_ctx *safety_island_cluster_ctx;
++    uint32_t cluster_offset;
++    uint32_t num_cores;
++    uint32_t start_id;
++    fwk_id_t pd_id;
++    int status;
++
++    /* Ensure we're dealing with an element id */
++    if (!fwk_id_is_type(safety_island_cluster_id, FWK_ID_TYPE_ELEMENT)) {
++        return FWK_E_PARAM;
++    }
++
++    safety_island_cluster_ctx =
++        &ctx.safety_island_ctx_table[fwk_id_get_element_idx(
++            safety_island_cluster_id)];
++
++    cluster_offset =
++        safety_island_cluster_ctx->config->cluster_layout.core_offset;
++    num_cores = safety_island_cluster_ctx->config->cluster_layout.num_cores;
++
++    start_id = platform_get_core_count() + cluster_offset +
++        platform_get_cluster_count();
++
++    /* Composite Power Domain state to be set for the Safety Island */
++    pd_state = MOD_PD_COMPOSITE_STATE(
++        MOD_PD_LEVEL_1, 0, 0, MOD_PD_STATE_ON, MOD_PD_STATE_ON);
++
++    for (core = 0; core < num_cores; core++) {
++        pd_id = FWK_ID_ELEMENT(FWK_MODULE_IDX_POWER_DOMAIN, start_id + core);
++        status = safety_island_cluster_ctx->pd_restricted_api->set_state(
++            pd_id, false, pd_state);
++
++        if (status != FWK_SUCCESS) {
++            return status;
++        }
++    }
++
++    return FWK_SUCCESS;
++}
++
++/*
++ * Framework handlers
++ */
++static int safety_island_platform_mod_init(
++    fwk_id_t module_id,
++    unsigned int safety_island_cluster_count,
++    const void *unused)
++{
++    (void)module_id;
++    (void)unused;
++
++    /* If there are no Safety Island clusters to configure, warn and exit */
++    if (safety_island_cluster_count == 0) {
++        FWK_LOG_WARN(
++            MOD_NAME
++            "No Safety Island clusters defined; skipping configuration");
++        return FWK_SUCCESS;
++    }
++
++    ctx.safety_island_ctx_table = fwk_mm_calloc(
++        safety_island_cluster_count, sizeof(ctx.safety_island_ctx_table[0]));
++
++    ctx.safety_island_cluster_count = safety_island_cluster_count;
++
++    return FWK_SUCCESS;
++}
++
++static int safety_island_platform_cluster_init(
++    fwk_id_t safety_island_cluster_id,
++    unsigned int sub_element_count,
++    const void *data)
++{
++    const struct safety_island_cluster_config *config;
++    struct safety_island_cluster_ctx *safety_island_cluster_ctx;
++    (void)sub_element_count;
++
++    config = (const struct safety_island_cluster_config *)data;
++    if (config == NULL) {
++        return FWK_E_DATA;
++    }
++
++    safety_island_cluster_ctx =
++        &ctx.safety_island_ctx_table[fwk_id_get_element_idx(
++            safety_island_cluster_id)];
++
++    safety_island_cluster_ctx->config = config;
++
++    return FWK_SUCCESS;
++}
++
++static int safety_island_platform_bind(fwk_id_t id, unsigned int round)
++{
++    struct safety_island_cluster_ctx *safety_island_cluster_ctx;
++
++    if ((round != 0) || fwk_id_is_type(id, FWK_ID_TYPE_MODULE)) {
++        return FWK_SUCCESS;
++    }
++
++    safety_island_cluster_ctx =
++        &ctx.safety_island_ctx_table[fwk_id_get_element_idx(id)];
++
++    return fwk_module_bind(
++        fwk_module_id_power_domain,
++        mod_pd_api_id_restricted,
++        &safety_island_cluster_ctx->pd_restricted_api);
++}
++
++static int safety_island_start(fwk_id_t id)
++{
++    /* Only start per-element; nothing to do at module start */
++    if (fwk_id_is_type(id, FWK_ID_TYPE_MODULE)) {
++        return FWK_SUCCESS;
++    }
++
++    return init_si_cluster_cores(id);
++}
++
++const struct fwk_module module_safety_island_platform = {
++    .type = FWK_MODULE_TYPE_HAL,
++    .init = safety_island_platform_mod_init,
++    .element_init = safety_island_platform_cluster_init,
++    .bind = safety_island_platform_bind,
++    .start = safety_island_start,
++};
+diff --git a/product/automotive-rd/rdaspen/module/safety_island_platform/test/CMakeLists.txt b/product/automotive-rd/rdaspen/module/safety_island_platform/test/CMakeLists.txt
+new file mode 100644
+index 000000000..4e3841842
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/safety_island_platform/test/CMakeLists.txt
+@@ -0,0 +1,27 @@
++#
++# Arm SCP/MCP Software
++# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++
++set(TEST_SRC mod_safety_island_platform)
++set(TEST_FILE mod_safety_island_platform)
++
++set(UNIT_TEST_TARGET mod_safety_island_platform_unit_test)
++
++set(MODULE_SRC ${PRODUCT_ROOT}/${TEST_MODULE}/src)
++set(MODULE_INC ${PRODUCT_ROOT}/${TEST_MODULE}/include)
++
++list(APPEND OTHER_MODULE_INC ${MODULE_ROOT}/power_domain/include)
++
++set(MODULE_UT_SRC ${CMAKE_CURRENT_LIST_DIR})
++set(MODULE_UT_INC ${CMAKE_CURRENT_LIST_DIR})
++
++list(APPEND MOCK_REPLACEMENTS fwk_id)
++list(APPEND MOCK_REPLACEMENTS fwk_module)
++
++include(${SCP_ROOT}/unit_test/module_common.cmake)
++
++target_compile_definitions(${UNIT_TEST_TARGET} PUBLIC
++                           "BUILD_HAS_MOD_POWER_DOMAIN")
+diff --git a/product/automotive-rd/rdaspen/module/safety_island_platform/test/config_safety_island_platform.h b/product/automotive-rd/rdaspen/module/safety_island_platform/test/config_safety_island_platform.h
+new file mode 100644
+index 000000000..adc9fd342
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/safety_island_platform/test/config_safety_island_platform.h
+@@ -0,0 +1,49 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Configuration data for module 'safety_island_platform'.
++ */
++
++#include "config_transport.h"
++
++#include <mod_safety_island_platform.h>
++
++#include <fwk_id.h>
++#include <fwk_module.h>
++#include <fwk_module_idx.h>
++
++/* Safety Island Cluster 1 layout */
++#define SI_CL1_ID       1U
++#define SI_CL1_CORE_NUM 4U
++#define SI_CL1_CORE_OFS 1U
++
++enum safety_island_cluster_idx {
++    SI_CL1_IDX,
++    SI_CL_COUNT,
++};
++
++static const struct fwk_element
++    safety_island_platform_element_table[SI_CL_COUNT + 1] = {
++    [SI_CL1_IDX] = {
++        .name = "Safety Island Cluster 1",
++        .data = &((struct safety_island_cluster_config) {
++            .cluster_layout = {SI_CL1_ID, SI_CL1_CORE_NUM, SI_CL1_CORE_OFS},
++        }),
++    },
++    [SI_CL_COUNT] = { 0 },
++};
++
++static const struct fwk_element *get_safety_island_platform_element_table(
++    fwk_id_t module_id)
++{
++    return safety_island_platform_element_table;
++}
++
++const struct fwk_module_config config_safety_island_platform = {
++    .elements =
++        FWK_MODULE_DYNAMIC_ELEMENTS(get_safety_island_platform_element_table),
++};
+diff --git a/product/automotive-rd/rdaspen/module/safety_island_platform/test/fwk_module_idx.h b/product/automotive-rd/rdaspen/module/safety_island_platform/test/fwk_module_idx.h
+new file mode 100644
+index 000000000..c3e6b12a8
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/safety_island_platform/test/fwk_module_idx.h
+@@ -0,0 +1,27 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#ifndef TEST_FWK_MODULE_MODULE_IDX_H
++#define TEST_FWK_MODULE_MODULE_IDX_H
++
++enum fwk_module_idx {
++    FWK_MODULE_IDX_SAFETY_ISLAND_PLATFORM,
++    FWK_MODULE_IDX_POWER_DOMAIN,
++    FWK_MODULE_IDX_FAKE,
++    FWK_MODULE_IDX_COUNT,
++};
++
++static const fwk_id_t fwk_module_id_safety_island_platform =
++    FWK_ID_MODULE_INIT(FWK_MODULE_IDX_SAFETY_ISLAND_PLATFORM);
++
++static const fwk_id_t fwk_module_id_power_domain =
++    FWK_ID_MODULE_INIT(FWK_MODULE_IDX_POWER_DOMAIN);
++
++static const fwk_id_t fwk_module_id_fake =
++    FWK_ID_MODULE_INIT(FWK_MODULE_IDX_FAKE);
++
++#endif /* TEST_FWK_MODULE_MODULE_IDX_H */
+diff --git a/product/automotive-rd/rdaspen/module/safety_island_platform/test/mod_safety_island_platform_unit_test.c b/product/automotive-rd/rdaspen/module/safety_island_platform/test/mod_safety_island_platform_unit_test.c
+new file mode 100644
+index 000000000..538d97505
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/safety_island_platform/test/mod_safety_island_platform_unit_test.c
+@@ -0,0 +1,299 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include "unity.h"
++
++#include <Mockfwk_id.h>
++#include <Mockfwk_module.h>
++
++#include <mod_power_domain.h>
++#include <mod_safety_island_platform.h>
++
++#include <fwk_module_idx.h>
++
++#include UNIT_TEST_SRC
++#include "config_safety_island_platform.h"
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++static int pd_set_state_success(
++    fwk_id_t pd_id,
++    bool response_requested,
++    uint32_t state)
++{
++    return FWK_SUCCESS;
++}
++
++static struct mod_pd_restricted_api pd_restricted_api = {
++    .set_state = pd_set_state_success,
++};
++
++void setUp(void)
++{
++    /* Do Nothing */
++}
++
++void tearDown(void)
++{
++    /* Do Nothing */
++}
++
++/*!
++ * \brief Safety Island Platform unit test: safety_platform_mod_init(),
++          invalid number of safety island clusters.
++ *
++ *  \details Handle case in safety_platform_mod_init() where number of
++ *           safety island clusters is passed.
++ */
++void test_safety_island_platform_mod_init_fail(void)
++{
++    int status = 0;
++
++    status = safety_island_platform_mod_init(
++        fwk_module_id_safety_island_platform, 0, NULL);
++
++    TEST_ASSERT_EQUAL(status, FWK_E_PARAM);
++}
++
++/*!
++ * \brief Safety Island Platform unit test: safety_platform_mod_init(),
++          valid number of safety island clusters.
++ *
++ *  \details Handle case in safety_platform_mod_init() where valid number of
++ *           safety island clusters is passed.
++ */
++void test_safety_island_platform_mod_init_success(void)
++{
++    int status;
++
++    status = safety_island_platform_mod_init(
++        fwk_module_id_safety_island_platform, SI_CL_COUNT, NULL);
++
++    TEST_ASSERT_EQUAL(status, FWK_SUCCESS);
++}
++
++/*!
++ * \brief Safety Island Platform unit test:
++ *        safety_island_platform_cluster_init(), invalid config data.
++ *
++ *  \details Handle case in safety_island_platform_cluster_init() where invalid
++ *           config data is passed.
++ */
++void test_safety_island_platform_cluster_init_fail(void)
++{
++    int status = 0;
++
++    status = safety_island_platform_mod_init(
++        fwk_module_id_safety_island_platform, SI_CL_COUNT, NULL);
++
++    TEST_ASSERT_EQUAL(status, FWK_SUCCESS);
++
++    status = safety_island_platform_cluster_init(
++        FWK_ID_ELEMENT(FWK_MODULE_IDX_SAFETY_ISLAND_PLATFORM, 0), 1, NULL);
++
++    TEST_ASSERT_EQUAL(status, FWK_E_DATA);
++}
++
++/*!
++ * \brief Safety Island Platform unit test:
++ *        safety_island_platform_cluster_init(), valid config data.
++ *
++ *  \details Handle case in safety_island_platform_cluster_init() where valid
++ *           config data is passed.
++ */
++void test_safety_island_platform_cluster_init_success(void)
++{
++    int status = 0;
++    uint32_t idx;
++
++    status = safety_island_platform_mod_init(
++        fwk_module_id_safety_island_platform, SI_CL_COUNT, NULL);
++
++    TEST_ASSERT_EQUAL(status, FWK_SUCCESS);
++
++    for (idx = 0; idx < SI_CL_COUNT; idx++) {
++        fwk_id_t element_id =
++            FWK_ID_ELEMENT(FWK_MODULE_IDX_SAFETY_ISLAND_PLATFORM, idx);
++        fwk_id_get_element_idx_ExpectAndReturn(element_id, idx);
++        status = safety_island_platform_cluster_init(
++            element_id,
++            1,
++            (const void *)safety_island_platform_element_table[idx].data);
++
++        TEST_ASSERT_EQUAL(status, FWK_SUCCESS);
++    }
++}
++
++/*!
++ * \brief Safety Island Platform unit test: safety_island_platform_bind(),
++          module binding failure.
++ *
++ *  \details Handle case in safety_island_platform_bind() when module binding
++ *           fails
++ */
++void test_safety_island_platform_bind_fail(void)
++{
++    int status;
++    fwk_id_t element_id =
++        FWK_ID_ELEMENT(FWK_MODULE_IDX_SAFETY_ISLAND_PLATFORM, 0U);
++
++    fwk_id_is_type_ExpectAndReturn(element_id, FWK_ID_TYPE_MODULE, false);
++    fwk_id_get_element_idx_ExpectAndReturn(element_id, 0U);
++    fwk_module_bind_ExpectAnyArgsAndReturn(1);
++
++    status = safety_island_platform_bind(element_id, 0U);
++
++    TEST_ASSERT_NOT_EQUAL(status, FWK_SUCCESS);
++}
++
++/*!
++ * \brief Safety Island Platform unit test: safety_island_platform_bind(),
++          valid config data and arguments.
++ *
++ *  \details Handle case in safety_island_platform_bind() where valid config
++ *           data is passed and arguments are passed.
++ */
++void test_safety_island_platform_bind_success(void)
++{
++    int status;
++    fwk_id_t element_id =
++        FWK_ID_ELEMENT(FWK_MODULE_IDX_SAFETY_ISLAND_PLATFORM, 0U);
++
++    /* Attempt binding with a non zero round */
++    status = safety_island_platform_bind(element_id, 1U);
++    TEST_ASSERT_EQUAL(status, FWK_SUCCESS);
++
++    /* Attempt binding for the module and not a cluster */
++    fwk_id_is_type_ExpectAndReturn(
++        fwk_module_id_safety_island_platform, FWK_ID_TYPE_MODULE, true);
++    status =
++        safety_island_platform_bind(fwk_module_id_safety_island_platform, 0U);
++    TEST_ASSERT_EQUAL(status, FWK_SUCCESS);
++
++    /* Bind the safety island cluster correctly */
++    fwk_id_is_type_ExpectAndReturn(element_id, FWK_ID_TYPE_MODULE, false);
++    fwk_id_get_element_idx_ExpectAndReturn(element_id, 0U);
++    fwk_module_bind_IgnoreAndReturn(FWK_SUCCESS);
++    status = safety_island_platform_bind(element_id, 0U);
++    TEST_ASSERT_EQUAL(status, FWK_SUCCESS);
++}
++
++/*!
++ * \brief Safety Island Platform unit test:
++          safety_island_platform_process_bind_request(), invalid arguments.
++ *
++ *  \details Handle case in safety_island_platform_process_bind_request() where
++ *           invalid arguments are passed.
++ */
++void test_safety_island_platform_process_bind_request_fail(void)
++{
++    int status;
++    const void *api = NULL;
++    fwk_id_t api_id = FWK_ID_API(
++        FWK_MODULE_IDX_SAFETY_ISLAND_PLATFORM,
++        MOD_SAFETY_ISLAND_PLATFORM_API_COUNT);
++    fwk_id_is_type_ExpectAndReturn(
++        fwk_module_id_safety_island_platform, FWK_ID_TYPE_ELEMENT, false);
++    status = safety_island_platform_process_bind_request(
++        fwk_module_id_fake, fwk_module_id_safety_island_platform, api_id, &api);
++    TEST_ASSERT_EQUAL(status, FWK_E_ACCESS);
++    TEST_ASSERT_NULL(api);
++}
++
++/*!
++ * \brief Safety Island Platform unit test:
++          safety_island_platform_process_bind_request(), valid config data
++          and arguments.
++ *
++ *  \details Handle case in safety_island_platform_process_bind_request() where
++ *           valid config and arguments are passed.
++ */
++void test_safety_island_platform_process_bind_request_success(void)
++{
++    int status;
++    uint32_t idx;
++
++    /* Initialize the module */
++    status = safety_island_platform_mod_init(
++        fwk_module_id_safety_island_platform, SI_CL_COUNT, NULL);
++
++    TEST_ASSERT_EQUAL(status, FWK_SUCCESS);
++
++    for (idx = 0; idx < SI_CL_COUNT; idx++) {
++        const struct safety_island_cluster_config *config =
++            safety_island_platform_element_table[idx].data;
++        fwk_id_t api_id = FWK_ID_API(
++            FWK_MODULE_IDX_SAFETY_ISLAND_PLATFORM,
++            MOD_SAFETY_ISLAND_PLATFORM_API_COUNT);
++        fwk_id_t element_id =
++            FWK_ID_ELEMENT(FWK_MODULE_IDX_SAFETY_ISLAND_PLATFORM, idx);
++
++        /* Intiailize the Safety Island cluster */
++        fwk_id_get_element_idx_ExpectAndReturn(element_id, idx);
++        status = safety_island_platform_cluster_init(
++            element_id,
++            1,
++            (const void *)safety_island_platform_element_table[idx].data);
++        TEST_ASSERT_EQUAL(status, FWK_SUCCESS);
++
++        /* Bind the safety island cluster */
++        fwk_id_is_type_ExpectAndReturn(element_id, FWK_ID_TYPE_MODULE, false);
++        fwk_id_get_element_idx_ExpectAndReturn(element_id, idx);
++        fwk_module_bind_IgnoreAndReturn(FWK_SUCCESS);
++        status = safety_island_platform_bind(element_id, 0U);
++        TEST_ASSERT_EQUAL(status, FWK_SUCCESS);
++
++        /* Call Process Bind Request on the Safety Island Cluster */
++        fwk_id_is_type_ExpectAndReturn(element_id, FWK_ID_TYPE_ELEMENT, true);
++        fwk_id_get_element_idx_ExpectAndReturn(element_id, idx);
++        fwk_id_get_api_idx_ExpectAndReturn(
++            api_id, MOD_SAFETY_ISLAND_PLATFORM_API_IDX_BOOT_CLUSTER);
++
++        /* Set Power Domain APIs */
++        ctx.safety_island_ctx_table[idx].pd_restricted_api = &pd_restricted_api;
++
++        status = safety_island_platform_process_bind_request(
++            fwk_module_id_fake, element_id, api_id, (const void **)&api);
++        TEST_ASSERT_EQUAL(status, FWK_SUCCESS);
++        TEST_ASSERT_NOT_NULL(api);
++
++        /* Test signal_message */
++        fwk_id_get_element_idx_IgnoreAndReturn(idx);
++        fwk_module_get_element_name_IgnoreAndReturn("Test");
++        status = api->signal_message(api_id);
++        TEST_ASSERT_EQUAL(status, FWK_SUCCESS);
++
++        /* Test signal_error */
++        fwk_id_get_element_idx_IgnoreAndReturn(idx);
++        fwk_module_get_element_name_IgnoreAndReturn("Test");
++        status = api->signal_error(api_id);
++        TEST_ASSERT_EQUAL(status, FWK_SUCCESS);
++    }
++}
++
++int safety_island_platform_test_main(void)
++{
++    UNITY_BEGIN();
++
++    RUN_TEST(test_safety_island_platform_mod_init_fail);
++    RUN_TEST(test_safety_island_platform_mod_init_success);
++    RUN_TEST(test_safety_island_platform_cluster_init_fail);
++    RUN_TEST(test_safety_island_platform_cluster_init_success);
++    RUN_TEST(test_safety_island_platform_bind_fail);
++    RUN_TEST(test_safety_island_platform_bind_success);
++    RUN_TEST(test_safety_island_platform_process_bind_request_fail);
++    RUN_TEST(test_safety_island_platform_process_bind_request_success);
++
++    return UNITY_END();
++}
++
++int main(void)
++{
++    return safety_island_platform_test_main();
++}
+diff --git a/product/automotive-rd/rdaspen/module/safety_island_platform/test/platform_core.h b/product/automotive-rd/rdaspen/module/safety_island_platform/test/platform_core.h
+new file mode 100644
+index 000000000..b8b2ed1a7
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/safety_island_platform/test/platform_core.h
+@@ -0,0 +1,42 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Platform generic definitions.
++ */
++
++#ifndef PLATFORM_CORE_H
++#define PLATFORM_CORE_H
++
++#include <fwk_assert.h>
++
++#define NUMBER_OF_ROOTPORTS 5
++
++#define CORES_PER_CLUSTER  1
++#define NUMBER_OF_CLUSTERS 16
++
++#define NUM_PCIE_INTEG_CTRL 4
++
++static inline unsigned int platform_get_cluster_count(void)
++{
++    return NUMBER_OF_CLUSTERS;
++}
++
++static inline unsigned int platform_get_core_per_cluster_count(
++    unsigned int cluster)
++{
++    fwk_assert(cluster < platform_get_cluster_count());
++
++    return CORES_PER_CLUSTER;
++}
++
++static inline unsigned int platform_get_core_count(void)
++{
++    return platform_get_core_per_cluster_count(0) *
++        platform_get_cluster_count();
++}
++
++#endif /* PLATFORM_CORE_H */
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt b/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
+index e87683927..00c546968 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
++++ b/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
+@@ -41,6 +41,7 @@ target_sources(rdaspen-si0-bl2 PRIVATE
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_ras_handlers.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_ssu.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_sbistc.c"
++    "${CMAKE_CURRENT_SOURCE_DIR}/config_safety_island_platform.c"
+     )
+ 
+ if(SCP_ENABLE_DEBUGGER)
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+index 70997b9ce..9432d3540 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
++++ b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+@@ -45,7 +45,8 @@ list(PREPEND SCP_MODULE_PATHS
+      "${CMAKE_CURRENT_LIST_DIR}/../../module/test_sbistc"
+      "${CMAKE_CURRENT_LIST_DIR}/../../module/gicx00_multiview"
+      "${CMAKE_CURRENT_LIST_DIR}/../module/pfdi_monitor"
+-     "${CMAKE_CURRENT_LIST_DIR}/../module/scmi_pfdi_monitor")
++     "${CMAKE_CURRENT_LIST_DIR}/../module/scmi_pfdi_monitor"
++     "${CMAKE_CURRENT_LIST_DIR}/../module/safety_island_platform")
+ 
+ list(APPEND SCP_MODULES
+     "armv8r-mpu"
+@@ -78,6 +79,7 @@ list(APPEND SCP_MODULES
+     "cluster-control"
+     "si0-platform"
+     "ras-handlers"
++    "safety-island-platform"
+ )
+ 
+ if(SCP_ENABLE_DEBUGGER)
+-- 
+2.34.1
+

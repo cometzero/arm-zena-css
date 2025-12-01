@@ -1,0 +1,33 @@
+From 465e5e5f3a5aec60628b969880664aa60e3c5611 Mon Sep 17 00:00:00 2001
+From: Rama Krishna Katta <ramakrishna.katta@arm.com>
+Date: Tue, 12 Aug 2025 11:15:38 +0100
+Subject: [PATCH] prod/rdaspen: Update SCMI PFDI monitor payload size
+
+Update SCMI PFDI monitor payload size from 4 to 8
+bytes to match upstream main.
+
+Upstream-Status: Pending
+Signed-off-by: Rama Krishna Katta <ramakrishna.katta@arm.com>
+---
+ product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+index 8b12e5bb4..18568ac2a 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+@@ -174,9 +174,9 @@ static_assert(
+ /*
+  * The size of reserved shared memory for each core =
+  * sizeof(struct mod_transport_buffer) + SCMI PFDI Monitor payload size =
+- * 32 + 4 = 36 bytes
++ * 32 + 8 = 40 bytes
+  */
+-#define SI0_SCMI_PFDI_MONITOR_SIZE_CORE (36)
++#define SI0_SCMI_PFDI_MONITOR_SIZE_CORE (40)
+ #define SI0_SCMI_PFDI_MONITOR_SIZE      (SI0_SCMI_PFDI_MONITOR_SIZE_CORE * 16U)
+ 
+ /* Shared RSE<->SI shared SRAM ie. SI Local SRAM Banks group0 */
+-- 
+2.34.1
+

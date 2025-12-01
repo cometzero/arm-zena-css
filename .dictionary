@@ -107,6 +107,7 @@ multilineident
 noanonpython
 nodistro
 nooelint
+OECMAKE
 OEFVP
 oelint
 oeqa
@@ -121,6 +122,7 @@ pregen
 pswd
 ptable
 pyhsslms
+ramfw
 rdaspen
 RDEPENDS
 realpath

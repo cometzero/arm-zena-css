@@ -1,0 +1,656 @@
+From 17f8024e2ef190687e05fce5d47b23d7a9cd4cae Mon Sep 17 00:00:00 2001
+From: Ahmed Azeem <ahmed.azeem@arm.com>
+Date: Mon, 26 May 2025 22:55:19 +0100
+Subject: [PATCH] prod/rdaspen: Introduce ras handlers module and FHI for CPU
+ RAS
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+This patch introduces a dedicated RAS interrupt-handling module.
+The module registers and services the CPU “Fault Handling Interrupt”
+(FHI) delivered as a PPI to AP and consequently also triggering an SPI
+to inform the SI CL0, this module will serve for more IPs later.
+
+It also generalises the configuration of all Redistributor PPIs and
+relevant SPIs so that their trigger types can be selected per-platform
+at build time.
+
+This also introduces docs for the module providing high-level configuration
+overview.
+
+Upstream-Status: Pending
+Signed-off-by: Ahmed Azeem <ahmed.azeem@arm.com>
+---
+ .../module/ras_handlers/CMakeLists.txt        |  17 ++
+ .../rdaspen/module/ras_handlers/Module.cmake  |  10 ++
+ .../module/ras_handlers/doc/ras_handlers.md   |  77 +++++++++
+ .../include/internal/ras_defines.h            |  47 ++++++
+ .../ras_handlers/include/mod_ras_handlers.h   |  82 +++++++++
+ .../ras_handlers/src/mod_ras_handlers.c       | 127 ++++++++++++++
+ .../rdaspen/si0_ramfw/CMakeLists.txt          |   1 +
+ .../rdaspen/si0_ramfw/Firmware.cmake          |   2 +
+ .../rdaspen/si0_ramfw/config_ras_handlers.c   | 156 ++++++++++++++++++
+ .../rdaspen/si0_ramfw/include/si0_mmap.h      |   2 +
+ 10 files changed, 521 insertions(+)
+ create mode 100644 product/automotive-rd/rdaspen/module/ras_handlers/CMakeLists.txt
+ create mode 100644 product/automotive-rd/rdaspen/module/ras_handlers/Module.cmake
+ create mode 100644 product/automotive-rd/rdaspen/module/ras_handlers/doc/ras_handlers.md
+ create mode 100644 product/automotive-rd/rdaspen/module/ras_handlers/include/internal/ras_defines.h
+ create mode 100644 product/automotive-rd/rdaspen/module/ras_handlers/include/mod_ras_handlers.h
+ create mode 100644 product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c
+
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/CMakeLists.txt b/product/automotive-rd/rdaspen/module/ras_handlers/CMakeLists.txt
+new file mode 100644
+index 000000000..a274b9a3a
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/CMakeLists.txt
+@@ -0,0 +1,17 @@
++#
++# Arm SCP/MCP Software
++# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++add_library(${SCP_MODULE_TARGET} SCP_MODULE)
++
++target_include_directories(${SCP_MODULE_TARGET}
++                           PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
++
++
++target_sources(${SCP_MODULE_TARGET}
++               PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/mod_ras_handlers.c")
++
++target_link_libraries(${SCP_MODULE_TARGET}
++                PRIVATE module-ssu)
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/Module.cmake b/product/automotive-rd/rdaspen/module/ras_handlers/Module.cmake
+new file mode 100644
+index 000000000..cdec38ffc
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/Module.cmake
+@@ -0,0 +1,10 @@
++#
++# Arm SCP/MCP Software
++# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++
++set(SCP_MODULE "ras-handlers")
++
++set(SCP_MODULE_TARGET "module-ras-handlers")
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/doc/ras_handlers.md b/product/automotive-rd/rdaspen/module/ras_handlers/doc/ras_handlers.md
+new file mode 100644
+index 000000000..78f49db61
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/doc/ras_handlers.md
+@@ -0,0 +1,77 @@
++
++\ingroup GroupPLATFORMModule PLATFORM Product Modules
++\addtogroup GroupClusterControl Aspen RAS Handler Service
++
++# RD-Aspen RAS Handler Service module
++The RD-Aspen RAS Handler Service module is responsible for setting up
++the Reliability, Availability, and Serviceability (RAS) infrastructure
++in RD-Aspen’s RAS-enabled IP blocks. It abstracts hardware details such
++as interrupt routing and error-record register addresses, so that
++different IP types (e.g., CPU clusters, CMN, SMMU, MHU etc) can share a
++common initialization path.
++
++# Descriptor for configuring and registering the RAS ISR for a given IP
++
++The `mod_ras_isr_desc` structure encapsulates all the information needed
++to register and handle a Reliability, Availability, and Serviceability
++(RAS) interrupt for an RD-Aspen RAS-capable IP block. It specifies the
++interrupt vector and trigger type, identifies the IP instance, and
++provides pointers to any per-PE and error-record bases required for
++proper error handling.
++Members:
++
++- **interrupt_no**
++  The hardware interrupt vector number assigned to this RAS IP. This
++  must match the interrupt controller (e.g., GIC) configuration.
++
++- **interrupt_trigger_type**
++  The interrupt trigger scheme (level- or edge-triggered). Format is
++  implementation-defined but typically uses the same encoding as the
++  platform’s IRQ controller (e.g., level-low, edge-rising).
++
++- **ip_type**
++  Enumerated RAS IP type (`enum ras_ip_type`) indicating which RAS
++  block is being serviced (e.g., `RAS_IP_TYPE_CPU`, `RAS_IP_TYPE_CLUSTER`).
++
++- **pe_ids**
++  Optional pointer to an array of PE (Processing Element) IDs for
++  CPU-based RAS. If the RAS IP requires per-PE error-record
++  configuration (e.g., multi-core CPUs), this array lists each PE
++  index. Pass `NULL` if the IP does not need per-PE IDs.
++
++- **pe_count**
++  Number of entries in the `pe_ids` array. Applies only to CPU IPs.
++  Must be 0 if `pe_ids == NULL`.
++
++- **err_records_base**
++  Pointer to an array of base addresses (type `uintptr_t`) for each
++  Error Record Register.
++
++- **mhu_in_base**
++  Base address of the MHU receiver register set for inbound
++  synchronization from the AP to this RAS block. Used to acknowledge
++  or receive RAS interrupts generated by this IP at the AP side.
++
++- **mhu_out_base**
++  Base address of the MHU sender register set for outbound
++  synchronization to the AP. Writing to these registers signals the AP
++  that a RAS event has occurred in this block.
++
++- **mhu_channel**
++  The MHU channel index used for synchronization. Each channel
++  corresponds to a specific doorbell or FIFO in the MHU block.
++
++- **mhu_flag**
++  Bit-flag within the MHU status register used to detect or clear
++  synchronization events. The MHU driver uses this flag to poll for
++  completion.
++
++- **mhu_poll_retries**
++  Maximum retry count when polling the MHU status register for the
++  `mhu_flag`. If the flag does not clear within this many attempts,
++  the sync operation fails.
++For IPs that expose multiple error-record banks (e.g., one per PE),
++list each base here. For single-bank IPs, provide a single-element array.
++- **err_record_count**
++  Number of entries in the `err_records_base` array. Must match the
++  number of valid error “banks” to be programmed.
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/include/internal/ras_defines.h b/product/automotive-rd/rdaspen/module/ras_handlers/include/internal/ras_defines.h
+new file mode 100644
+index 000000000..dc7f1f9db
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/include/internal/ras_defines.h
+@@ -0,0 +1,47 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ */
++
++#ifndef RAS_DEFINES_H
++#define RAS_DEFINES_H
++
++#include <fwk_macros.h>
++#include <stdint.h>
++
++#define MOD_NAME            "[RAS_FFH_SERVICE]"
++
++// clang-format off
++struct ext_cpu_ras_cluster_regs {
++    FWK_R   uint64_t  ERRXFR;
++    FWK_RW  uint64_t  ERRXCTLR;
++    FWK_RW  uint64_t  ERRXSTATUS;
++    FWK_RW  uint64_t  ERRXADDR;
++    FWK_RW  uint64_t  ERRXMISC0;
++    FWK_RW  uint64_t  ERRXMISC1;
++    FWK_RW  uint64_t  ERRXMISC2;
++    FWK_RW  uint64_t  ERRXMISC3;
++    FWK_R   uint64_t  ERRXPFGF;
++    FWK_RW  uint64_t  ERRXPFGCTL;
++    FWK_RW  uint64_t  ERRXPFGCDN;
++    FWK_R   uint64_t  ERRGSR;
++    FWK_R   uint64_t  ERRIIDR;
++    FWK_R   uint64_t  ERRDEVAFF;
++    FWK_R   uint64_t  ERRDEVARCH;
++    FWK_R   uint64_t  ERRDEVID;
++    FWK_R   uint64_t  ERRPIDR4;
++    FWK_R   uint64_t  ERRPIDR0;
++    FWK_R   uint64_t  ERRPIDR1;
++    FWK_R   uint64_t  ERRPIDR2;
++    FWK_R   uint64_t  ERRPIDR3;
++    FWK_R   uint64_t  ERRCIDR0;
++    FWK_R   uint64_t  ERRCIDR1;
++    FWK_R   uint64_t  ERRCIDR2;
++    FWK_R   uint64_t  ERRCIDR3;
++};
++// clang-format on
++
++#endif /* RAS_DEFINES_H */
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/include/mod_ras_handlers.h b/product/automotive-rd/rdaspen/module/ras_handlers/include/mod_ras_handlers.h
+new file mode 100644
+index 000000000..db7f63b1a
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/include/mod_ras_handlers.h
+@@ -0,0 +1,82 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#ifndef MOD_RAS_HANDLER_H
++#define MOD_RAS_HANDLER_H
++
++#include <fwk_id.h>
++#include <fwk_module_idx.h>
++
++#include <stddef.h>
++#include <stdint.h>
++#include <fwk_interrupt.h>
++
++/*!
++ * \addtogroup GroupPLATFORMModule PLATFORM Product Modules
++ * \{
++ */
++
++/*!
++ * \defgroup GroupRASHandlerService RD-Aspen RAS Handler Service
++ *
++ * \details A service to initialize the RD-Aspen FFH handling.
++ *
++ * \{
++ */
++
++/*!
++ * \brief Platform RAS IPs types.
++ */
++enum ras_ip_type {
++    TYPE_CPU_IP = 1,
++};
++
++/*!
++ * \brief Platform interupts descriptions acts as a dictionary to classify RAS
++ *  interrupts to various IPs, and assign interrupt handlers.
++ */
++struct mod_ras_isr_desc {
++    /*! Interrupt number*/
++    unsigned int interrupt_no;
++    /*! Interrupt Trigger Type */
++    unsigned int interrupt_trigger_type;
++    /*! RAS IP type */
++    enum ras_ip_type ip_type;
++    /*! PE Numbers for CPU based RAS, Default should be NULL */
++    const unsigned int *pe_ids;
++    /*! Number of PEs */
++    unsigned int pe_count;
++    /*! Error Record Base Address */
++    const uintptr_t * err_records_base;
++    /*! Number of Error Records */
++    unsigned int err_record_count;
++    /*! MHU in and out base */
++    uintptr_t mhu_in_base;
++    uintptr_t mhu_out_base;
++    /*! MHU channel, flag and retries */
++    unsigned int mhu_channel;
++    unsigned int mhu_flag;
++    unsigned int mhu_poll_retries;
++};
++
++/*!
++ * \brief RAS context configuration.
++ */
++struct ras_context {
++    struct mod_ras_isr_desc *descriptors;
++    unsigned int desc_count;
++};
++
++/*!
++ * \}
++ */
++
++/*!
++ * \}
++ */
++
++#endif /* MOD_RAS_HANDLER_H */
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c b/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c
+new file mode 100644
+index 000000000..fce28a76e
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c
+@@ -0,0 +1,127 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include "internal/ras_defines.h"
++
++#include <fwk_id.h>
++#include <fwk_log.h>
++#include <fwk_module.h>
++#include <fwk_module_idx.h>
++#include <fwk_status.h>
++#include <fwk_mm.h>
++#include <fwk_arch.h>
++#include <mod_ras_handlers.h>
++#include <fwk_mmio.h>
++
++static struct ras_context ras_ctx;
++
++static void cpu_ras_intr_handler()
++{
++    uint32_t intr;
++    fwk_interrupt_get_current(&intr);
++
++    fwk_interrupt_clear_pending(intr);
++}
++
++static int ras_set_interrupt_configuration(const struct mod_ras_isr_desc *desc){
++    int status = FWK_SUCCESS;
++
++    /* For an Invalid Param */
++    if (desc == NULL) {
++        return FWK_E_PARAM;
++    }
++
++    /* Set the interrupt trigger type */
++    status = fwk_interrupt_configure(desc->interrupt_no,desc->interrupt_trigger_type);
++    if (status != FWK_SUCCESS) {
++        return  status;
++    }
++
++    switch (desc->ip_type)
++    {
++    case TYPE_CPU_IP:
++        /* Set the interrupt ISR*/
++        status = fwk_interrupt_set_isr(desc->interrupt_no, &cpu_ras_intr_handler);
++        if (status != FWK_SUCCESS) {
++            return status;
++        }
++        break;
++    default:
++        status = FWK_E_PARAM;
++        return status;
++    }
++
++    status = fwk_interrupt_enable(desc->interrupt_no);
++
++    return status;
++}
++
++static int mod_ras_handler_init(
++    fwk_id_t module_id,
++    unsigned int element_count,
++    const void *data)
++{
++    FWK_LOG_INFO("%s Initializing", MOD_NAME);
++
++    if (element_count == 0) {
++        return FWK_E_PARAM;
++    }
++
++    /* Initialise space for descriptors */
++    ras_ctx.descriptors = fwk_mm_calloc(element_count,
++                                        sizeof(struct mod_ras_isr_desc));
++    ras_ctx.desc_count = element_count;
++
++    return FWK_SUCCESS;
++}
++
++static int mod_ras_handler_start(fwk_id_t id)
++{
++    int status = FWK_SUCCESS;
++    const struct mod_ras_isr_desc *desc;
++    unsigned idx = 0;
++
++    /* Invalid Handler */
++    if (ras_ctx.descriptors == NULL)
++        return FWK_E_HANDLER;
++
++    /* Iterate all IP interrupt descriptions and set Intr Configuration */
++    for (;idx<ras_ctx.desc_count;idx++) {
++        desc = &ras_ctx.descriptors[idx];
++        status = ras_set_interrupt_configuration(desc);
++    }
++
++    return status;
++}
++
++static int mod_ras_handler_elements_init(
++    fwk_id_t element_idx,
++    unsigned int element_count,
++    const void *data)
++{
++    const struct mod_ras_isr_desc *desc;
++    unsigned int  desc_idx;
++
++    desc_idx = fwk_id_get_element_idx(element_idx);
++    if (data==NULL) {
++        return FWK_E_PARAM;
++    }
++
++    /* Assign the descriptor the correct entry */
++    desc = data;
++    ras_ctx.descriptors[desc_idx]=*desc;
++
++    return FWK_SUCCESS;
++}
++
++const struct fwk_module module_ras_handlers = {
++    .type = FWK_MODULE_TYPE_SERVICE,
++    .init = mod_ras_handler_init,
++    .start = mod_ras_handler_start,
++    .element_init = mod_ras_handler_elements_init,
++};
++
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt b/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
+index 773f89080..cc215b7c6 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
++++ b/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
+@@ -37,6 +37,7 @@ target_sources(rdaspen-si0-bl2 PRIVATE
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_scmi_system_power.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_system_power.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_ni_710ae.c"
++    "${CMAKE_CURRENT_SOURCE_DIR}/config_ras_handlers.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_ssu.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_sbistc.c"
+     )
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+index fc3bbc887..3fbf3b7b9 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
++++ b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+@@ -26,6 +26,7 @@ list(PREPEND SCP_MODULE_PATHS
+      "${CMAKE_CURRENT_LIST_DIR}/../module/si0_platform"
+      "${CMAKE_CURRENT_LIST_DIR}/../module/ros_clock"
+      "${CMAKE_CURRENT_LIST_DIR}/../module/cluster_control"
++     "${CMAKE_CURRENT_LIST_DIR}/../module/ras_handlers"
+      "${CMAKE_CURRENT_LIST_DIR}/../../module/fmu"
+      "${CMAKE_CURRENT_LIST_DIR}/../../module/test_fmu"
+      "${CMAKE_CURRENT_LIST_DIR}/../../module/ssu"
+@@ -62,6 +63,7 @@ list(APPEND SCP_MODULES
+     "ssu"
+     "cluster-control"
+     "si0-platform"
++    "ras-handlers"
+ )
+ 
+ if(SCP_ENABLE_DEBUGGER)
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c b/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c
+new file mode 100644
+index 000000000..37a77bf52
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c
+@@ -0,0 +1,156 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++ #include "si0_mmap.h"
++ #include "platform_core.h"
++
++#include <mod_ras_handlers.h>
++
++#include <fwk_element.h>
++#include <fwk_id.h>
++#include <fwk_module.h>
++
++/*
++ * These are Core Fault SPIs on SI0 that trigger
++ * with Core Fault PPI from AP
++ */
++#define CLUSTER0_FAULT_INT   324
++#define CLUSTER1_FAULT_INT   326
++#define CLUSTER2_FAULT_INT   328
++#define CLUSTER3_FAULT_INT   330
++
++/* RAS MHU Sync based constants */
++#define RAS_SYNC_FLAG                  0x2u
++#define RAS_SYNC_CHANNEL               0x0u
++#define RAS_MAX_RETRIES                100000
++
++#define CPU_RAS_ERR_RECORD_REG_ADDR(core_idx) (SI0_ATW1_CLUSTER_UTILITY_BASE + \
++                                              (core_idx * SI0_CORE_REG_UTILITY_SIZE) + \
++                                               SI0_CLUSTER_UTILITY_CORE0_RAS_REG_OFFSET)
++
++/*
++ * RAS Components
++ */
++enum ras_ip_idx {
++    CPU_CL0 =0,
++    CPU_CL1,
++    CPU_CL2,
++    CPU_CL3,
++    COMPONENT_END,
++};
++
++//Make this a formal struct with core number and the respective Err Record
++/* Cluster to Core Mapings for Interrupt configuration */
++static const unsigned int cpu_cl0_pe_ids[] = { 0, 1, 2, 3 };
++static const unsigned int cpu_cl1_pe_ids[] = { 4, 5, 6, 7 };
++static const unsigned int cpu_cl2_pe_ids[] = { 8, 9, 10, 11 };
++static const unsigned int cpu_cl3_pe_ids[] = { 12, 13, 14, 15 };
++
++static const uintptr_t error_records_cl0[] = {
++    CPU_RAS_ERR_RECORD_REG_ADDR(0),
++    CPU_RAS_ERR_RECORD_REG_ADDR(1),
++    CPU_RAS_ERR_RECORD_REG_ADDR(2),
++    CPU_RAS_ERR_RECORD_REG_ADDR(3),
++};
++
++static const uintptr_t error_records_cl1[] = {
++    CPU_RAS_ERR_RECORD_REG_ADDR(4),
++    CPU_RAS_ERR_RECORD_REG_ADDR(5),
++    CPU_RAS_ERR_RECORD_REG_ADDR(6),
++    CPU_RAS_ERR_RECORD_REG_ADDR(7),
++};
++
++static const uintptr_t error_records_cl2[] = {
++    CPU_RAS_ERR_RECORD_REG_ADDR(8),
++    CPU_RAS_ERR_RECORD_REG_ADDR(9),
++    CPU_RAS_ERR_RECORD_REG_ADDR(10),
++    CPU_RAS_ERR_RECORD_REG_ADDR(11),
++};
++
++static const uintptr_t error_records_cl3[] = {
++    CPU_RAS_ERR_RECORD_REG_ADDR(12),
++    CPU_RAS_ERR_RECORD_REG_ADDR(13),
++    CPU_RAS_ERR_RECORD_REG_ADDR(14),
++    CPU_RAS_ERR_RECORD_REG_ADDR(15),
++};
++
++static const struct fwk_element ras_config_table[] = {
++    [CPU_CL0] = {
++        .name = "Cluster0 Fault IRQ",
++        .data = &((struct mod_ras_isr_desc) {
++            .interrupt_no = CLUSTER0_FAULT_INT,
++            .ip_type  = TYPE_CPU_IP,
++            .interrupt_trigger_type = GIC_LEVEL_TRIGGER_INTR,
++            .pe_ids = cpu_cl0_pe_ids,
++            .pe_count = FWK_ARRAY_SIZE(cpu_cl3_pe_ids),
++            .err_records_base = error_records_cl0,
++            .err_record_count = FWK_ARRAY_SIZE(error_records_cl0),
++            .mhu_in_base = SI0_AP2SI0_S_MHUV3_RCV_BASE,
++            .mhu_out_base = SI0_SI02AP_S_MHUV3_SEND_BASE,
++            .mhu_channel = RAS_SYNC_CHANNEL,
++            .mhu_flag = RAS_SYNC_FLAG,
++            .mhu_poll_retries = RAS_MAX_RETRIES,
++        }),
++    },
++    [CPU_CL1] = {
++        .name = "Cluster1 Fault IRQ",
++        .data = &((struct mod_ras_isr_desc) {
++            .interrupt_no = CLUSTER1_FAULT_INT,
++            .ip_type  = TYPE_CPU_IP,
++            .interrupt_trigger_type = GIC_LEVEL_TRIGGER_INTR,
++            .pe_ids = cpu_cl1_pe_ids,
++            .pe_count = FWK_ARRAY_SIZE(cpu_cl3_pe_ids),
++            .err_records_base = error_records_cl1,
++            .err_record_count = FWK_ARRAY_SIZE(error_records_cl1),
++            .mhu_in_base = SI0_AP2SI0_S_MHUV3_RCV_BASE,
++            .mhu_out_base = SI0_SI02AP_S_MHUV3_SEND_BASE,
++            .mhu_channel = RAS_SYNC_CHANNEL,
++            .mhu_flag = RAS_SYNC_FLAG,
++            .mhu_poll_retries = RAS_MAX_RETRIES,
++        }),
++    },
++    [CPU_CL2] = {
++        .name = "Cluster2 Fault IRQ",
++        .data = &((struct mod_ras_isr_desc) {
++            .interrupt_no = CLUSTER2_FAULT_INT,
++            .ip_type  = TYPE_CPU_IP,
++            .interrupt_trigger_type = GIC_LEVEL_TRIGGER_INTR,
++            .pe_ids = cpu_cl2_pe_ids,
++            .pe_count = FWK_ARRAY_SIZE(cpu_cl3_pe_ids),
++            .err_records_base = error_records_cl2,
++            .err_record_count = FWK_ARRAY_SIZE(error_records_cl2),
++            .mhu_in_base = SI0_AP2SI0_S_MHUV3_RCV_BASE,
++            .mhu_out_base = SI0_SI02AP_S_MHUV3_SEND_BASE,
++            .mhu_channel = RAS_SYNC_CHANNEL,
++            .mhu_flag = RAS_SYNC_FLAG,
++            .mhu_poll_retries = RAS_MAX_RETRIES,
++        }),
++    },
++    [CPU_CL3] = {
++        .name = "Cluster3 Fault IRQ",
++        .data = &((struct mod_ras_isr_desc) {
++            .interrupt_no = CLUSTER3_FAULT_INT,
++            .ip_type  = TYPE_CPU_IP,
++            .interrupt_trigger_type = GIC_LEVEL_TRIGGER_INTR,
++            .pe_ids = cpu_cl3_pe_ids,
++            .pe_count = FWK_ARRAY_SIZE(cpu_cl3_pe_ids),
++            .err_records_base = error_records_cl3,
++            .err_record_count = FWK_ARRAY_SIZE(error_records_cl3),
++            .mhu_in_base = SI0_AP2SI0_S_MHUV3_RCV_BASE,
++            .mhu_out_base = SI0_SI02AP_S_MHUV3_SEND_BASE,
++            .mhu_channel = RAS_SYNC_CHANNEL,
++            .mhu_flag = RAS_SYNC_FLAG,
++            .mhu_poll_retries = RAS_MAX_RETRIES,
++        }),
++    },
++    [COMPONENT_END]={0},
++};
++
++const struct fwk_module_config config_ras_handlers = {
++    .elements = FWK_MODULE_STATIC_ELEMENTS_PTR(ras_config_table),
++};
++
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+index 7f67d2aeb..e4ffcb80f 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+@@ -127,6 +127,7 @@ static_assert(
+  * Size of SCP's view of per-cluster utility memory region.
+  */
+ #define SI0_CLUSTER_UTILITY_SIZE (0x4000000UL)
++#define SI0_CORE_REG_UTILITY_SIZE (0x100000UL)
+ 
+ /*
+  * Offsets of various blocks within cluster utility that is
+@@ -136,6 +137,7 @@ static_assert(
+ #define SI0_CLUSTER_UTILITY_CLUSTER_PPU_OFFSET     (0x1030000UL)
+ #define SI0_CLUSTER_UTILITY_CLUSTER_AE_OFFSET      (0x1050000UL)
+ #define SI0_CLUSTER_UTILITY_CORE_PPU0_OFFSET       (0x1080000UL)
++#define SI0_CLUSTER_UTILITY_CORE0_RAS_REG_OFFSET   (0x10A0000UL)
+ #define SI0_CLUSTER_UTILITY_CORE_PPU_OFFSET        (0x100000UL)
+ #define SI0_CLUSTER_UTILITY_CLUSTER_CONTROL_OFFSET (0x2000000UL)
+ 
+-- 
+2.34.1
+

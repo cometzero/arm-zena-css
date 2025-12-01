@@ -1,0 +1,137 @@
+From 9fe017d83c6a3e5b21f5a60db45a5acba9885a16 Mon Sep 17 00:00:00 2001
+From: Archish Venkatesh <Archish.Venkatesh@arm.com>
+Date: Wed, 15 Oct 2025 08:36:48 +0530
+Subject: [PATCH] mod/scmi_perf: Stop SCMI perf FCH events on debug CLI entry
+
+After entering the debug CLI, the fast channel pending
+requests are not processed anymore. Due to this,
+the event buffer is filled up resulting in a crash.
+
+Stop the SCMI fast channel (FCH) events to be put in the
+queue when the CLI is active. Enable back when CLI is
+exited.
+
+Upstream-Status: Inappropriate [Workaround until FCH event queue fix]
+
+Signed-off-by: Archish Venkatesh <archish.venkatesh@arm.com>
+---
+ debugger/include/cli.h                        |  9 ++++++-
+ debugger/src/cli/cli.c                        |  5 ++++
+ module/scmi_perf/CMakeLists.txt               |  6 ++++-
+ module/scmi_perf/src/scmi_perf_fastchannels.c | 27 ++++++++++++++-----
+ 4 files changed, 39 insertions(+), 8 deletions(-)
+
+diff --git a/debugger/include/cli.h b/debugger/include/cli.h
+index ff20f299f..96456ee24 100644
+--- a/debugger/include/cli.h
++++ b/debugger/include/cli.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2020-2021, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2020-2025, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -272,6 +272,13 @@ uint32_t cli_getline(
+  */
+ int32_t cli_strncmp(const char *s1, const char *s2, uint32_t limit);
+ 
++/*!
++ * \brief Checks if CLI has started.
++ *
++ * \retval CLI running status.
++ */
++bool is_cli_running(void);
++
+ #ifdef BUILD_HAS_DEBUGGER
+ 
+ /*!
+diff --git a/debugger/src/cli/cli.c b/debugger/src/cli/cli.c
+index ceb37dab6..5b19efda2 100644
+--- a/debugger/src/cli/cli.c
++++ b/debugger/src/cli/cli.c
+@@ -63,6 +63,11 @@ static struct fwk_slist cli_commands_list;
+ /* This array holds the common command available for all platforms */
+ extern cli_command_st cli_commands[];
+ 
++bool is_cli_running(void)
++{
++    return (CLI_RUNNING == cli_state);
++}
++
+ int cli_command_register(cli_command_st new_cmd)
+ {
+     struct fwk_slist *node = NULL;
+diff --git a/module/scmi_perf/CMakeLists.txt b/module/scmi_perf/CMakeLists.txt
+index edc459c4f..ba8f386a0 100644
+--- a/module/scmi_perf/CMakeLists.txt
++++ b/module/scmi_perf/CMakeLists.txt
+@@ -1,6 +1,6 @@
+ #
+ # Arm SCP/MCP Software
+-# Copyright (c) 2021-2024, Arm Limited and Contributors. All rights reserved.
++# Copyright (c) 2021-2025, Arm Limited and Contributors. All rights reserved.
+ #
+ # SPDX-License-Identifier: BSD-3-Clause
+ #
+@@ -43,6 +43,10 @@ target_link_libraries(${SCP_MODULE_TARGET} PRIVATE module-dvfs module-scmi
+                                                    module-timer
+                                                    module-perf-controller)
+ 
++if(SCP_ENABLE_DEBUGGER)
++    target_link_libraries(${SCP_MODULE_TARGET} PRIVATE debugger)
++endif()
++
+ if("resource-perms" IN_LIST SCP_MODULES)
+     target_link_libraries(${SCP_MODULE_TARGET} PRIVATE module-resource-perms)
+ endif()
+diff --git a/module/scmi_perf/src/scmi_perf_fastchannels.c b/module/scmi_perf/src/scmi_perf_fastchannels.c
+index fc588f4e5..f31722d5d 100644
+--- a/module/scmi_perf/src/scmi_perf_fastchannels.c
++++ b/module/scmi_perf/src/scmi_perf_fastchannels.c
+@@ -8,6 +8,9 @@
+  *      SCMI Performance FastChannels support.
+  *      This module works with the support of SCMI Performance.
+  */
++#ifdef BUILD_HAS_DEBUGGER
++#    include <cli.h>
++#endif
+ #include <internal/scmi_perf.h>
+ 
+ #include <mod_dvfs.h>
+@@ -378,13 +381,25 @@ static void fast_channel_callback(uintptr_t param)
+         .target_id = FWK_ID_MODULE(FWK_MODULE_IDX_SCMI_PERF),
+     };
+ 
+-    status = fwk_put_event(&event);
+-    if (status != FWK_SUCCESS) {
+-        FWK_LOG_DEBUG("[SCMI-PERF] Error creating FC process event.");
+-        return;
++    /*
++     * After entering the debug CLI, the fast channel pending requests
++     * are not processed anymore. Due to this, the event buffer is filled
++     * up resulting in a crash.
++     * Stop the SCMI fast channel events to be put in the queue when
++     * the CLI is active.
++     */
++#ifdef BUILD_HAS_DEBUGGER
++    if (false == is_cli_running()) {
++#endif
++        status = fwk_put_event(&event);
++        if (status != FWK_SUCCESS) {
++            FWK_LOG_DEBUG("[SCMI-PERF] Error creating FC process event.");
++            return;
++        }
++        log_and_increment_pending_req_count();
++#ifdef BUILD_HAS_DEBUGGER
+     }
+-
+-    log_and_increment_pending_req_count();
++#endif
+ }
+ 
+ static inline void load_tlimits(
+-- 
+2.43.0
+

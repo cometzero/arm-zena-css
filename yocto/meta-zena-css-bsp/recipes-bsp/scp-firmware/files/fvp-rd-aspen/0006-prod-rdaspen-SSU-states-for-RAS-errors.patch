@@ -1,0 +1,396 @@
+From cbb02af9d494ef2e90ce3ab15a1f892d3a3eea97 Mon Sep 17 00:00:00 2001
+From: Ahmed Azeem <ahmed.azeem@arm.com>
+Date: Wed, 4 Jun 2025 15:16:43 +0100
+Subject: [PATCH] prod/rdaspen: SSU states for RAS errors
+
+This introduces SSU module to the RAS handler service
+module.The SSU state needs to be configured based on
+the type of Fault encountered from the CPU.
+
+Generally for the following RAS Errors
+- CE : The SSU FSM remains Safe.
+- DE : The SSU is moved to Non Critical
+- UC : The SSU is moved to Critical state.
+
+Upstream-Status: Pending
+Signed-off-by: Ahmed Azeem <ahmed.azeem@arm.com>
+---
+ .../include/internal/ras_defines.h            |  6 ++
+ .../ras_handlers/include/mod_ras_handlers.h   |  7 +-
+ .../ras_handlers/src/mod_ras_handlers.c       | 65 +++++++++++++++++--
+ .../module/ras_handlers/test/CMakeLists.txt   |  3 +
+ .../ras_handlers/test/config_ras_defines.h    |  8 +--
+ .../module/ras_handlers/test/fwk_module_idx.h |  8 +--
+ .../test/mod_ras_handlers_unit_test.c         | 20 +++---
+ .../module/ras_handlers/test/si0_cfgd_ssu.h   | 22 +++++++
+ .../rdaspen/si0_ramfw/config_ras_handlers.c   | 16 ++---
+ 9 files changed, 120 insertions(+), 35 deletions(-)
+ create mode 100644 product/automotive-rd/rdaspen/module/ras_handlers/test/si0_cfgd_ssu.h
+
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/include/internal/ras_defines.h b/product/automotive-rd/rdaspen/module/ras_handlers/include/internal/ras_defines.h
+index c6a3916df..1d575899c 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/include/internal/ras_defines.h
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/include/internal/ras_defines.h
+@@ -15,6 +15,12 @@
+ #define MOD_NAME            "[RAS_FFH_SERVICE]"
+ #define CPU_HANDLE_MOD_NAME "[AP_RAS_CPU_INT]"
+ 
++#define ERX_STATUS_V  (1UL << 30)
++#define ERX_STATUS_UC (1UL << 29)
++#define ERX_STATUS_CE (1UL << 25)
++#define ERX_STATUS_DE (1UL << 23)
++
++
+ // clang-format off
+ struct ext_cpu_ras_cluster_regs {
+     FWK_R   uint64_t  ERRXFR;
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/include/mod_ras_handlers.h b/product/automotive-rd/rdaspen/module/ras_handlers/include/mod_ras_handlers.h
+index db7f63b1a..cfe491221 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/include/mod_ras_handlers.h
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/include/mod_ras_handlers.h
+@@ -15,6 +15,8 @@
+ #include <stdint.h>
+ #include <fwk_interrupt.h>
+ 
++#include <mod_ssu.h>
++
+ /*!
+  * \addtogroup GroupPLATFORMModule PLATFORM Product Modules
+  * \{
+@@ -51,7 +53,7 @@ struct mod_ras_isr_desc {
+     /*! Number of PEs */
+     unsigned int pe_count;
+     /*! Error Record Base Address */
+-    const uintptr_t * err_records_base;
++    const uintptr_t *err_records_base;
+     /*! Number of Error Records */
+     unsigned int err_record_count;
+     /*! MHU in and out base */
+@@ -69,6 +71,9 @@ struct mod_ras_isr_desc {
+ struct ras_context {
+     struct mod_ras_isr_desc *descriptors;
+     unsigned int desc_count;
++    struct mod_ssu_sys_register_api *ssu_sys_reg_api_ctx;
++    fwk_id_t ssu_sys_reg_id;
++    fwk_id_t element_id_ssu;
+ };
+ 
+ /*!
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c b/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c
+index 2f561c9be..d0606c073 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c
+@@ -6,6 +6,7 @@
+  */
+ 
+ #include "internal/ras_defines.h"
++#include "si0_cfgd_ssu.h"
+ 
+ #include <fwk_id.h>
+ #include <fwk_log.h>
+@@ -19,6 +20,9 @@
+ 
+ static struct ras_context ras_ctx;
+ 
++static fwk_id_t element_id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_SSU,
++    CONFIG_SSU_ELEMENT_IDX);
++
+ static void ring_ras_sync_door_bell_si2ap(
+     uintptr_t mhu_send_base,
+     uint32_t channel,
+@@ -64,6 +68,7 @@ static unsigned int find_descriptor_idx(unsigned int intr)
+ static void cpu_ras_intr_handler()
+ {
+     uint32_t intr, mhu_reply;
++    uint32_t ssu_state;
+     uint32_t retries = 0;
+     unsigned int cpu_idx = 0;
+     uint64_t erx_status;
+@@ -75,9 +80,10 @@ static void cpu_ras_intr_handler()
+     /* Find the descriptor from the Interrupt number */
+     desc_idx = find_descriptor_idx(intr);
+ 
+-    for (;cpu_idx < ras_ctx.descriptors[desc_idx].err_record_count; cpu_idx++) {
+-        reg = (struct ext_cpu_ras_cluster_regs *)
+-                      ras_ctx.descriptors[desc_idx].err_records_base[cpu_idx];
++    for (; cpu_idx < ras_ctx.descriptors[desc_idx].err_record_count;
++         cpu_idx++) {
++        reg = (struct ext_cpu_ras_cluster_regs *)ras_ctx.descriptors[desc_idx]
++                  .err_records_base[cpu_idx];
+ 
+         /* The Faulty CPU has been found in the Cluster */
+         if (reg->ERRXSTATUS != 0x0) {
+@@ -91,6 +97,8 @@ static void cpu_ras_intr_handler()
+         return;
+     }
+ 
++    erx_status = reg->ERRXSTATUS;
++
+     ring_ras_sync_door_bell_si2ap(
+         ras_ctx.descriptors[desc_idx].mhu_out_base,
+         ras_ctx.descriptors[desc_idx].mhu_channel,
+@@ -98,7 +106,6 @@ static void cpu_ras_intr_handler()
+     );
+ 
+     do {
+-
+         /* Read if Reply has been recieved */
+         mhu_reply = poll_ras_sync_doorbell_ap2si(
+             ras_ctx.descriptors[desc_idx].mhu_in_base,
+@@ -129,6 +136,30 @@ static void cpu_ras_intr_handler()
+     FWK_LOG_INFO("%s ERXSTATUS = 0x%lx",CPU_HANDLE_MOD_NAME, reg->ERRXSTATUS);
+     FWK_LOG_INFO("%s ERXMISC0 = 0x%lx", CPU_HANDLE_MOD_NAME,reg->ERRXMISC0);
+ 
++    if (erx_status & ERX_STATUS_CE) {
++        FWK_LOG_INFO("%s Fault Type = Correctable Error", CPU_HANDLE_MOD_NAME);
++    }
++
++    else if (erx_status & ERX_STATUS_DE) {
++        FWK_LOG_INFO("%s Fault Type = Deferred Error", CPU_HANDLE_MOD_NAME);
++        ras_ctx.ssu_sys_reg_api_ctx->set_sys_ctrl(
++            ras_ctx.element_id_ssu, MOD_SSU_FSM_NCE_STATE);
++        ras_ctx.ssu_sys_reg_api_ctx->get_sys_status(
++            ras_ctx.element_id_ssu, &ssu_state);
++        FWK_LOG_INFO("%s SSU State Changed to 0x%x", CPU_HANDLE_MOD_NAME,
++            ssu_state);
++    }
++
++    else {
++        FWK_LOG_INFO("%s Fault Type = Uncontainable Error", CPU_HANDLE_MOD_NAME);
++        ras_ctx.ssu_sys_reg_api_ctx->set_sys_ctrl(
++            ras_ctx.element_id_ssu, MOD_SSU_FSM_CE_STATE);
++        ras_ctx.ssu_sys_reg_api_ctx->get_sys_status(
++            ras_ctx.element_id_ssu, &ssu_state);
++        FWK_LOG_INFO("%s SSU State Changed to 0x%x", CPU_HANDLE_MOD_NAME,
++            ssu_state);
++    }
++
+     /* All Retries fail clear the respective error record */
+     if (retries==ras_ctx.descriptors[desc_idx].mhu_poll_retries) {
+         /* Clear the RAS Error record since AP didn't reply */
+@@ -195,9 +226,10 @@ static int mod_ras_handler_init(
+     }
+ 
+     /* Initialise space for descriptors */
+-    ras_ctx.descriptors = fwk_mm_calloc(element_count,
+-                                        sizeof(struct mod_ras_isr_desc));
+-    ras_ctx.desc_count = element_count;
++    ras_ctx.descriptors =
++        fwk_mm_calloc(element_count, sizeof(struct mod_ras_isr_desc));
++     ras_ctx.desc_count = element_count;
++
+     return FWK_SUCCESS;
+ }
+ 
+@@ -240,9 +272,28 @@ static int mod_ras_handler_elements_init(
+     return FWK_SUCCESS;
+ }
+ 
++static int ras_handler_bind(fwk_id_t id, unsigned int round)
++{
++    int status;
++    ras_ctx.ssu_sys_reg_id = FWK_ID_MODULE(FWK_MODULE_IDX_SSU);
++    ras_ctx.element_id_ssu = element_id;
++
++    status = fwk_module_bind(
++        ras_ctx.ssu_sys_reg_id,
++        FWK_ID_API(FWK_MODULE_IDX_SSU, MOD_SSU_SYS_API_IDX),
++        &ras_ctx.ssu_sys_reg_api_ctx);
++
++    if (status != FWK_SUCCESS) {
++        return status;
++    }
++
++    return status;
++}
++
+ const struct fwk_module module_ras_handlers = {
+     .type = FWK_MODULE_TYPE_SERVICE,
+     .init = mod_ras_handler_init,
+     .start = mod_ras_handler_start,
+     .element_init = mod_ras_handler_elements_init,
++    .bind = ras_handler_bind,
+ };
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/test/CMakeLists.txt b/product/automotive-rd/rdaspen/module/ras_handlers/test/CMakeLists.txt
+index 3292d363a..2fa8e3b07 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/test/CMakeLists.txt
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/test/CMakeLists.txt
+@@ -12,6 +12,9 @@ set(UNIT_TEST_TARGET mod_ras_handlers_unit_test)
+ set(MODULE_SRC ${PRODUCT_ROOT}/${TEST_MODULE}/src)
+ set(MODULE_INC ${PRODUCT_ROOT}/${TEST_MODULE}/include)
+ 
++list(APPEND OTHER_MODULE_INC
++        ${PRODUCT_ROOT}/automotive-rd/module/ssu/include)
++
+ set(MODULE_UT_SRC ${CMAKE_CURRENT_LIST_DIR})
+ set(MODULE_UT_INC ${CMAKE_CURRENT_LIST_DIR})
+ 
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/test/config_ras_defines.h b/product/automotive-rd/rdaspen/module/ras_handlers/test/config_ras_defines.h
+index 385847d8d..5b4520879 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/test/config_ras_defines.h
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/test/config_ras_defines.h
+@@ -14,11 +14,11 @@
+ #include <mod_ras_handlers.h>
+ #include <fwk_macros.h>
+ 
+-#define CLUSTER_X_BASE 0xDCDCDCD0
++#define CLUSTER_X_BASE                 0xDCDCDCD0
+ #define CLUSTER_ERR_REG_MOCK(core_idx) (CLUSTER_X_BASE + (0x8 * core_idx))
+ 
+-#define GIC_LEVEL  0x0
+-#define GIC_EDGE   0x2
++#define GIC_LEVEL 0x0
++#define GIC_EDGE  0x2
+ 
+ /*!
+  * \brief RAS IP indexes.
+@@ -54,7 +54,7 @@ static const unsigned int cpu_clx_pe_ids[] = { 0, 1, 2, 3 };
+ static const struct mod_ras_isr_desc valid_intr_desc[] = {
+     {
+         .interrupt_no = TEST_RAS_CLUSTERX_INTR_IDX,
+-        .ip_type  = TYPE_CPU_IP,
++        .ip_type = TYPE_CPU_IP,
+         .interrupt_trigger_type = GIC_LEVEL,
+         .pe_ids = cpu_clx_pe_ids,
+         .pe_count = FWK_ARRAY_SIZE(cpu_clx_pe_ids),
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/test/fwk_module_idx.h b/product/automotive-rd/rdaspen/module/ras_handlers/test/fwk_module_idx.h
+index 9cb6aa08b..5a8f296f2 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/test/fwk_module_idx.h
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/test/fwk_module_idx.h
+@@ -24,10 +24,10 @@ static const fwk_id_t fwk_module_id_test_module =
+     FWK_ID_MODULE_INIT(FWK_MODULE_IDX_TEST_MODULE);
+ 
+ static const fwk_id_t fwk_element_id_ras_handlers[] ={
+-    FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TEST_MODULE,0),
+-    FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TEST_MODULE,1),
+-    FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TEST_MODULE,2),
+-    FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TEST_MODULE,3),
++    FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TEST_MODULE, 0),
++    FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TEST_MODULE, 1),
++    FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TEST_MODULE, 2),
++    FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TEST_MODULE, 3),
+ };
+ 
+ 
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/test/mod_ras_handlers_unit_test.c b/product/automotive-rd/rdaspen/module/ras_handlers/test/mod_ras_handlers_unit_test.c
+index a5473948f..06fa685c3 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/test/mod_ras_handlers_unit_test.c
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/test/mod_ras_handlers_unit_test.c
+@@ -30,8 +30,7 @@ void test_ras_handlers_init(void)
+     int status;
+ 
+     /* Tests the IP count sanity */
+-    status = mod_ras_handler_init(
+-        fwk_module_id_ras_handlers, IPCOUNT, NULL);
++    status = mod_ras_handler_init(fwk_module_id_ras_handlers, IPCOUNT, NULL);
+     TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
+ }
+ 
+@@ -40,16 +39,14 @@ void test_ras_handlers_failed_init(void)
+     int status;
+ 
+     /* Tests the IP count sanity */
+-    status = mod_ras_handler_init(
+-        fwk_module_id_ras_handlers,0,NULL);
++    status = mod_ras_handler_init(fwk_module_id_ras_handlers, 0, NULL);
+     TEST_ASSERT_EQUAL(FWK_E_PARAM, status);
+ }
+ 
+ void test_ras_handlers_search_by_intr_id(void)
+ {
+     int status;
+-    status = mod_ras_handler_init(
+-        fwk_module_id_ras_handlers, IPCOUNT, NULL);
++    status = mod_ras_handler_init(fwk_module_id_ras_handlers , IPCOUNT , NULL);
+ 
+     TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
+ 
+@@ -58,13 +55,14 @@ void test_ras_handlers_search_by_intr_id(void)
+         fwk_id_t element_id = FWK_ID_ELEMENT(FWK_MODULE_IDX_TEST_MODULE, idx);
+         fwk_id_get_element_idx_ExpectAndReturn(element_id, idx);
+ 
+-        status = mod_ras_handler_elements_init(element_id, IPCOUNT,
+-            &valid_intr_desc[idx]);
+-        TEST_ASSERT_EQUAL(FWK_SUCCESS,status);
++        status = mod_ras_handler_elements_init(
++            element_id, IPCOUNT, &valid_intr_desc[idx]);
++        TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
+ 
+         unsigned fidx = find_descriptor_idx(TEST_RAS_CLUSTERX_INTR_IDX + idx);
+-        /* The result should be the same index since we are searching the same list*/
+-        TEST_ASSERT_EQUAL(idx,fidx);
++        /* The result should be the same index since we are searching the same
++         * list*/
++        TEST_ASSERT_EQUAL(idx, fidx);
+     }
+ 
+ }
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/test/si0_cfgd_ssu.h b/product/automotive-rd/rdaspen/module/ras_handlers/test/si0_cfgd_ssu.h
+new file mode 100644
+index 000000000..290505866
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/test/si0_cfgd_ssu.h
+@@ -0,0 +1,22 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     SSU module element index definitions for platform configuration.
++ */
++
++#ifndef SI0_CFGD_SSU_H
++#define SI0_CFGD_SSU_H
++
++/* For Tests */
++#define FWK_MODULE_IDX_SSU 0
++
++enum config_ssu_element_idx {
++    CONFIG_SSU_ELEMENT_IDX,
++    CONFIG_SSU_ELEMENT_IDX_COUNT,
++};
++
++#endif /* SI0_CFGD_SSU_H */
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c b/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c
+index 4627f25ee..fc2d61ebb 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c
+@@ -18,25 +18,25 @@
+  * These are Core Fault SPIs on SI0 that trigger
+  * with Core Fault PPI from AP
+  */
+-#define CLUSTER0_FAULT_INT   324
+-#define CLUSTER1_FAULT_INT   326
+-#define CLUSTER2_FAULT_INT   328
+-#define CLUSTER3_FAULT_INT   330
++#define CLUSTER0_FAULT_INT 324
++#define CLUSTER1_FAULT_INT 326
++#define CLUSTER2_FAULT_INT 328
++#define CLUSTER3_FAULT_INT 330
+ 
+ /* RAS MHU Sync based constants */
+ #define RAS_SYNC_FLAG                  0x2u
+ #define RAS_SYNC_CHANNEL               0x0u
+ #define RAS_MAX_RETRIES                100000
+ 
+-#define CPU_RAS_ERR_RECORD_REG_ADDR(core_idx) (SI0_ATW1_CLUSTER_UTILITY_BASE + \
+-                                              (core_idx * SI0_CORE_REG_UTILITY_SIZE) + \
+-                                               SI0_CLUSTER_UTILITY_CORE0_RAS_REG_OFFSET)
++#define CPU_RAS_ERR_RECORD_REG_ADDR(core_idx) \
++    (SI0_ATW1_CLUSTER_UTILITY_BASE + (core_idx * SI0_CORE_REG_UTILITY_SIZE) + \
++     SI0_CLUSTER_UTILITY_CORE0_RAS_REG_OFFSET)
+ 
+ /*
+  * RAS Components
+  */
+ enum ras_ip_idx {
+-    CPU_CL0 =0,
++    CPU_CL0 = 0,
+     CPU_CL1,
+     CPU_CL2,
+     CPU_CL3,
+-- 
+2.34.1
+

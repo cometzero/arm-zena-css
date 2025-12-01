@@ -1,0 +1,480 @@
+From 10c8d117fffaae3c7dbb635012a266b4bf6e00f6 Mon Sep 17 00:00:00 2001
+From: Maximilian Berndt <maximilian.berndt@arm.com>
+Date: Wed, 17 Sep 2025 19:11:39 +0100
+Subject: [PATCH] prod/rdaspen: Rework FMU fault handling
+
+This commit adjusts the fault handling logic in FMU module to clear
+faults leaf-first. This is necessary, because in the SI FMU design
+spec it is explicitly stated that this is the correct order to clear
+FMU faults. For this purpose the implementation of next_fault() for
+system and GIC/MHU FMU was split up into a peek-phase (discover next
+fault) and an acknowledge-phase (clear next fault). The next_fault()
+function in FMU module was adapted in such a way to do the following:
+1. Iterate through fault tree from root-to-leaf and push the discovered
+faults onto a fault-stack
+2. Pop one fault after the other from the fault-stack and clear it
+
+Upstream-Status: Pending
+
+Signed-off-by: Maximilian Berndt <maximilian.berndt@arm.com>
+---
+ .../module/fmu/include/internal/fmu_common.h  | 24 +++++-
+ .../module/fmu/src/fmu_gic_mhu.c              | 48 +++++++----
+ .../automotive-rd/module/fmu/src/fmu_system.c | 51 +++++++-----
+ .../automotive-rd/module/fmu/src/mod_fmu.c    | 79 ++++++++++++++-----
+ .../module/fmu/test/fmu_gic_mhu_unit_test.c   |  7 +-
+ .../module/fmu/test/fmu_system_unit_test.c    | 12 +--
+ .../module/fmu/test/mod_fmu_unit_test.c       | 28 ++++---
+ 7 files changed, 174 insertions(+), 75 deletions(-)
+
+diff --git a/product/automotive-rd/module/fmu/include/internal/fmu_common.h b/product/automotive-rd/module/fmu/include/internal/fmu_common.h
+index bd8504f4e..a24fc0ffa 100644
+--- a/product/automotive-rd/module/fmu/include/internal/fmu_common.h
++++ b/product/automotive-rd/module/fmu/include/internal/fmu_common.h
+@@ -26,11 +26,29 @@ struct mod_fmu_impl_api {
+     /*! Bind to other modules */
+     int (*bind)(fwk_id_t id);
+ 
+-    /*! Discover the next reported fault (required) */
+-    bool (*next_fault)(
++    /*! Discover the next reported fault (required)
++     *
++     * @param config The selected device configuration
++     * @param node_idx Index of the first node that currently has a valid fault
++     * @return false if no fault record is pending in this device, else true
++     */
++    bool (*fault_peek)(
++        const struct mod_fmu_dev_config *config,
++        unsigned int *node_idx);
++
++    /*! Clear a specific fault record and return its details (required)
++     *
++     * @param config The selected device configuration
++     * @param fault Populated with node_idx and SMID of the cleared record
++     * @param node_idx Node index (previously obtained via fault_peek())
++     * @param fault_tracked Points to false only on first call to this function,
++     *        in order to store fault of the most-childish device
++     */
++    void (*fault_ack)(
+         const struct mod_fmu_dev_config *config,
+         struct mod_fmu_fault *fault,
+-        unsigned int *next_node_idx);
++        unsigned int node_idx,
++        bool *fault_tracked);
+ 
+     /*! Inject a fault */
+     int (*inject)(
+diff --git a/product/automotive-rd/module/fmu/src/fmu_gic_mhu.c b/product/automotive-rd/module/fmu/src/fmu_gic_mhu.c
+index 2d0978959..d28833c79 100644
+--- a/product/automotive-rd/module/fmu/src/fmu_gic_mhu.c
++++ b/product/automotive-rd/module/fmu/src/fmu_gic_mhu.c
+@@ -128,46 +128,63 @@ static int fmu_device_update(
+     return fmu_device_wait_busy(config);
+ }
+ 
+-static bool next_fault(
++static bool fault_peek(
+     const struct mod_fmu_dev_config *config,
+-    struct mod_fmu_fault *fault,
+-    unsigned int *next_device_idx)
++    unsigned int *node_idx)
+ {
+     uint64_t errgsr, status;
+-    uint32_t record_id, blktype, smid;
++    uint32_t record_id;
+ 
+     fwk_assert(config != NULL);
+-    fwk_assert(fault != NULL);
+-    fwk_assert(next_device_idx != NULL);
+ 
+-    /* Determine fault record idx */
+     errgsr = fwk_mmio_read_64(config->base + FMU_FIELD_ERRGSR);
++    /* Check if there is a record */
+     if (errgsr == 0) {
+         return false;
+     }
+ 
+     record_id = fwk_math_log2(LSB_GET(errgsr));
+     status = fwk_mmio_read_64(config->base + FMU_FIELD_ERRSTATUS(record_id));
++    /* Check for spurious fault */
+     if ((status & FMU_ERRSTATUS_V_MASK) == 0) {
+         return false;
+     }
++    return true;
++}
+ 
+-    /* 2 error records per BLKTYPE, one critical and one non-critical */
+-    blktype = record_id / 2;
+-    smid = (status & FMU_ERRSTATUS_SMID_MASK) >> FMU_ERRSTATUS_SMID_SHIFT;
+-    fault->node_idx = blktype;
+-    fault->sm_idx = smid;
++static void fault_ack(
++    const struct mod_fmu_dev_config *config,
++    struct mod_fmu_fault *fault,
++    unsigned int node_idx,
++    bool *fault_tracked)
++{
++    uint64_t errgsr, status;
++    uint32_t record_id, blktype, smid;
+ 
++    fwk_assert(config != NULL);
++    fwk_assert(fault != NULL);
++    fwk_assert(fault_tracked != NULL);
++
++    errgsr = fwk_mmio_read_64(config->base + FMU_FIELD_ERRGSR);
++    record_id = fwk_math_log2(LSB_GET(errgsr));
++    status = fwk_mmio_read_64(config->base + FMU_FIELD_ERRSTATUS(record_id));
+     status &= ~FMU_ERRSTATUS_V_MASK;
+     fmu_write_64(config->base, FMU_FIELD_ERRSTATUS(record_id), status);
+     fmu_device_wait_busy(config);
+ 
++    /* 2 error records per BLKTYPE, one critical and one non-critical */
++    blktype = record_id / 2;
++    smid = (status & FMU_ERRSTATUS_SMID_MASK) >> FMU_ERRSTATUS_SMID_SHIFT;
++    if (!(*fault_tracked)) {
++        fault->node_idx = blktype;
++        fault->sm_idx = smid;
++        *fault_tracked = true;
++    }
++
+     /* Check if error buffer has overflowed and should be updated */
+     if (status & FMU_STATUS_OFX_MASK) {
+         fmu_device_update(config, record_id);
+     }
+-
+-    return true;
+ }
+ 
+ static int configure(const struct mod_fmu_config *config)
+@@ -269,7 +286,8 @@ static int set_critical(
+ struct mod_fmu_impl_api mod_fmu_gic_mhu_api = {
+     .configure = configure,
+     .bind = bind,
+-    .next_fault = next_fault,
++    .fault_peek = fault_peek,
++    .fault_ack = fault_ack,
+     .inject = inject,
+     .set_enabled = set_enabled,
+     .set_critical = set_critical,
+diff --git a/product/automotive-rd/module/fmu/src/fmu_system.c b/product/automotive-rd/module/fmu/src/fmu_system.c
+index e124298fa..4ce44dee5 100644
+--- a/product/automotive-rd/module/fmu/src/fmu_system.c
++++ b/product/automotive-rd/module/fmu/src/fmu_system.c
+@@ -93,36 +93,50 @@ static unsigned int find_active_node(const struct mod_fmu_dev_config *config)
+     return MOD_FMU_PARENT_NONE;
+ }
+ 
+-static bool next_fault(
++static bool fault_peek(
+     const struct mod_fmu_dev_config *config,
+-    struct mod_fmu_fault *fault,
+-    unsigned int *next_node_idx)
++    unsigned int *node_idx)
+ {
+-    uint32_t val;
+-    unsigned int node_idx;
++    unsigned int next_node_idx;
+ 
+     fwk_assert(config != NULL);
+-    fwk_assert(fault != NULL);
+-    fwk_assert(next_node_idx != NULL);
++    fwk_assert(node_idx != NULL);
+ 
+-    /* If current FMU has an active fault record, select and acknowledge it */
+-    node_idx = find_active_node(config);
+-    if (node_idx == MOD_FMU_PARENT_NONE) {
++    /* If current FMU has an active fault record */
++    next_node_idx = find_active_node(config);
++    if (next_node_idx == MOD_FMU_PARENT_NONE) {
+         return false;
+     }
++    *node_idx = next_node_idx;
++
++    return true;
++}
++
++static void fault_ack(
++    const struct mod_fmu_dev_config *config,
++    struct mod_fmu_fault *fault,
++    unsigned int node_idx,
++    bool *fault_tracked)
++{
++    uint32_t val;
++
++    fwk_assert(config != NULL);
++    fwk_assert(fault != NULL);
++    fwk_assert(fault_tracked != NULL);
+ 
+     /* Acknowledge the fault */
+     val = fmu_read_32(config->base, FMU_FIELD_ERRIMPDEF(node_idx));
+     val |= FMU_ERRIMPDEF_IC_MASK;
+     fmu_write_32(config->base, FMU_FIELD_ERRIMPDEF(node_idx), val);
+ 
+-    *next_node_idx = node_idx;
+-    fault->node_idx = node_idx;
+-    fault->sm_idx = (fmu_read_32(config->base, FMU_FIELD_ERR_STATUS(node_idx)) &
+-                     FMU_ERR_STATUS_IERR_MASK) >>
+-        FMU_ERR_STATUS_IERR_SHIFT;
+-
+-    return true;
++    if (!(*fault_tracked)) {
++        fault->node_idx = node_idx;
++        fault->sm_idx =
++            (fmu_read_32(config->base, FMU_FIELD_ERR_STATUS(node_idx)) &
++             FMU_ERR_STATUS_IERR_MASK) >>
++            FMU_ERR_STATUS_IERR_SHIFT;
++        *fault_tracked = true;
++    }
+ }
+ 
+ /*
+@@ -297,7 +311,8 @@ static int set_upgrade_enabled(
+ }
+ 
+ struct mod_fmu_impl_api mod_fmu_system_api = {
+-    .next_fault = next_fault,
++    .fault_peek = fault_peek,
++    .fault_ack = fault_ack,
+     .inject = inject,
+     .get_enabled = get_enabled,
+     .set_enabled = set_enabled,
+diff --git a/product/automotive-rd/module/fmu/src/mod_fmu.c b/product/automotive-rd/module/fmu/src/mod_fmu.c
+index 2739ea637..b6e4a0125 100644
+--- a/product/automotive-rd/module/fmu/src/mod_fmu.c
++++ b/product/automotive-rd/module/fmu/src/mod_fmu.c
+@@ -50,47 +50,83 @@ static unsigned int find_next_fmu(
+     return MOD_FMU_PARENT_NONE;
+ }
+ 
++/*!
++ * \brief Structure to store a discovered fault entry
++ */
++struct fault_entry {
++    uint32_t dev;
++    uint32_t node;
++};
++
+ static bool next_fault(bool critical)
+ {
+-    unsigned int notifications_sent, depth;
+-    unsigned int device_idx;
+-    unsigned int next_node_idx;
+-    const struct mod_fmu_dev_config *config;
++    const struct mod_fmu_dev_config *cfg;
+     struct mod_fmu_fault fault = { 0 };
+-    bool (*func)(
+-        const struct mod_fmu_dev_config *config,
+-        struct mod_fmu_fault *fault,
+-        unsigned int *next_node_idx);
++    bool (*peek_funct)(const struct mod_fmu_dev_config *, unsigned int *);
++    void (*ack_funct)(
++        const struct mod_fmu_dev_config *,
++        struct mod_fmu_fault *,
++        unsigned int,
++        bool *);
++    unsigned int depth = 0;
++    unsigned int dev = FMU_ROOT_IDX;
++    unsigned int node;
++    unsigned int notifications_sent;
++    struct fault_entry fault_entry_stack[FMU_MAX_TREE_DEPTH] = { 0 };
++    bool fault_tracked = false;
+ #ifdef BUILD_HAS_NOTIFICATION
+     struct mod_fmu_fault_notification_params *params;
+ #endif
+ 
+-    /* Traverse tree until no device is found for fault record */
+-    for (device_idx = FMU_ROOT_IDX, depth = 0;
+-         device_idx != MOD_FMU_PARENT_NONE;
+-         depth++) {
++    /* Traverse through the tree root-first and push fault (device + node) onto
++     * the fault stack*/
++    while (dev != MOD_FMU_PARENT_NONE) {
++        /* Check if maximum tree depth reached */
+         if (depth >= FMU_MAX_TREE_DEPTH) {
+             FWK_LOG_ERR(MOD_NAME "Maximum tree depth reached");
+             fwk_trap();
+         }
+ 
+-        config = ctx.device_config[device_idx];
+-        func = ctx.impl_apis[device_idx]->next_fault;
+-        fwk_assert(func != NULL);
+-        next_node_idx = MOD_FMU_PARENT_NONE;
+-        if (!func(config, &fault, &next_node_idx)) {
++        /* Find fault entry in this device */
++        cfg = ctx.device_config[dev];
++        peek_funct = ctx.impl_apis[dev]->fault_peek;
++        fwk_assert(peek_funct != NULL);
++
++        /* Check if errors in this FMU and stop if not */
++        if (!peek_funct(cfg, &node)) {
+             break;
+         }
+ 
+-        fault.device_idx = device_idx;
+-        device_idx = find_next_fmu(device_idx, next_node_idx);
++        /* Push next fault entry onto stack */
++        fault_entry_stack[depth++] =
++            (struct fault_entry){ .dev = dev, .node = node };
++
++        /* Get next device */
++        dev = find_next_fmu(dev, node);
+     }
+ 
+     /* Return false if no fault found at the root FMU */
+-    if (device_idx == FMU_ROOT_IDX && fault.device_idx == FMU_ROOT_IDX) {
++    if (depth == 0) {
+         return false;
+     }
+ 
++    /* Set device of fault to last discovered fault */
++    fault.device_idx = fault_entry_stack[depth - 1].dev;
++
++    /* Pop entries one by one from the fault stack and acknowledge them */
++    do {
++        depth--;
++
++        /* Pop entry */
++        cfg = ctx.device_config[fault_entry_stack[depth].dev];
++        ack_funct = ctx.impl_apis[fault_entry_stack[depth].dev]->fault_ack;
++        fwk_assert(ack_funct != NULL);
++
++        /* Acknowledge fault */
++        ack_funct(cfg, &fault, fault_entry_stack[depth].node, &fault_tracked);
++
++    } while (depth != 0);
++
+     /* Log details and raise event */
+     FWK_LOG_INFO(
+         MOD_NAME "%s fault received: Device: 0x%x, Node 0x%x, SM 0x%x",
+@@ -434,7 +470,8 @@ static int fmu_device_init(
+     ctx.device_config[element_idx] = data;
+     ctx.impl_apis[element_idx] =
+         implementation_apis[ctx.device_config[element_idx]->implementation];
+-    fwk_assert(ctx.impl_apis[element_idx]->next_fault != NULL);
++    fwk_assert(ctx.impl_apis[element_idx]->fault_peek != NULL);
++    fwk_assert(ctx.impl_apis[element_idx]->fault_ack != NULL);
+ 
+     configure = ctx.impl_apis[element_idx]->configure;
+ 
+diff --git a/product/automotive-rd/module/fmu/test/fmu_gic_mhu_unit_test.c b/product/automotive-rd/module/fmu/test/fmu_gic_mhu_unit_test.c
+index 6d71868ff..1a6ece5d4 100644
+--- a/product/automotive-rd/module/fmu/test/fmu_gic_mhu_unit_test.c
++++ b/product/automotive-rd/module/fmu/test/fmu_gic_mhu_unit_test.c
+@@ -79,7 +79,8 @@ void test_fmu_gic_next_fault_simple(void)
+         .node_idx = 1,
+         .sm_idx = 2,
+     };
+-    unsigned int next_device_idx = MOD_FMU_PARENT_NONE;
++    bool fault_tracked = false;
++    unsigned int node;
+ 
+     /* Set up FMU fault response */
+     fwk_mmio_write_64(fmu_config.base + FMU_FIELD_ERRGSR, FWK_BIT(3));
+@@ -87,10 +88,12 @@ void test_fmu_gic_next_fault_simple(void)
+         fmu_config.base + FMU_FIELD_ERRSTATUS(3),
+         (2UL << FMU_ERRSTATUS_SMID_SHIFT) | FMU_ERRSTATUS_V_MASK);
+ 
+-    exists = next_fault(&fmu_config, &fault, &next_device_idx);
++    exists = fault_peek(&fmu_config, &node);
++    fault_ack(&fmu_config, &fault, node, &fault_tracked);
+     TEST_ASSERT_TRUE(exists);
+     TEST_ASSERT_EQUAL(1, fault.node_idx);
+     TEST_ASSERT_EQUAL(2, fault.sm_idx);
++    TEST_ASSERT_TRUE(fault_tracked);
+ }
+ 
+ void test_fmu_gic_set_enabled(void)
+diff --git a/product/automotive-rd/module/fmu/test/fmu_system_unit_test.c b/product/automotive-rd/module/fmu/test/fmu_system_unit_test.c
+index 74452f999..e9a1fbf48 100644
+--- a/product/automotive-rd/module/fmu/test/fmu_system_unit_test.c
++++ b/product/automotive-rd/module/fmu/test/fmu_system_unit_test.c
+@@ -67,7 +67,8 @@ void test_fmu_system_next_fault_simple(void)
+         .node_idx = 1,
+         .sm_idx = MOD_FMU_SM_SYSTEM_INPUT_ERROR,
+     };
+-    unsigned int next_device_idx = MOD_FMU_PARENT_NONE;
++    bool fault_tracked = false;
++    unsigned int node;
+ 
+     /* Set up FMU fault response */
+     fwk_mmio_write_32((uintptr_t)fmu_reg + FMU_FIELD_ERRGSR_L(0), FWK_BIT(1));
+@@ -75,19 +76,20 @@ void test_fmu_system_next_fault_simple(void)
+         (uintptr_t)fmu_reg + FMU_FIELD_ERR_STATUS(1),
+         MOD_FMU_SM_SYSTEM_INPUT_ERROR << FMU_ERR_STATUS_IERR_SHIFT);
+ 
+-    exists = next_fault(&fmu_config, &fault, &next_device_idx);
++    exists = fault_peek(&fmu_config, &node);
++    fault_ack(&fmu_config, &fault, node, &fault_tracked);
+     TEST_ASSERT_TRUE(exists);
+     TEST_ASSERT_EQUAL(1, fault.node_idx);
+     TEST_ASSERT_EQUAL(MOD_FMU_SM_SYSTEM_INPUT_ERROR, fault.sm_idx);
++    TEST_ASSERT_TRUE(fault_tracked);
+ }
+ 
+ void test_fmu_system_next_fault_upstream(void)
+ {
+     bool exists;
+-    struct mod_fmu_fault fault = { 0 };
+-    unsigned int next_device_idx = MOD_FMU_PARENT_NONE;
++    unsigned int node;
+ 
+-    exists = next_fault(&fmu_config, &fault, &next_device_idx);
++    exists = fault_peek(&fmu_config, &node);
+     TEST_ASSERT_FALSE(exists);
+ }
+ 
+diff --git a/product/automotive-rd/module/fmu/test/mod_fmu_unit_test.c b/product/automotive-rd/module/fmu/test/mod_fmu_unit_test.c
+index 28d6a0df9..677cabf43 100644
+--- a/product/automotive-rd/module/fmu/test/mod_fmu_unit_test.c
++++ b/product/automotive-rd/module/fmu/test/mod_fmu_unit_test.c
+@@ -22,22 +22,27 @@
+ 
+ #include <mod_fmu.h>
+ 
+-static bool system_next_fault(
++static bool system_fault_peek(
+     const struct mod_fmu_dev_config *config,
+-    struct mod_fmu_fault *fault,
+-    unsigned int *next_node_idx)
++    unsigned int *node_idx)
+ {
+     static unsigned int counter = 0;
+-    bool ret = false;
+-
+     if (counter == 0) {
+-        fault->node_idx = 33;
+-        fault->sm_idx = 17;
+-        ret = true;
++        counter = 1;
++        *node_idx = 33;
++        return true;
+     }
++    return false;
++}
+ 
+-    counter++;
+-    return ret;
++static void system_fault_ack(
++    const struct mod_fmu_dev_config *config,
++    struct mod_fmu_fault *fault,
++    unsigned int node_idx,
++    bool *fault_tracked)
++{
++    fault->node_idx = 33;
++    fault->sm_idx = 17;
+ }
+ 
+ static int system_inject(
+@@ -70,7 +75,8 @@ static int system_get_threshold(
+ }
+ 
+ struct mod_fmu_impl_api mod_fmu_system_api = {
+-    .next_fault = system_next_fault,
++    .fault_peek = system_fault_peek,
++    .fault_ack = system_fault_ack,
+     .inject = system_inject,
+     .set_threshold = system_set_threshold,
+     .get_threshold = system_get_threshold,
+-- 
+2.34.1
+

@@ -1,0 +1,31 @@
+From 9bbfb8cbb2e1063f381ecd090f5d677cbf7e262e Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Thu, 11 Dec 2025 11:54:31 +0000
+Subject: [PATCH] prod/rdaspen: Align NI-710AE System Control node index with
+ specification
+
+Change the NI-710AE System Control node index from 0x11 to 0x14 to
+align with the latest specification.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ product/automotive-rd/module/test_fmu/src/mod_test_fmu.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/product/automotive-rd/module/test_fmu/src/mod_test_fmu.c b/product/automotive-rd/module/test_fmu/src/mod_test_fmu.c
+index 68fec1604..14bfc40e6 100644
+--- a/product/automotive-rd/module/test_fmu/src/mod_test_fmu.c
++++ b/product/automotive-rd/module/test_fmu/src/mod_test_fmu.c
+@@ -49,7 +49,7 @@ static fwk_id_t smb_ni710ae_fmu = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_FMU, 21);
+ #define GIC_FMU_BLOCK_TYPE_WAKE 1
+ #define MHU_FMU_BLOCK_TYPE_FMU  2
+ #define NI710AE_CLUSTER_NODE_IDX      0xb
+-#define NI710AE_SYS_CTL_NODE_IDX      0x11
++#define NI710AE_SYS_CTL_NODE_IDX      0x14
+ #define NI710AE_SMB_NODE_IDX          0x17
+ #define NI710AE_NON_CRITICAL_CR_SMID  14
+ #define NI710AE_NON_CRITICAL_UCR_SMID 13
+-- 
+2.34.1
+

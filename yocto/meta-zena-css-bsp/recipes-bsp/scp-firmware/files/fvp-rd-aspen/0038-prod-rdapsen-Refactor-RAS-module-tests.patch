@@ -1,0 +1,158 @@
+From 6ebb834ce4ad96d950d2d95826df2f20c2333386 Mon Sep 17 00:00:00 2001
+From: Ahmed Azeem <ahmed.azeem@arm.com>
+Date: Tue, 25 Nov 2025 10:06:19 +0000
+Subject: [PATCH] prod/rdapsen: Refactor RAS module tests
+
+This refactors the unit test for design update for the
+RAS module.
+
+Upstream-Status: Pending
+Signed-off-by: Ahmed Azeem <ahmed.azeem@arm.com>
+---
+ .../module/ras_handlers/test/fwk_module_idx.h |  8 ----
+ .../test/mod_ras_handlers_unit_test.c         | 44 -------------------
+ .../ras_handlers/test/si0_cfgd_transport.h    | 26 -----------
+ 3 files changed, 78 deletions(-)
+ delete mode 100644 product/automotive-rd/rdaspen/module/ras_handlers/test/si0_cfgd_transport.h
+
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/test/fwk_module_idx.h b/product/automotive-rd/rdaspen/module/ras_handlers/test/fwk_module_idx.h
+index d493a49cf..266f4ef3e 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/test/fwk_module_idx.h
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/test/fwk_module_idx.h
+@@ -14,8 +14,6 @@ enum fwk_module_idx {
+     FWK_MODULE_IDX_RAS_HANDLERS,
+     FWK_MODULE_IDX_TEST_MODULE,
+     FWK_MODULE_IDX_SSU,
+-    FWK_MODULE_IDX_TRANSPORT,
+-    FWK_MODULE_IDX_TIMER,
+     FWK_MODULE_IDX_COUNT,
+ };
+ 
+@@ -25,12 +23,6 @@ static const fwk_id_t fwk_module_id_ras_handlers =
+ static const fwk_id_t fwk_module_id_ssu =
+     FWK_ID_MODULE_INIT(FWK_MODULE_IDX_SSU);
+ 
+-static const fwk_id_t fwk_module_id_transport =
+-    FWK_ID_MODULE_INIT(FWK_MODULE_IDX_TRANSPORT);
+-
+-static const fwk_id_t fwk_module_id_timer =
+-    FWK_ID_MODULE_INIT(FWK_MODULE_IDX_TIMER);
+-
+ static const fwk_id_t fwk_module_id_test_module =
+     FWK_ID_MODULE_INIT(FWK_MODULE_IDX_TEST_MODULE);
+ 
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/test/mod_ras_handlers_unit_test.c b/product/automotive-rd/rdaspen/module/ras_handlers/test/mod_ras_handlers_unit_test.c
+index be5e4d36c..f5ba0590a 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/test/mod_ras_handlers_unit_test.c
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/test/mod_ras_handlers_unit_test.c
+@@ -14,7 +14,6 @@
+ #include UNIT_TEST_SRC
+ #include "config_ras_defines.h"
+ #include "si0_cfgd_ssu.h"
+-#include "si0_cfgd_transport.h"
+ 
+ void setUp(void)
+ {
+@@ -67,58 +66,17 @@ void test_ras_handlers_search_by_intr_id(void)
+     }
+ }
+ 
+-void test_ras_handlers_request_bind_success(void)
+-{
+-    fwk_id_get_api_idx_ExpectAnyArgsAndReturn(0);
+-    fwk_id_t signal_api_id =
+-        FWK_ID_API_INIT(FWK_MODULE_IDX_RAS_HANDLERS, MOD_RAS_API_IDX_SIGNALS);
+-
+-    const void *api_out = (void *)0x0;
+-    int status = ras_handler_bind_request(
+-        fwk_module_id_transport,
+-        fwk_module_id_ras_handlers,
+-        signal_api_id,
+-        &api_out);
+-
+-    TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
+-}
+-
+-void test_ras_handlers_request_bind_fail(void)
+-{
+-    fwk_id_get_api_idx_ExpectAnyArgsAndReturn(-1);
+-    /* Add a fake API index in this case lets consider count */
+-    fwk_id_t signal_api_id = FWK_ID_API_INIT(FWK_MODULE_IDX_RAS_HANDLERS, 1);
+-
+-    const void *api_out = (void *)0x0;
+-    int status = ras_handler_bind_request(
+-        fwk_module_id_transport,
+-        fwk_module_id_ras_handlers,
+-        signal_api_id,
+-        &api_out);
+-
+-    TEST_ASSERT_EQUAL(FWK_E_PARAM, status);
+-}
+-
+ void test_bind_all_binds_success(void)
+ {
+     struct mod_ras_config cfg = {
+         .ssu_sys_elem_id =
+             FWK_ID_ELEMENT(FWK_MODULE_IDX_SSU, CONFIG_SSU_ELEMENT_IDX),
+-        .timer_elem_id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TIMER, 0),
+-        .transport_elem_id = FWK_ID_ELEMENT_INIT(
+-            FWK_MODULE_IDX_TRANSPORT, SI0_CFGD_MOD_TRANSPORT_EIDX_RAS),
+     };
+ 
+     ras_ctx.ras_config = &cfg;
+ 
+     // Stub the type-check to always pass
+     fwk_id_is_type_ExpectAnyArgsAndReturn(true);
+-    fwk_id_is_type_ExpectAnyArgsAndReturn(true);
+-    fwk_id_is_type_ExpectAnyArgsAndReturn(true);
+-
+-    fwk_module_bind_ExpectAnyArgsAndReturn(FWK_SUCCESS);
+-
+-    fwk_module_bind_ExpectAnyArgsAndReturn(FWK_SUCCESS);
+ 
+     fwk_module_bind_ExpectAnyArgsAndReturn(FWK_SUCCESS);
+ 
+@@ -133,8 +91,6 @@ int ras_handlers_test_main(void)
+     RUN_TEST(test_ras_handlers_init);
+     RUN_TEST(test_ras_handlers_failed_init);
+     RUN_TEST(test_ras_handlers_search_by_intr_id);
+-    RUN_TEST(test_ras_handlers_request_bind_success);
+-    RUN_TEST(test_ras_handlers_request_bind_fail);
+     RUN_TEST(test_bind_all_binds_success);
+     /* TODO Request Bind and Bind functions need to be tested */
+ 
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/test/si0_cfgd_transport.h b/product/automotive-rd/rdaspen/module/ras_handlers/test/si0_cfgd_transport.h
+deleted file mode 100644
+index 9478caf0a..000000000
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/test/si0_cfgd_transport.h
++++ /dev/null
+@@ -1,26 +0,0 @@
+-/*
+- * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
+- *
+- * SPDX-License-Identifier: BSD-3-Clause
+- *
+- * Description:
+- *     Definitions for transport module configuration data in SCP
+- *     firmware.
+- */
+-
+-#ifndef SI0_CFGD_TRANSPORT_H
+-#define SI0_CFGD_TRANSPORT_H
+-
+-/* Module 'transport' element indexes */
+-enum scp_cfgd_mod_transport_element_idx {
+-    SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_RSE,
+-    SI0_CFGD_MOD_TRANSPORT_EIDX_PSCI,
+-#ifdef BUILD_HAS_SCMI_NOTIFICATIONS
+-    SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_RSE_P2A, /* SCP to RSE notification */
+-#endif
+-    SI0_CFGD_MOD_TRANSPORT_EIDX_RAS,
+-    SI0_CFGD_MOD_TRANSPORT_EIDX_COUNT,
+-};
+-
+-#endif /* SI0_CFGD_TRANSPORT_H */
+-- 
+2.34.1
+

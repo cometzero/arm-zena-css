@@ -1,0 +1,33 @@
+From a80076ea71d1d2bb9c7ffcfdaf13f6c15e7d6574 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Wed, 3 Sep 2025 20:00:59 +0100
+Subject: [PATCH] prod/rdaspen: Mark Cluster 0 shared RAM as non-buffered
+
+The shared memory region between the Application Processor and
+Safety Island Cluster 0 is currently set for buffered access,
+which prevents the Application Processor from observing updates made
+by the Safety Island. Set this region as non-buffered to ensure
+data coherency between the two domains.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ product/automotive-rd/rdaspen/si0_ramfw/config_armv8r_mpu.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_armv8r_mpu.c b/product/automotive-rd/rdaspen/si0_ramfw/config_armv8r_mpu.c
+index 434b25a98..49ce81cca 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_armv8r_mpu.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_armv8r_mpu.c
+@@ -80,7 +80,7 @@ static struct mod_armv8r_mpu_region mem_regions[] = {
+       .prlar = PRLAR_VALUE(
+           SI0_ATW_MEM_BASE + SI0_ATW_MEM_SIZE - 1,
+           PRLAR_NS_SECURE,
+-          MPU_ATTR_0,
++          MPU_ATTR_2,
+           PRLAR_EN_ENABLED) },
+     { .prbar = PRBAR_VALUE(
+           SI0_MHU_BASE,
+-- 
+2.43.0
+

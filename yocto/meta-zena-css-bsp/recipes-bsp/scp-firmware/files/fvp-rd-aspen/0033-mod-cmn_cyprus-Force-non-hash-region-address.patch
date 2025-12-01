@@ -1,0 +1,50 @@
+From 7b46120b7599d59bafd576756639a91ac9f9ff99 Mon Sep 17 00:00:00 2001
+From: Peter Hoyes <peter.hoyes@arm.com>
+Date: Wed, 3 Sep 2025 14:18:24 +0100
+Subject: [PATCH] mod/cmn_cyprus: Force non-hash region address
+
+Force the region size calculation to use the start address directly
+(masked) without dividing by the min size. (Not sure why this isn't
+working as expected)
+
+Also apply a bit-mask to the end address as the lower bits are
+meaningful in regions 2-63.
+
+TODO: Figure out how this calculation is meant to work. Maybe this never
+worked as all the example configurations have a start address of zero
+for the non-hash regions?
+
+Upstream-Status: Inappropriate [Proper upstream solution required]
+Signed-off-by: Peter Hoyes <peter.hoyes@arm.com>
+---
+ module/cmn_cyprus/src/cmn_cyprus_hns_reg.c | 8 +++-----
+ 1 file changed, 3 insertions(+), 5 deletions(-)
+
+diff --git a/module/cmn_cyprus/src/cmn_cyprus_hns_reg.c b/module/cmn_cyprus/src/cmn_cyprus_hns_reg.c
+index a88505574..875258f2a 100644
+--- a/module/cmn_cyprus/src/cmn_cyprus_hns_reg.c
++++ b/module/cmn_cyprus/src/cmn_cyprus_hns_reg.c
+@@ -261,17 +261,15 @@ void hns_configure_non_hashed_region_addr_range(
+     /* Configure non-hashed region based on address range comparison mode */
+     if (hnsam_range_comp_en_mode) {
+         /* Configure end address of the region */
+-        base_reg |= (base / hns_ctx.min_region_size)
+-            << HNS_SAM_MEMREGION_BASE_POS;
+-        end_reg |= (base + size - 1);
++        base_reg |= base & FWK_GEN_MASK_64(51, 20);
++        end_reg |= (base + size - 1) & FWK_GEN_MASK_64(51, 20);
+     } else {
+         /* Configure region size */
+         base_reg |= sam_encode_region_size(size, hns_ctx.min_region_size)
+             << HNS_SAM_MEMREGION_SIZE_POS;
+ 
+         /* Configure region base */
+-        end_reg |= (base / hns_ctx.min_region_size)
+-            << HNS_SAM_MEMREGION_BASE_POS;
++        base_reg |= base & FWK_GEN_MASK_64(51, 20);
+     }
+ 
+     if (non_hashed_region_idx < 2) {
+-- 
+2.43.0
+

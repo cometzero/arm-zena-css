@@ -1,0 +1,289 @@
+From 3f04e6799bf93f45f4e9c03161d7f57d9d4376eb Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Thu, 6 Nov 2025 10:53:15 +0000
+Subject: [PATCH] prod/automoive-rd: GIC multiview module improvements
+
+When the GIC multiview module configures an ATU-mapped GIC across
+the CMN, performing this setup from the element_init function fails
+because the CMN is not yet initialized (its configuration happens
+in the CMN start function).
+
+However, the Safety Island’s GIC itself is initialized in the GIC
+module’s init function.
+
+To address this, introduce a delayed flag that defers multiview
+configuration until the CMN start phase.
+
+Additionally, remove the redistributor wake-up step, as this is
+handled later by the GIC module itself.
+
+Also fix the doxygen comments in the header file of the module
+by removing the brief prefix as it is not appropriate to use
+for the elements of structures and enums.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../include/mod_gicx00_multiview.h            |  31 ++---
+ .../src/mod_gicx00_multiview.c                | 106 ++++++++++++------
+ .../si0_ramfw/config_gicx00_multiview.c       |   5 +-
+ 3 files changed, 90 insertions(+), 52 deletions(-)
+
+diff --git a/product/automotive-rd/module/gicx00_multiview/include/mod_gicx00_multiview.h b/product/automotive-rd/module/gicx00_multiview/include/mod_gicx00_multiview.h
+index 52f80ce86..c1e4576ad 100644
+--- a/product/automotive-rd/module/gicx00_multiview/include/mod_gicx00_multiview.h
++++ b/product/automotive-rd/module/gicx00_multiview/include/mod_gicx00_multiview.h
+@@ -8,6 +8,7 @@
+ #ifndef MOD_GICX00_MULTIVIEW_H
+ #define MOD_GICX00_MULTIVIEW_H
+ 
++#include <stdbool.h>
+ #include <stdint.h>
+ 
+ /*!
+@@ -20,15 +21,15 @@
+  * \brief Enumeration of the GIC views
+  */
+ enum mod_gicx00_multiview_view {
+-    /*! \brief View 0 */
++    /*! View 0 */
+     MOD_GICX00_MULTIVIEW_VIEW_0,
+-    /*! \brief View 1 */
++    /*! View 1 */
+     MOD_GICX00_MULTIVIEW_VIEW_1,
+-    /*! \brief View 2 */
++    /*! View 2 */
+     MOD_GICX00_MULTIVIEW_VIEW_2,
+-    /*! \brief View 3 */
++    /*! View 3 */
+     MOD_GICX00_MULTIVIEW_VIEW_3,
+-    /*! \brief View count */
++    /*! View count */
+     MOD_GICX00_MULTIVIEW_VIEW_COUNT,
+ };
+ 
+@@ -36,9 +37,9 @@ enum mod_gicx00_multiview_view {
+  * \brief Structure for GIC Multiple View PE to View mapping
+  */
+ struct mod_gicx00_multiview_redistributor_map {
+-    /*! \brief View 0 GIC redistributor base address */
++    /*! View 0 GIC redistributor base address */
+     uintptr_t gicr_base;
+-    /*! \brief View number */
++    /*! View number */
+     enum mod_gicx00_multiview_view view;
+ };
+ 
+@@ -46,9 +47,9 @@ struct mod_gicx00_multiview_redistributor_map {
+  * \brief Structure for GIC Multiple View SPI to View mapping
+  */
+ struct mod_gicx00_multiview_spi_map {
+-    /*! \brief SPI interrupt ID */
++    /*! SPI interrupt ID */
+     uint16_t spi;
+-    /*! \brief View number */
++    /*! View number */
+     enum mod_gicx00_multiview_view view;
+ };
+ 
+@@ -56,16 +57,18 @@ struct mod_gicx00_multiview_spi_map {
+  * \brief Structure for GIC multiple view device
+  */
+ struct mod_gicx00_multiview_config {
+-    /*! \brief View 0 GIC distributor base address */
++    /*! View 0 GIC distributor base address */
+     uintptr_t gicd_base;
+-    /*! \brief Map of view 0 redistributors to view numbers */
++    /*! Map of view 0 redistributors to view numbers */
+     const struct mod_gicx00_multiview_redistributor_map *redistributor_map;
+-    /*! \brief Number of redistributors */
++    /*! Number of redistributors */
+     unsigned int redistributor_map_count;
+-    /*! \brief Map of interrupt IDs to view numbers */
++    /*! Map of interrupt IDs to view numbers */
+     const struct mod_gicx00_multiview_spi_map *spi_map;
+-    /*! \brief Length of interrupt map */
++    /*! Length of interrupt map */
+     unsigned int spi_map_count;
++    /*! Whether to do the initialization during element_init */
++    bool delayed;
+ };
+ 
+ /*!
+diff --git a/product/automotive-rd/module/gicx00_multiview/src/mod_gicx00_multiview.c b/product/automotive-rd/module/gicx00_multiview/src/mod_gicx00_multiview.c
+index b0ba7910f..aa2a99399 100644
+--- a/product/automotive-rd/module/gicx00_multiview/src/mod_gicx00_multiview.c
++++ b/product/automotive-rd/module/gicx00_multiview/src/mod_gicx00_multiview.c
+@@ -33,18 +33,10 @@ static int assign_redistributor_to_view(uintptr_t gicr_base, uint8_t view)
+         reg = fwk_mmio_read_32(gicr_base + GICR_PWRR);
+     } while ((reg & GICR_PWRR_RDPD) != 0);
+ 
+-    /* Wake up redistributor */
+-    reg = fwk_mmio_read_32(gicr_base + GICR_WAKER);
+-    reg &= ~GICR_WAKER_PROCESSOR_SLEEP;
+-    fwk_mmio_write_32(gicr_base + GICR_WAKER, reg);
+-    do {
+-        reg = fwk_mmio_read_32(gicr_base + GICR_WAKER);
+-    } while (reg & GICR_WAKER_CHILDREN_ASLEEP);
+-
+     /* Update MPID corresponding GICR_VIEWR to view-id */
+     fwk_mmio_write_32(gicr_base + GICR_VIEWR, view);
+ 
+-    return 0;
++    return FWK_SUCCESS;
+ }
+ 
+ static int assign_spi_to_view(
+@@ -120,45 +112,25 @@ static int configure_multiview_spi(
+     return FWK_SUCCESS;
+ }
+ 
+-static int gicx00_multiview_init(
+-    fwk_id_t module_id,
+-    unsigned int element_count,
+-    const void *data)
+-{
+-    if (element_count == 0U) {
+-        /* No element to configure */
+-        return FWK_E_PARAM;
+-    }
+-
+-    fwk_assert(data == NULL);
+-
+-    return FWK_SUCCESS;
+-}
+-
+-static int gicx00_multiview_element_init(
+-    fwk_id_t module_id,
+-    unsigned int element_count,
+-    const void *data)
++static int configure_multiview(
++    fwk_id_t element_id,
++    const struct mod_gicx00_multiview_config *config)
+ {
+-    const struct mod_gicx00_multiview_config *config;
+     int status;
+ 
+-    if (data == NULL)
+-        return FWK_E_PARAM;
+-
+-    config = data;
++    fwk_assert(config != NULL);
+ 
+     /* Verify multiview support. If unsupported, skip remaining
+      * configuration steps and exit silently with a warning.
+      */
+     status = check_multiview_support(config);
+     if (status == FWK_E_SUPPORT) {
+-        FWK_LOG_WARN(MOD_NAME
+-                     "GIC-multiview does not support in curremt HW variant\n");
++        FWK_LOG_WARN(
++            MOD_NAME "%s GIC-multiview is not supported in current HW variant",
++            fwk_module_get_element_name(element_id));
+         return FWK_SUCCESS;
+     }
+ 
+-    /* Perform multiview configuration */
+     status = configure_multiview_redistributors(config);
+     if (status != FWK_SUCCESS) {
+         return status;
+@@ -181,12 +153,74 @@ static int gicx00_multiview_element_init(
+         GICD_CTLR_ENABLE_GROUP_0 | GICD_CTLR_ENABLE_GROUP_1NS |
+             GICD_CTLR_ENABLE_GROUP_1S);
+ 
++    FWK_LOG_INFO(
++        MOD_NAME "%s GIC-multiview configured successfully",
++        fwk_module_get_element_name(element_id));
++
++    return FWK_SUCCESS;
++}
++
++static int gicx00_multiview_init(
++    fwk_id_t module_id,
++    unsigned int element_count,
++    const void *data)
++{
++    if (element_count == 0U) {
++        /* No element to configure */
++        return FWK_E_PARAM;
++    }
++
++    fwk_assert(data == NULL);
++
+     return FWK_SUCCESS;
+ }
+ 
++static int gicx00_multiview_element_init(
++    fwk_id_t element_id,
++    unsigned int element_count,
++    const void *data)
++{
++    const struct mod_gicx00_multiview_config *config;
++
++    if (data == NULL)
++        return FWK_E_PARAM;
++
++    config = data;
++
++    /* Check if the element depends on other parts of the platform being
++     * initialized */
++    if (config->delayed) {
++        return FWK_SUCCESS;
++    }
++
++    /* Perform multiview configuration */
++    return configure_multiview(element_id, config);
++}
++
++static int gicx00_multiview_start(fwk_id_t id)
++{
++    const struct mod_gicx00_multiview_config *config;
++
++    if (fwk_id_is_type(id, FWK_ID_TYPE_MODULE)) {
++        return FWK_SUCCESS;
++    }
++
++    config = fwk_module_get_data(id);
++
++    fwk_assert(config != NULL);
++
++    if (!config->delayed) {
++        return FWK_SUCCESS;
++    }
++
++    /* Perform multiview configuration */
++    return configure_multiview(id, config);
++}
++
+ /* Module description */
+ const struct fwk_module module_gicx00_multiview = {
+     .type = FWK_MODULE_TYPE_DRIVER,
+     .init = gicx00_multiview_init,
+     .element_init = gicx00_multiview_element_init,
++    .start = gicx00_multiview_start,
+ };
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+index 2bf27b51b..cea095cfb 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+@@ -46,14 +46,15 @@ static const struct mod_gicx00_multiview_spi_map spi_map[] = {
+ const struct fwk_module_config config_gicx00_multiview = {
+     .elements = FWK_MODULE_STATIC_ELEMENTS({
+         [0] = {
+-            .name = "si-gic",
++            .name = "SI",
+             .data =
+                 &(struct mod_gicx00_multiview_config){
+                     .gicd_base = SI0_GICD_BASE_VIEW0,
+                     .redistributor_map = redistributor_map,
+                     .redistributor_map_count = FWK_ARRAY_SIZE(redistributor_map),
+                     .spi_map = spi_map,
+-                    .spi_map_count = FWK_ARRAY_SIZE(spi_map)
++                    .spi_map_count = FWK_ARRAY_SIZE(spi_map),
++                    .delayed = false,
+                 },
+         },
+         [1] = { 0 },
+-- 
+2.34.1
+

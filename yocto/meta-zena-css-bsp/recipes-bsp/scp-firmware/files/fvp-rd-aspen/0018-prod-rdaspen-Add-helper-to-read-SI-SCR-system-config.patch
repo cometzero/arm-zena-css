@@ -1,0 +1,60 @@
+From e67bc2f3ad1beae77f2251f943145fb40f255956 Mon Sep 17 00:00:00 2001
+From: Divin Raj <divin.raj@arm.com>
+Date: Thu, 11 Sep 2025 10:15:54 +0100
+Subject: [PATCH] prod/rdaspen: Add helper to read SI SCR system config info
+
+Add a helper to read the SYSTEM_CFG field from the Safety Island SCR
+and expose a check for Safety Island Cluster 1 (CL1) presence. This
+can be used to conditionally enable CL1-dependent components.
+
+Upstream-Status: Pending
+
+Signed-off-by: Divin Raj <divin.raj@arm.com>
+---
+ .../rdaspen/si0_ramfw/include/si_scr_info.h   | 34 +++++++++++++++++++
+ 1 file changed, 34 insertions(+)
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/include/si_scr_info.h
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si_scr_info.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si_scr_info.h
+new file mode 100644
+index 000000000..48ee4d36c
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si_scr_info.h
+@@ -0,0 +1,34 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Safety Island (SI) System Control Space information used to check
++ *     SI-related configuration details.
++ */
++
++#ifndef SI_SCR_INFO_H
++#define SI_SCR_INFO_H
++
++#include <fwk_mmio.h>
++
++#include <stdbool.h>
++#include <stdint.h>
++
++#define SI_SCR_BASE                    0x2A6B0000
++#define SI_SCR_SIZE                    0x10000
++#define SI_SCR_SYSTEM_CFG_OFFSET       0x70
++#define SI_SYSTEM_CFG_CL1_PRESENT_BIT  0U
++#define SI_SYSTEM_CFG_CL1_PRESENT_MASK (1U << SI_SYSTEM_CFG_CL1_PRESENT_BIT)
++
++static inline bool si_cl1_present(void)
++{
++    const uintptr_t addr = (uintptr_t)(SI_SCR_BASE + SI_SCR_SYSTEM_CFG_OFFSET);
++    const uint32_t v = fwk_mmio_read_32(addr);
++
++    return (v & SI_SYSTEM_CFG_CL1_PRESENT_MASK) != 0u;
++}
++
++#endif /* SI_SCR_INFO_H */
+-- 
+2.34.1
+

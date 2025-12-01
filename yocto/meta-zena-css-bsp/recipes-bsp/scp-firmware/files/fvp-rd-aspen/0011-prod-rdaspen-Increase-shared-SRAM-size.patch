@@ -1,0 +1,35 @@
+From 119e137d16ba5171a2614ad00a1329ff8a087256 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Tue, 29 Apr 2025 14:23:15 +0100
+Subject: [PATCH] prod/rdaspen: Increase shared SRAM size
+
+Increase the size of shared SRAM between the primary compute
+and Safety Island to 8KB to accommodate the memory required for
+the SCMI PFDI monitor communication where each core requires
+at least 32 bytes.
+
+Note: The extra 4KB are not fully utilized at the moment, but the
+region needs to be 4KB aligned to meet memory mapping constraints.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+index f4396c9a6..977d84fa8 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+@@ -146,7 +146,7 @@ static_assert(
+ /* Secure Shared memory between AP and SI0 */
+ #define SI0_AP_PERIPHERAL_SRAM_SHARED_SECURE_BASE \
+     (SI0_ATW6_AP_PERIPHERAL_SRAM_BASE)
+-#define SI0_AP_PERIPHERAL_SRAM_SHARED_SECURE_SIZE (4 * FWK_KIB)
++#define SI0_AP_PERIPHERAL_SRAM_SHARED_SECURE_SIZE (8 * FWK_KIB)
+ 
+ /*
+  * SDS Memory Region inside Secure AP Peripheral SRAM that is shared between
+-- 
+2.34.1
+

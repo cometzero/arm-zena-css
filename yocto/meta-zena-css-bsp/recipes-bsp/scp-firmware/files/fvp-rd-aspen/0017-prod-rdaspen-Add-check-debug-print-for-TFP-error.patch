@@ -1,0 +1,171 @@
+From 1093ca8c5f846d531b7d1180af37d97a356af40f Mon Sep 17 00:00:00 2001
+From: Akshay Godase <Akshay.Godase@arm.com>
+Date: Wed, 10 Sep 2025 16:34:00 +0530
+Subject: [PATCH] prod/rdaspen: Add check & debug print for TFP error
+
+Adds check in ras error handler to confirm if error
+is raised by transient fault protection safety mechanism.
+If confirmed, adds a debug print to mention along with source
+of error.
+
+Upstream-Status: Pending
+Signed-off-by: Akshay Godase <Akshay.Godase@arm.com>
+---
+ .../include/internal/ras_defines.h            |  9 +++++
+ .../ras_handlers/src/mod_ras_handlers.c       | 36 +++++++++++++++++++
+ .../ras_handlers/test/config_ras_defines.h    |  1 -
+ .../module/ras_handlers/test/fwk_module_idx.h |  1 -
+ .../test/mod_ras_handlers_unit_test.c         |  5 +--
+ .../rdaspen/si0_ramfw/config_ras_handlers.c   |  4 +--
+ 6 files changed, 48 insertions(+), 8 deletions(-)
+
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/include/internal/ras_defines.h b/product/automotive-rd/rdaspen/module/ras_handlers/include/internal/ras_defines.h
+index 08e14fdd6..2d707e00e 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/include/internal/ras_defines.h
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/include/internal/ras_defines.h
+@@ -21,6 +21,15 @@
+ #define ERX_STATUS_CE (1UL << 25)
+ #define ERX_STATUS_DE (1UL << 23)
+ 
++/* RAS Error status register IERR value */
++#define ERX_STATUS_IERR(err_status) (((err_status) >> 8UL) & 0x1FUL)
++/* RAS Error status register SERR value */
++#define ERX_STATUS_SERR(err_status) ((err_status)&0x1FUL)
++
++#define TFP_ERROR_SERR          (0x1AUL)
++#define TFP_ERROR_STRING_OFFSET (0x4UL)
++#define TFP_ERROR_SOURCES_COUNT (0xDUL)
++
+ // clang-format off
+ struct ext_cpu_ras_cluster_regs {
+     FWK_R   uint64_t  ERRXFR;
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c b/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c
+index 8628c27a6..5c99c25dc 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c
+@@ -20,6 +20,39 @@
+ 
+ static struct ras_context ras_ctx;
+ 
++/* Flop parity Error strings */
++static const char *tfp_error_strings[TFP_ERROR_SOURCES_COUNT] = {
++    "DSIDE",     "VECTOR_UNIT", "MMU",        "LEVEL_2", "GIC_CPU_INTERFACE",
++    "DBG_TRACE", "ISIDE",       "DECODE",     "RENAME",  "COMMIT",
++    "ISSUE",     "IEXECUTE",    "AXIS_BRIDGE"
++};
++
++/* Check if the TFP error source value is within valid range */
++static inline bool is_valid_tfp_ierr(uint64_t tfp_source)
++{
++    return (
++        (tfp_source >= TFP_ERROR_STRING_OFFSET) &&
++        (tfp_source < TFP_ERROR_SOURCES_COUNT + TFP_ERROR_STRING_OFFSET));
++}
++
++static void check_tfp_error(uint64_t err_status)
++{
++    /* Check if the error status indicates a Transient Fault error */
++    if ((err_status & ERX_STATUS_V) &&
++        (ERX_STATUS_SERR(err_status) == TFP_ERROR_SERR)) {
++        /* Check if source of TFP is valid */
++        if (!is_valid_tfp_ierr(ERX_STATUS_IERR(err_status))) {
++            FWK_LOG_WARN("AP detected TFP Error : Unknown");
++        } else {
++            /* Prints the TFP error source */
++            FWK_LOG_WARN(
++                "AP detected TFP Error : %s",
++                tfp_error_strings
++                    [ERX_STATUS_IERR(err_status) - TFP_ERROR_STRING_OFFSET]);
++        }
++    }
++}
++
+ /* Utility function to check if AP doorbell is rung */
+ static bool is_ap_doorbell_rung(void *unused)
+ {
+@@ -129,6 +162,9 @@ static void cpu_ras_intr_handler()
+             ras_ctx.ras_config->ssu_sys_elem_id, MOD_SSU_FSM_CE_STATE);
+     }
+ 
++    /* Check if Transient fault */
++    check_tfp_error(erx_status);
++
+     status = ras_ctx.timer_api->wait(
+         ras_ctx.ras_config->timer_elem_id,
+         ras_ctx.ras_config->ras_sync_wait_us,
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/test/config_ras_defines.h b/product/automotive-rd/rdaspen/module/ras_handlers/test/config_ras_defines.h
+index 49a175c36..8bb39ae8f 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/test/config_ras_defines.h
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/test/config_ras_defines.h
+@@ -64,5 +64,4 @@ static const struct mod_ras_isr_desc valid_intr_desc[] = {
+     },
+ };
+ 
+-
+ #endif /* CONFIG_RAS_DEFINES_H */
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/test/fwk_module_idx.h b/product/automotive-rd/rdaspen/module/ras_handlers/test/fwk_module_idx.h
+index e2db63758..d493a49cf 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/test/fwk_module_idx.h
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/test/fwk_module_idx.h
+@@ -41,5 +41,4 @@ static const fwk_id_t fwk_element_id_ras_handlers[] = {
+     FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TEST_MODULE, 3),
+ };
+ 
+-
+ #endif /* TEST_FWK_MODULE_MODULE_IDX_H */
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/test/mod_ras_handlers_unit_test.c b/product/automotive-rd/rdaspen/module/ras_handlers/test/mod_ras_handlers_unit_test.c
+index 0ecb5c95a..be5e4d36c 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/test/mod_ras_handlers_unit_test.c
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/test/mod_ras_handlers_unit_test.c
+@@ -13,7 +13,6 @@
+ #include <fwk_module_idx.h>
+ #include UNIT_TEST_SRC
+ #include "config_ras_defines.h"
+-
+ #include "si0_cfgd_ssu.h"
+ #include "si0_cfgd_transport.h"
+ 
+@@ -48,7 +47,7 @@ void test_ras_handlers_failed_init(void)
+ void test_ras_handlers_search_by_intr_id(void)
+ {
+     int status;
+-    status = mod_ras_handler_init(fwk_module_id_ras_handlers, IPCOUNT , NULL);
++    status = mod_ras_handler_init(fwk_module_id_ras_handlers, IPCOUNT, NULL);
+ 
+     TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
+ 
+@@ -66,7 +65,6 @@ void test_ras_handlers_search_by_intr_id(void)
+          * list*/
+         TEST_ASSERT_EQUAL(idx, fidx);
+     }
+-
+ }
+ 
+ void test_ras_handlers_request_bind_success(void)
+@@ -124,7 +122,6 @@ void test_bind_all_binds_success(void)
+ 
+     fwk_module_bind_ExpectAnyArgsAndReturn(FWK_SUCCESS);
+ 
+-
+     int result = ras_handler_bind(fwk_module_id_ras_handlers, 0);
+     TEST_ASSERT_EQUAL(FWK_SUCCESS, result);
+ }
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c b/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c
+index d4f396978..ae6b14dcc 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c
+@@ -5,9 +5,9 @@
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+ 
+-#include "si0_mmap.h"
+-#include "si0_cfgd_transport.h"
+ #include "si0_cfgd_ssu.h"
++#include "si0_cfgd_transport.h"
++#include "si0_mmap.h"
+ 
+ #include <mod_ras_handlers.h>
+ 
+-- 
+2.34.1
+

@@ -1,0 +1,353 @@
+From e98c37e08c4bc64c4850edd460a711cd71556fd8 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Tue, 1 Jul 2025 13:51:15 +0100
+Subject: [PATCH] prod/rdaspen: Add PFDI monitor module unit tests
+
+Add a basic unit test to validate the PFDI monitor module
+APIs and its state machine.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../module/pfdi_monitor/test/CMakeLists.txt   |  24 +++
+ .../pfdi_monitor/test/config_pfdi_monitor.h   |  49 +++++
+ .../module/pfdi_monitor/test/fwk_module_idx.h |  29 +++
+ .../test/mod_pfdi_monitor_unit_test.c         | 190 ++++++++++++++++++
+ product/test/CMakeLists.txt                   |   1 +
+ 5 files changed, 293 insertions(+)
+ create mode 100644 product/automotive-rd/rdaspen/module/pfdi_monitor/test/CMakeLists.txt
+ create mode 100644 product/automotive-rd/rdaspen/module/pfdi_monitor/test/config_pfdi_monitor.h
+ create mode 100644 product/automotive-rd/rdaspen/module/pfdi_monitor/test/fwk_module_idx.h
+ create mode 100644 product/automotive-rd/rdaspen/module/pfdi_monitor/test/mod_pfdi_monitor_unit_test.c
+
+diff --git a/product/automotive-rd/rdaspen/module/pfdi_monitor/test/CMakeLists.txt b/product/automotive-rd/rdaspen/module/pfdi_monitor/test/CMakeLists.txt
+new file mode 100644
+index 000000000..3928d8014
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/pfdi_monitor/test/CMakeLists.txt
+@@ -0,0 +1,24 @@
++#
++# Arm SCP/MCP Software
++# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++
++set(TEST_SRC mod_pfdi_monitor)
++set(TEST_FILE mod_pfdi_monitor)
++
++set(UNIT_TEST_TARGET mod_pfdi_monitor_unit_test)
++
++list(APPEND OTHER_MODULE_INC ${MODULE_ROOT}/timer/include)
++
++set(MODULE_SRC ${PRODUCT_ROOT}/${TEST_MODULE}/src)
++set(MODULE_INC ${PRODUCT_ROOT}/${TEST_MODULE}/include)
++
++set(MODULE_UT_SRC ${CMAKE_CURRENT_LIST_DIR})
++set(MODULE_UT_INC ${CMAKE_CURRENT_LIST_DIR})
++
++list(APPEND MOCK_REPLACEMENTS fwk_id)
++list(APPEND MOCK_REPLACEMENTS fwk_module)
++
++include(${SCP_ROOT}/unit_test/module_common.cmake)
+diff --git a/product/automotive-rd/rdaspen/module/pfdi_monitor/test/config_pfdi_monitor.h b/product/automotive-rd/rdaspen/module/pfdi_monitor/test/config_pfdi_monitor.h
+new file mode 100644
+index 000000000..0604cd264
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/pfdi_monitor/test/config_pfdi_monitor.h
+@@ -0,0 +1,49 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Configuration data for module 'pfdi_monitor'.
++ */
++
++#include <mod_pfdi_monitor.h>
++
++#include <fwk_id.h>
++#include <fwk_module.h>
++#include <fwk_module_idx.h>
++
++#define SI0_SI0_TIMER_ALARM_ELEMENT_IDX  0
++#define SI0_PFDI_MONITOR_ALARM_IDX_CORE0 0
++#define SI0_PFDI_MONITOR_ALARM_IDX_CORE1 1
++
++#define PFDI_OOR_PERIOD_US  5000000UL
++#define PFDI_BOOT_PERIOD_US 50000000UL
++#define PFDI_ONL_PERIOD_US  100000UL
++
++enum si0_mod_pfdi_monitor_element_idx {
++    SI0_MOD_PFDI_MONITOR_EIDX_CORE_0,
++    SI0_MOD_PFDI_MONITOR_EIDX_CORE_1,
++    SI0_MOD_PFDI_MONITOR_EIDX_COUNT,
++};
++
++#define PFDI_MONITOR_CORE(core) \
++    { \
++        .name = "Core " #core, \
++        .data = &((const struct mod_pfdi_monitor_core_config){ \
++            .alarm_id = FWK_ID_SUB_ELEMENT_INIT( \
++                FWK_MODULE_IDX_TIMER, \
++                SI0_SI0_TIMER_ALARM_ELEMENT_IDX, \
++                SI0_PFDI_MONITOR_ALARM_IDX_CORE##core), \
++            .oor_pfdi_period_us = PFDI_OOR_PERIOD_US, \
++            .onl_pfdi_period_us = PFDI_ONL_PERIOD_US, \
++            .boot_timeout_us = PFDI_BOOT_PERIOD_US, \
++        }), \
++    }
++
++struct fwk_element element_table[] = {
++    [SI0_MOD_PFDI_MONITOR_EIDX_CORE_0] = PFDI_MONITOR_CORE(0),
++    [SI0_MOD_PFDI_MONITOR_EIDX_CORE_1] = PFDI_MONITOR_CORE(1),
++    [SI0_MOD_PFDI_MONITOR_EIDX_COUNT] = { 0 },
++};
+diff --git a/product/automotive-rd/rdaspen/module/pfdi_monitor/test/fwk_module_idx.h b/product/automotive-rd/rdaspen/module/pfdi_monitor/test/fwk_module_idx.h
+new file mode 100644
+index 000000000..062510776
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/pfdi_monitor/test/fwk_module_idx.h
+@@ -0,0 +1,29 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#ifndef TEST_FWK_MODULE_MODULE_IDX_H
++#define TEST_FWK_MODULE_MODULE_IDX_H
++
++#include <fwk_id.h>
++
++enum fwk_module_idx {
++    FWK_MODULE_IDX_TIMER,
++    FWK_MODULE_IDX_PFDI_MONITOR,
++    FWK_MODULE_IDX_TEST_MODULE,
++    FWK_MODULE_IDX_COUNT,
++};
++
++static const fwk_id_t fwk_module_id_timer =
++    FWK_ID_MODULE_INIT(FWK_MODULE_IDX_TIMER);
++
++static const fwk_id_t fwk_module_id_pfdi_monitor =
++    FWK_ID_MODULE_INIT(FWK_MODULE_IDX_PFDI_MONITOR);
++
++static const fwk_id_t fwk_module_id_test_module =
++    FWK_ID_MODULE_INIT(FWK_MODULE_IDX_TEST_MODULE);
++
++#endif /* TEST_FWK_MODULE_MODULE_IDX_H */
+diff --git a/product/automotive-rd/rdaspen/module/pfdi_monitor/test/mod_pfdi_monitor_unit_test.c b/product/automotive-rd/rdaspen/module/pfdi_monitor/test/mod_pfdi_monitor_unit_test.c
+new file mode 100644
+index 000000000..7a74caa87
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/pfdi_monitor/test/mod_pfdi_monitor_unit_test.c
+@@ -0,0 +1,190 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include "unity.h"
++
++#include <Mockfwk_id.h>
++#include <Mockfwk_module.h>
++
++#include <mod_pfdi_monitor.h>
++#include <mod_timer.h>
++
++#include <fwk_module_idx.h>
++
++#include UNIT_TEST_SRC
++#include "config_pfdi_monitor.h"
++
++#define PFDI_SUCCESS 0
++#define PFDI_ERROR   1
++
++enum alarm_state {
++    ALARM_STOPPED,
++    ALARM_STARTED,
++};
++
++enum alarm_state alarm_state[SI0_MOD_PFDI_MONITOR_EIDX_COUNT] = {
++    ALARM_STOPPED,
++    ALARM_STOPPED,
++};
++
++int alarm_start(
++    fwk_id_t alarm_id,
++    uint32_t microseconds,
++    enum mod_timer_alarm_type type,
++    void (*callback)(uintptr_t param),
++    uintptr_t param)
++{
++    unsigned int element_idx = fwk_id_get_element_idx(alarm_id);
++
++    switch (alarm_state[element_idx]) {
++    case ALARM_STARTED:
++    case ALARM_STOPPED:
++        alarm_state[element_idx] = ALARM_STARTED;
++        break;
++    }
++    return FWK_SUCCESS;
++}
++
++int alarm_stop(fwk_id_t alarm_id)
++{
++    int ret = FWK_SUCCESS;
++    unsigned int element_idx = fwk_id_get_element_idx(alarm_id);
++
++    switch (alarm_state[element_idx]) {
++    case ALARM_STOPPED:
++        ret = FWK_E_STATE;
++        break;
++    case ALARM_STARTED:
++        alarm_state[element_idx] = ALARM_STOPPED;
++        break;
++    }
++    return ret;
++}
++
++static struct mod_timer_alarm_api alarm_api = {
++    .start = alarm_start,
++    .stop = alarm_stop,
++};
++
++void setUp(void)
++{
++    /* Do Nothing */
++}
++
++void tearDown(void)
++{
++    /* Do Nothing */
++}
++
++void pfdi_monitor_state_machine(void)
++{
++    int status;
++
++    /* Initialize module */
++    status = pfdi_monitor_init(
++        fwk_module_id_pfdi_monitor, SI0_MOD_PFDI_MONITOR_EIDX_COUNT, NULL);
++
++    TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++
++    for (uint32_t idx = 0; idx < SI0_MOD_PFDI_MONITOR_EIDX_COUNT; idx++) {
++        fwk_id_t element_id = FWK_ID_ELEMENT(FWK_MODULE_IDX_PFDI_MONITOR, idx);
++
++        fwk_id_get_element_idx_ExpectAndReturn(element_id, idx);
++
++        /* Initialize elements */
++        status = pfdi_monitor_element_init(
++            element_id, 1, (const void *)element_table[idx].data);
++        TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++
++        fwk_id_is_type_ExpectAndReturn(element_id, FWK_ID_TYPE_MODULE, false);
++        fwk_id_get_element_idx_ExpectAndReturn(element_id, idx);
++        fwk_module_bind_IgnoreAndReturn(FWK_SUCCESS);
++
++        /* Bind elements */
++        status = pfdi_monitor_bind(element_id, 0U);
++        TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++
++        fwk_id_t api_id = FWK_ID_API(
++            FWK_MODULE_IDX_PFDI_MONITOR, MOD_PFDI_MONITOR_API_IDX_PFDI_MONITOR);
++        const struct mod_pfdi_monitor_api *api = NULL;
++        fwk_id_get_api_idx_ExpectAndReturn(
++            api_id, MOD_PFDI_MONITOR_API_IDX_PFDI_MONITOR);
++
++        /* Bind to PFDI monitor module */
++        status = pfdi_monitor_process_bind_request(
++            fwk_module_id_test_module, element_id, api_id, (const void **)&api);
++        TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++        TEST_ASSERT_NOT_NULL(api);
++
++        fwk_id_is_type_ExpectAndReturn(element_id, FWK_ID_TYPE_MODULE, false);
++        fwk_id_get_element_idx_IgnoreAndReturn(idx);
++        fwk_module_get_element_name_IgnoreAndReturn("Test");
++
++        ctx.core_ctx_table[idx].alarm_api = &alarm_api;
++
++        /* Start PFDI monitor */
++        status = pfdi_monitor_start(element_id);
++        TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++
++        struct fwk_event event = {
++            .target_id = element_id,
++            .id = FWK_ID_EVENT(
++                FWK_MODULE_IDX_PFDI_MONITOR, PFDI_MONITOR_EVENT_IDX_OOR_STATUS),
++            .params = { PFDI_SUCCESS },
++        };
++
++        fwk_id_get_event_idx_IgnoreAndReturn(PFDI_MONITOR_EVENT_IDX_OOR_STATUS);
++
++        /* Send a successfull PFDI OoR event */
++        status = pfdi_monitor_process_event(&event, NULL);
++        TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++
++        event.id = FWK_ID_EVENT(
++            FWK_MODULE_IDX_PFDI_MONITOR, PFDI_MONITOR_EVENT_IDX_ONL_STATUS);
++        fwk_id_get_event_idx_IgnoreAndReturn(PFDI_MONITOR_EVENT_IDX_ONL_STATUS);
++
++        /* Send a successfull boot completion PFDI Online event */
++        status = pfdi_monitor_process_event(&event, NULL);
++        TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++
++        /* Send a successfull PFDI Online event */
++        status = pfdi_monitor_process_event(&event, NULL);
++        TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++
++        event.params[0] = PFDI_ERROR;
++
++        /* Send a failed PFDI Online event */
++        status = pfdi_monitor_process_event(&event, NULL);
++        TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++
++        TEST_ASSERT_EQUAL(ALARM_STOPPED, alarm_state[idx]);
++
++        event.params[0] = PFDI_SUCCESS;
++
++        /* Send a successfull PFDI Online event */
++        status = pfdi_monitor_process_event(&event, NULL);
++        TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++
++        TEST_ASSERT_EQUAL(ALARM_STARTED, alarm_state[idx]);
++    }
++}
++
++int pfdi_monitor_test_main(void)
++{
++    UNITY_BEGIN();
++
++    RUN_TEST(pfdi_monitor_state_machine);
++
++    return UNITY_END();
++}
++
++#if !defined(TEST_ON_TARGET)
++int main(void)
++{
++    return pfdi_monitor_test_main();
++}
++#endif
+diff --git a/product/test/CMakeLists.txt b/product/test/CMakeLists.txt
+index 360fd013e..cbeac1138 100644
+--- a/product/test/CMakeLists.txt
++++ b/product/test/CMakeLists.txt
+@@ -115,6 +115,7 @@ list(APPEND SCP_UNITY_SRC ${SCP_ROOT}/unit_test/unity_mocks/scp_unity.c)
+ 
+ #Append common unit tests under product/ below here (alphabetical order)
+ list(APPEND UNIT_PRODUCT automotive-rd/module/fmu)
++list(APPEND UNIT_PRODUCT automotive-rd/rdaspen/module/pfdi_monitor)
+ list(APPEND UNIT_PRODUCT automotive-rd/module/sbistc)
+ list(APPEND UNIT_PRODUCT automotive-rd/module/ssu)
+ list(APPEND UNIT_PRODUCT automotive-rd/rd1ae/module/safety_island_platform)
+-- 
+2.34.1
+
