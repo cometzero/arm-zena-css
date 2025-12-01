@@ -1,0 +1,73 @@
+From 215ce1002787fc5bc27dbfad2061bbb82b450f83 Mon Sep 17 00:00:00 2001
+From: Debbie Horsfall <debbie.horsfall@arm.com>
+Date: Thu, 21 Aug 2025 16:09:09 +0100
+Subject: [PATCH] css-aspen: Increase size of AP region for MHU Pointer-access
+ protocol
+
+This relates to an increase in the RSE carveout region size
+increase from 16KB (4x4KB pages) to 256KB (64x4KB pages).
+
+Upstream-Status: Pending
+Signed-off-by: Debbie Horsfall <debbie.horsfall@arm.com>
+Signed-off-by: Michael Zhao <michael.zhao2@arm.com>
+Signed-off-by: Ambroise Vincent <ambroise.vincent@arm.com>
+---
+ .../ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt   | 1 +
+ .../ext/target/arm/rse/automotive_rd/css-aspen/config.cmake     | 1 +
+ .../target/arm/rse/automotive_rd/css-aspen/host_ap_memory_map.h | 2 +-
+ platform/ext/target/arm/rse/common/sfcp/sfcp_atu_hal.h          | 2 ++
+ 4 files changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt b/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
+index 465ae3952..03e5d595b 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
+@@ -131,6 +131,7 @@ target_sources(platform_s
+ target_compile_definitions(platform_s
+     PUBLIC
+         SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS
++        SFCP_ATU_REGION_SIZE=${SFCP_ATU_REGION_SIZE}
+ )
+ 
+ #========================= SCMI Hardware Abstraction Layer ====================#
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/config.cmake b/platform/ext/target/arm/rse/automotive_rd/css-aspen/config.cmake
+index 030cd0700..3420442fb 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/config.cmake
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/config.cmake
+@@ -33,6 +33,7 @@ set(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE ON    CACHE BOOL    "Enable Internal
+ set(TFM_PARTITION_MEASURED_BOOT         ON       CACHE BOOL    "Enable Measured Boot partition")
+ set(TFM_PARTITION_PROTECTED_STORAGE     ON       CACHE BOOL    "Enable Protected Storage partition")
+ set(TFM_PARTITION_SCMI_COMMS            ON       CACHE BOOL    "Enable SCMI Comms partition")
++set(SFCP_ATU_REGION_SIZE                0x20000  CACHE STRING  "The size of the carveout region")
+ set(SFCP_NUMBER_NODES                   3        CACHE STRING  "Amount of nodes in the SFCP system, by default equal to number of RSEs")
+ 
+ # Once all cache options are set, set common options as fallback
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_ap_memory_map.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_ap_memory_map.h
+index 00567e63d..f81f44a17 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_ap_memory_map.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_ap_memory_map.h
+@@ -23,7 +23,7 @@
+ #define HOST_AP_MEM_EXP_FLASH_OFFSET                0x008000000ULL
+ 
+ /* Base of AP region for MHU Pointer-access protocol */
+-#define HOST_AP_MHU_POINTER_ACCESS_PHYS_BASE        0x0FFFFC000ULL
++#define HOST_AP_MHU_POINTER_ACCESS_PHYS_BASE        0x0FFFE0000ULL
+ /* End of AP region for MHU Pointer-access protocol */
+ #define HOST_AP_MHU_POINTER_ACCESS_PHYS_LIMIT       0x0FFFFFFFFULL
+ 
+diff --git a/platform/ext/target/arm/rse/common/sfcp/sfcp_atu_hal.h b/platform/ext/target/arm/rse/common/sfcp/sfcp_atu_hal.h
+index bc286b074..8e78fcfb4 100644
+--- a/platform/ext/target/arm/rse/common/sfcp/sfcp_atu_hal.h
++++ b/platform/ext/target/arm/rse/common/sfcp/sfcp_atu_hal.h
+@@ -18,6 +18,8 @@
+ /* There must be at least one region */
+ #define SFCP_ATU_REGION_AM (SFCP_ATU_REGION_MAX - SFCP_ATU_REGION_MIN + 1)
+ #define SFCP_ATU_PAGE_SIZE 0x2000
++#ifndef SFCP_ATU_REGION_SIZE
+ #define SFCP_ATU_REGION_SIZE (SFCP_ATU_PAGE_SIZE * 8)
++#endif
+ 
+ #endif /* __SFCP_HAL_H__ */
+-- 
+2.34.1
+

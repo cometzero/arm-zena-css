@@ -1,0 +1,32 @@
+From 8a2dce66dc6c82877cdd06aed445d18b64fa11eb Mon Sep 17 00:00:00 2001
+From: Maximilian Berndt <maximilian.berndt@arm.com>
+Date: Thu, 5 Jun 2025 10:36:14 +0100
+Subject: [PATCH] MeasuredBoot: Change measured boot log level for extend
+ operation
+
+Upstream-Status: Pending
+
+Signed-off-by: Maximilian Berndt <maximilian.berndt@arm.com>
+---
+ partitions/measured_boot/measured_boot.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/partitions/measured_boot/measured_boot.c b/partitions/measured_boot/measured_boot.c
+index 6f4daf9..9073dc5 100644
+--- a/partitions/measured_boot/measured_boot.c
++++ b/partitions/measured_boot/measured_boot.c
+@@ -358,9 +358,9 @@ psa_status_t measured_boot_extend_measurement(uint8_t index,
+ 
+ error:
+     if (status != PSA_SUCCESS) {
+-        VERBOSE_UNPRIV_RAW("Measured Boot : measurement extension failed.\n");
++        ERROR_UNPRIV("Measured Boot : measurement extension failed for sw_type %s.\n", sw_type);
+     } else {
+-        VERBOSE_UNPRIV_RAW("Measured Boot : measurement extended successfully.\n");
++        INFO_UNPRIV("Measured Boot : measurement extended successfully for sw_type %s.\n", sw_type);
+     }
+ 
+     return status;
+-- 
+2.34.1
+

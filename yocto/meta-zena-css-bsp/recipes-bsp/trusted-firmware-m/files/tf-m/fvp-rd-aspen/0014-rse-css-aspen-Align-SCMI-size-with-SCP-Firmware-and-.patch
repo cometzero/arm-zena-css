@@ -1,0 +1,30 @@
+From e82641141f8d1fa3318db07f0d7efe5f5445424f Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Wed, 2 Jul 2025 09:07:14 +0100
+Subject: [PATCH] rse: css-aspen: Align SCMI size with SCP-Firmware and TF-A
+
+The SCMI message should have a size of 0x100 instead of
+0x80 to align with common TF-A code.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal_defs.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal_defs.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal_defs.h
+index f873e6b03..0a75147bb 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal_defs.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal_defs.h
+@@ -15,7 +15,7 @@ extern "C" {
+ 
+ /* Base address and size of shared memory with SI for SCMI transport */
+ #define SI_SHARED_MEMORY_BASE HOST_RSE_SI_SSRAM_ATU_BASE_S
+-#define SI_SHARED_MEMORY_SIZE 0x80ULL
++#define SI_SHARED_MEMORY_SIZE 0x100ULL
+ 
+ #define SI_COMMAND_MEMORY_BASE  SI_SHARED_MEMORY_BASE
+ 
+-- 
+2.34.1
+

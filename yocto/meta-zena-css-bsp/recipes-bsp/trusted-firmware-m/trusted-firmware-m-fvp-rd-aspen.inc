@@ -1,0 +1,68 @@
+#
+# SPDX-FileCopyrightText: <text>Copyright 2024-2025 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+
+# fvp-rd-aspen machine specific TFM support
+
+require recipes-bsp/trusted-firmware-m/trusted-firmware-m-fvp-rd-aspen-src.inc
+
+# cSpell:disable
+
+EXTRA_OECMAKE += "-DT_COSE_PATH=${S}/../t_cose"
+EXTRA_OECMAKE += "-DTFM_SPM_LOG_LEVEL=LOG_LEVEL_INFO"
+EXTRA_OECMAKE += "-DTFM_PARTITION_LOG_LEVEL=LOG_LEVEL_INFO"
+
+# Enable TF-M TRAM Encryption
+EXTRA_OECMAKE += "-DRSE_ENABLE_TRAM:BOOL=ON"
+
+# Set the number of component images in a firmware bank
+EXTRA_OECMAKE += "-DNR_OF_IMAGES_IN_FW_BANK=${NR_IMAGES_PER_FWU_BANK}"
+
+# cSpell:enable
+
+COMPATIBLE_MACHINE = "fvp-rd-aspen"
+TFM_PLATFORM = "arm/rse/automotive_rd/css-aspen"
+
+TFM_DEBUG = "1"
+
+FILESEXTRAPATHS:prepend := "${THISDIR}/files/tf-m-extras:"
+
+# cSpell:disable
+SRC_URI:append = " \
+  file://0001-TEMP-SCMI-Comms-Refactor-SCMI-Comms-to-abstract-func.patch;patchdir=${WORKDIR}/git/tfm-extras \
+  file://0002-MeasuredBoot-Change-measured-boot-log-level-for-exte.patch;patchdir=${WORKDIR}/git/tfm-extras \
+"
+# cSpell:enable
+
+inherit apply_local_src_patches
+LOCAL_SRC_PATCHES_INPUT_DIR = "N/A"
+
+do_apply_local_src_patches() {
+    apply_local_src_patches ${S}/lib/ext/qcbor ${WORKDIR}/git/qcbor
+    apply_local_src_patches ${S}/lib/ext/mbedcrypto ${WORKDIR}/git/mbedtls
+    apply_local_src_patches ${S}/lib/ext/mcuboot ${WORKDIR}/git/mcuboot
+    apply_local_src_patches ${S}/lib/ext/t_cose ${WORKDIR}/git/t_cose
+}
+
+do_install() {
+  install -D -p -m 0644 ${B}/bin/tfm_s_signed.bin ${D}/firmware/tfm_s_signed.bin
+  install -D -p -m 0644 ${B}/bin/bl2_signed.bin ${D}/firmware/bl2_signed.bin
+  install -D -p -m 0644 ${B}/bin/bl1_1.bin ${D}/firmware/bl1_1.bin
+  install -D -p -m 0644 ${B}/bin/provisioning/combined_provisioning_message.bin \
+      ${D}/firmware/combined_provisioning_message.bin
+  install -D -p -m 0644 ${B}/bin/rom_dma_ics.bin ${D}/firmware/rom_dma_ics.bin
+
+  # Export TF-M interface
+  mkdir -p ${D}${includedir}
+  cp -r ${B}/api_ns/interface ${D}${includedir}/tfm_interface
+}
+
+DEPENDS += "clang-native \
+            python3-networkx-native \
+            python3-pandas-native \
+            python3-pyelftools-native \
+            python3-rich-native \
+            trusted-firmware-m-python-native \
+"

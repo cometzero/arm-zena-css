@@ -1,0 +1,36 @@
+From 460575872b34433c0610846b0fe1dc8ea18cae9d Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Fri, 8 Aug 2025 16:17:24 +0100
+Subject: [PATCH] rse: DMA ICS: Fix integrity check value of SAM registers
+
+The integrity check value of SAM registers (SAMICV) should be set
+to zero count of registers from SAMEM0 to SAMRL excluding SAMEC4-7.
+
+This value would 0x000001CE.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../arm/rse/common/bl1/scripts/include/program5_cmd0.yaml     | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/platform/ext/target/arm/rse/common/bl1/scripts/include/program5_cmd0.yaml b/platform/ext/target/arm/rse/common/bl1/scripts/include/program5_cmd0.yaml
+index feacc12a3..d62245597 100644
+--- a/platform/ext/target/arm/rse/common/bl1/scripts/include/program5_cmd0.yaml
++++ b/platform/ext/target/arm/rse/common/bl1/scripts/include/program5_cmd0.yaml
+@@ -1,5 +1,5 @@
+ #-------------------------------------------------------------------------------
+-# Copyright (c) 2023, Arm Limited. All rights reserved.
++# Copyright (c) 2023-2025, Arm Limited. All rights reserved.
+ #
+ # SPDX-License-Identifier: BSD-3-Clause
+ #
+@@ -48,4 +48,4 @@ SAMEC7: 0x00000000
+ SAMECTIV: 0x00000000
+ SAMWDCIV: 0x00000000
+ SAMRL: 0x00000000
+-SAMICV: 0x000001BB
++SAMICV: 0x000001CE
+-- 
+2.34.1
+

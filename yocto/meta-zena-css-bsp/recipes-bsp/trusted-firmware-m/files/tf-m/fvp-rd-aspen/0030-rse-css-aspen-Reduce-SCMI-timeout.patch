@@ -1,0 +1,30 @@
+From 96defa12334e6e1a704baa895ffb23b8fd483c95 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Thu, 21 Aug 2025 13:06:13 +0100
+Subject: [PATCH] rse: css-aspen: Reduce SCMI timeout
+
+The current SCMI timeout is excessively long, reduce the
+timeout to improve responsiveness.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c   | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+index 43b449b55..89890c2a4 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+@@ -27,7 +27,7 @@
+ 
+ #include <string.h>
+ 
+-#define SCMI_BUSY_WAIT_CYCLES       1000000000
++#define SCMI_BUSY_WAIT_CYCLES       10000000
+ #define MAX_RETRIES_PROTOCOL_VER    3
+ 
+ extern struct flash_area flash_map[];
+-- 
+2.34.1
+

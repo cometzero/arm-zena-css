@@ -1,0 +1,714 @@
+From 31637424aa33a05c721ca3efad35299d846f48ef Mon Sep 17 00:00:00 2001
+From: Mubashar Ahmad <mubashar.ahmad@arm.com>
+Date: Fri, 7 Feb 2025 14:04:17 +0000
+Subject: [PATCH] rse: css-aspen: Add SCMI Comms secure partition
+
+This patch enables the use of SCMI Comms for
+RSE runtime. It expands upon the SCMI HAL library
+to include functions for handling the shared
+memory. The shared memory is partitioned into
+two pages. One for sending and receiving commands
+from a SCP (a.k.a the platform), and receiving
+notification from SCP.
+
+Implementing the protocol in this way allows the
+agent to receive notifications pertaining to shutdown
+and reset, in accordance with SCP SCMI best practice.
+Both pages of shared memory are initialised and are
+visible to the HAL library exclusively.
+
+This patch depends upon the SCMI Comms being available
+for BL2 and the TF-M Extras source code of SCMI. During
+the build, the configuration will differentiate
+between what is required for BL2 and RSE runtime.
+Functions for writing to shared memory are written but
+not used due to issues with its functionality.
+
+Upstream-Status: Pending
+
+Signed-off-by: Mubashar Ahmad <mubashar.ahmad@arm.com>
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../automotive_rd/css-aspen/CMakeLists.txt    |  20 ++
+ .../automotive_rd/css-aspen/bl2/scmi_comms.c  |  16 +-
+ .../automotive_rd/css-aspen/bl2/scmi_comms.h  |  13 ++
+ .../rse/automotive_rd/css-aspen/config.cmake  |   4 +-
+ .../css-aspen/config_tfm_target.h             |  14 ++
+ .../css-aspen/manifest/scmi_comms.yaml        |  29 +++
+ .../automotive_rd/css-aspen/scmi/scmi_hal.c   | 213 ++++++++++++++++--
+ .../automotive_rd/css-aspen/scmi/scmi_hal.h   |  58 ++++-
+ .../css-aspen/scmi/scmi_hal_defs.h            |  21 +-
+ .../automotive_rd/css-aspen/scmi/scmi_log.h   |  37 +++
+ 10 files changed, 390 insertions(+), 35 deletions(-)
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/manifest/scmi_comms.yaml
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_log.h
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt b/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
+index d46e97f7b..465ae3952 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
+@@ -99,6 +99,7 @@ target_compile_definitions(platform_bl2
+     PRIVATE
+         $<$<BOOL:${PLATFORM_HOST_HAS_SI_CL0}>:PLATFORM_HOST_HAS_SI_CL0>
+         $<$<BOOL:${PLATFORM_RSE_HAS_ATU_OWNERSHIP}>:PLATFORM_RSE_HAS_ATU_OWNERSHIP>
++        SCMI_COMMS_FOR_BL2_POLLING_MODE
+ )
+ 
+ #========================= Platform Secure ====================================#
+@@ -126,3 +127,22 @@ target_sources(platform_s
+         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c>
+         $<$<BOOL:${RSE_USE_HOST_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_pl011.c>
+ )
++
++target_compile_definitions(platform_s
++    PUBLIC
++        SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS
++)
++
++#========================= SCMI Hardware Abstraction Layer ====================#
++
++add_library(scmi_hal INTERFACE)
++
++target_include_directories(scmi_hal
++    INTERFACE
++        scmi
++)
++
++target_sources(scmi_hal
++    INTERFACE
++        scmi/scmi_hal.c
++)
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/scmi_comms.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/scmi_comms.c
+index 49fdb34db..69dc25cd1 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/scmi_comms.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/scmi_comms.c
+@@ -7,26 +7,12 @@
+ #include "bootutil/bootutil_log.h"
+ 
+ #include <assert.h>
+-#include <stddef.h>
+ #include <stdint.h>
+ #include <string.h>
+ 
+ #include "scmi_comms.h"
+ #include "scmi_hal.h"
+ 
+-#define TRANSPORT_BUFFER_STATUS_FREE_POS  0
+-#define TRANSPORT_BUFFER_STATUS_FREE_MASK \
+-    (UINT32_C(0x1) << TRANSPORT_BUFFER_STATUS_FREE_POS)
+-
+-#define TRANSPORT_BUFFER_STATUS_ERROR_POS 1
+-#define TRANSPORT_BUFFER_STATUS_ERROR_MASK \
+-    (UINT32_C(0x1) << TRANSPORT_BUFFER_STATUS_ERROR_POS)
+-
+-#define TRANSPORT_BUFFER_FLAGS_INTERRUPT_POS 0
+-#define TRANSPORT_BUFFER_FLAGS_INTERRUPT_MASK \
+-    (UINT32_C(0x1) << TRANSPORT_BUFFER_FLAGS_INTERRUPT_POS)
+-
+-
+ uint32_t scmi_message_header(uint8_t message_id, uint8_t message_type,
+                                     uint8_t protocol_id, uint8_t token)
+ {
+@@ -142,7 +128,7 @@ scmi_comms_err_t transport_wait(void)
+         return SCMI_COMMS_HARDWARE_ERROR;
+     }
+ 
+-    if (!(value & SI_MHU_MBX_FLAG)) {
++    if (!(value & SI_MHU_COMMAND_MBX_FLAG)) {
+         return SCMI_STATUS_GENERIC_ERROR;
+     }
+ 
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/scmi_comms.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/scmi_comms.h
+index 5d6dc17bb..a3044328d 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/scmi_comms.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/scmi_comms.h
+@@ -8,6 +8,7 @@
+ #define __SCMI_COMMS_H__
+ 
+ #include <stdint.h>
++#include <stddef.h>
+ #include "scmi_hal_defs.h"
+ #include "scmi_protocol.h"
+ 
+@@ -31,6 +32,18 @@ extern "C" {
+ #define SCMI_MESSAGE_HEADER_TOKEN_MASK \
+     (UINT32_C(0x3FF) << SCMI_MESSAGE_HEADER_TOKEN_POS)
+ 
++#define TRANSPORT_BUFFER_STATUS_FREE_POS  0
++#define TRANSPORT_BUFFER_STATUS_FREE_MASK \
++    (UINT32_C(0x1) << TRANSPORT_BUFFER_STATUS_FREE_POS)
++
++#define TRANSPORT_BUFFER_STATUS_ERROR_POS 1
++#define TRANSPORT_BUFFER_STATUS_ERROR_MASK \
++    (UINT32_C(0x1) << TRANSPORT_BUFFER_STATUS_ERROR_POS)
++
++#define TRANSPORT_BUFFER_FLAGS_INTERRUPT_POS 0
++#define TRANSPORT_BUFFER_FLAGS_INTERRUPT_MASK \
++    (UINT32_C(0x1) << TRANSPORT_BUFFER_FLAGS_INTERRUPT_POS)
++
+ #define TRANSPORT_BUFFER_MAX_LENGTH \
+   (SI_SHARED_MEMORY_SIZE - offsetof(struct transport_buffer_t, message_header))
+ 
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/config.cmake b/platform/ext/target/arm/rse/automotive_rd/css-aspen/config.cmake
+index 52f694ab1..4bad8c99e 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/config.cmake
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/config.cmake
+@@ -22,8 +22,8 @@ set(RSE_USE_HOST_UART                   ON       CACHE BOOL    "Whether RSE shou
+ set(RSE_USE_LOCAL_UART                  OFF      CACHE BOOL    "Whether RSE should use the local UART dedicated to RSE")
+ set(TFM_ATTESTATION_SCHEME              "PSA"    CACHE STRING  "Attestation scheme to use [OFF, PSA, CCA, DPE]")
+ set(TFM_BL1_MEMORY_MAPPED_FLASH         OFF      CACHE BOOL    "Whether BL1 can directly access flash content")
+-set(TFM_EXTRAS_REPO_EXTRA_MANIFEST_LIST "partitions/measured_boot/measured_boot_manifest_list.yaml" CACHE STRING "List of extra secure partition manifests")
+-set(TFM_EXTRAS_REPO_EXTRA_PARTITIONS    "measured_boot"    CACHE STRING "List of extra secure partition directory name(s)")
++set(TFM_EXTRAS_REPO_EXTRA_MANIFEST_LIST "partitions/scmi/scmi_comms_manifest_list.yaml;partitions/measured_boot/measured_boot_manifest_list.yaml" CACHE STRING "List of extra secure partition manifests")
++set(TFM_EXTRAS_REPO_EXTRA_PARTITIONS    "scmi;measured_boot"    CACHE STRING "List of extra secure partition directory name(s)")
+ set(TFM_LOAD_NS_IMAGE                   OFF      CACHE BOOL    "Whether to load an NS image")
+ set(TFM_MANIFEST_LIST                   "${CMAKE_CURRENT_LIST_DIR}/manifest/tfm_manifest_list.yaml" CACHE PATH "Platform specific Secure Partition manifests file")
+ set(TFM_MBEDCRYPTO_PLATFORM_EXTRA_CONFIG_PATH "" CACHE PATH    "Config to append to standard Mbed Crypto config, used by platforms to configure feature support")
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/config_tfm_target.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/config_tfm_target.h
+index 6c44fff69..10c8e576c 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/config_tfm_target.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/config_tfm_target.h
+@@ -12,6 +12,10 @@
+ #define __CONFIG_TFM_TARGET_H__
+ 
+ #include "config_tfm_target_rse_common.h"
++#include "device/host_device_cfg.h"
++#include "device/rse_expansion_device_definition.h"
++#include "host_base_address.h"
++#include "platform_irq.h"
+ 
+ /* Set the initial attestation token profile */
+ #define ATTEST_TOKEN_PROFILE_PSA_IOT_1           1
+@@ -63,4 +67,14 @@
+ /* Allow NS client ID 0 */
+ #define MAILBOX_SUPPORT_NS_CLIENT_ID_ZERO 1
+ 
++/* IRQ number triggered by SCP doorbell */
++#define SCP_DOORBELL_IRQ MHU_SI_CL0_TO_RSE_IRQn
++
++/* Memory address of SRAM for RSE to SCP communication using SCMI */
++#define SI_CL0_TO_RSE_SRAM_ADDR HOST_RSE_SI_SSRAM_ATU_BASE_S
++
++/* Define RSE Platform interrupts */
++#define PLATFORM_EXPANSION_INTERRUPT_LIST \
++    EXPANSION_INTERRUPT(MHU_SI_CL0_TO_RSE_IRQn, SCP_DOORBELL_IRQ_HANDLER)
++
+ #endif /* __CONFIG_TFM_TARGET_H__ */
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/manifest/scmi_comms.yaml b/platform/ext/target/arm/rse/automotive_rd/css-aspen/manifest/scmi_comms.yaml
+new file mode 100644
+index 000000000..06df3566b
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/manifest/scmi_comms.yaml
+@@ -0,0 +1,29 @@
++#-------------------------------------------------------------------------------
++# SPDX-License-Identifier: BSD-3-Clause
++# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++#
++#-------------------------------------------------------------------------------
++
++{
++  "psa_framework_version": 1.1,
++  "name": "SCMI_COMMS_PARTITION",
++  "type": "PSA-ROT",
++  "priority": "NORMAL",
++  "model": "IPC",
++  "entry_point": "scmi_comms_main",
++  "stack_size": "0x400",
++  "irqs": [
++    {
++      "source": "SCP_DOORBELL_IRQ",
++      "name": "SCP_DOORBELL",
++      "handling": "SLIH",
++    }
++  ],
++  "mmio_regions" :[
++    {
++      "base": "SI_CL0_TO_RSE_SRAM_ADDR",
++      "size": 128,
++      "permission": "READ-WRITE",
++    }
++  ]
++}
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.c
+index 959c981db..978c7016a 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.c
+@@ -4,15 +4,46 @@
+  *
+  */
+ 
+-#include "bootutil/bootutil_log.h"
+ #include "device_definition.h"
+ #include "host_atu_base_address.h"
+ #include "scmi_hal.h"
+ #include "scmi_protocol.h"
++#include "scmi_log.h"
+ 
++#ifdef SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS
++#include "config_tfm_target.h"
++#include "device_definition.h"
++#include "mhu_v3_x.h"
++#include "tfm_hal_spm_logdev.h"
++#include "tfm_hal_device_header.h"
++#include "tfm_hal_platform.h"
++
++#include <stdbool.h>
++#include <string.h>
++#endif
++
++#ifdef SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS
++static struct scmi_sram_page_config sram_page_table[] = {
++    [SCMI_COMMAND_SRAM_PAGE] = {
++        .base_addr = SI_COMMAND_MEMORY_BASE,
++        .pbx_db_flag_bit = SI_MHU_COMMAND_PBX_FLAG,
++        .mbx_db_flag_bit = SI_MHU_COMMAND_MBX_FLAG,
++    },
++    [SCMI_NOTIFIER_SRAM_PAGE] = {
++        .base_addr = SI_NOTIFIER_MEMORY_BASE,
++        .pbx_db_flag_bit = SI_MHU_NOTIFIER_PBX_FLAG,
++        .mbx_db_flag_bit = SI_MHU_NOTIFIER_MBX_FLAG,
++    }
++};
++#endif
+ 
+ scmi_comms_err_t scmi_hal_shared_memory_init(void)
+ {
++#ifdef SCMI_COMMS_FOR_BL2_POLLING_MODE
++    /*
++     * ATU initalizes the shared memory region during boot-time. This
++     * is only necessary for BL2.
++     */
+     enum atu_error_t err;
+ 
+     err = atu_rse_initialize_region(&ATU_DEV_S,
+@@ -23,6 +54,21 @@ scmi_comms_err_t scmi_hal_shared_memory_init(void)
+     if (err != ATU_ERR_NONE) {
+         return SCMI_COMMS_HARDWARE_ERROR;
+     }
++#endif /* SCMI_COMMS_FOR_BL2_POLLING_MODE */
++
++#ifdef SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS
++    /*
++     * Shared memory is divided into pages. Each page contains a
++     * transport buffer struct initialized at runtime.
++     */
++    for (int i = 0; i < SCMI_SRAM_PAGE_COUNT; ++i) {
++        sram_page_table[i].base_addr->flags = 0;
++        sram_page_table[i].base_addr->length = 0;
++        sram_page_table[i].base_addr->status = TRANSPORT_BUFFER_STATUS_FREE_MASK;
++    }
++#endif /* SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS */
++
++    SCMI_LOG_INF("Shared memory initialized");
+ 
+     return SCMI_COMMS_SUCCESS;
+ }
+@@ -32,21 +78,21 @@ scmi_comms_err_t scmi_hal_doorbell_init(void)
+     enum mhu_v3_x_error_t mhuv3_err;
+     uint8_t ch;
+     uint8_t num_ch;
+-    uint8_t i;
+ 
+     /* Init sender */
+     mhuv3_err = mhu_v3_x_driver_init(&MHU_RSE_TO_SI_CL0_DEV);
+     if (mhuv3_err != MHU_V_3_X_ERR_NONE) {
+-        BOOT_LOG_ERR("SCMI: RSE to SI CL0 MHU driver init failed: %d",
++        SCMI_LOG_ERR("RSE to SI CL0 MHU driver init failed: %d",
+                      (int)mhuv3_err);
+         return SCMI_COMMS_HARDWARE_ERROR;
+     }
+ 
+     /* Read the number of doorbell channels implemented in the MHU Sender */
+-    mhuv3_err = mhu_v3_x_get_num_channel_implemented(
+-                &MHU_RSE_TO_SI_CL0_DEV, MHU_V3_X_CHANNEL_TYPE_DBCH, &num_ch);
++    mhuv3_err = mhu_v3_x_get_num_channel_implemented(&MHU_RSE_TO_SI_CL0_DEV,
++                                                     MHU_V3_X_CHANNEL_TYPE_DBCH,
++                                                     &num_ch);
+     if (mhuv3_err != MHU_V_3_X_ERR_NONE) {
+-        BOOT_LOG_ERR("SCMI: RSE to SI CL0 MHU get channels failed: %d",
++        SCMI_LOG_ERR("RSE to SI CL0 MHU get channels failed: %d",
+                      (int)mhuv3_err);
+         return SCMI_COMMS_HARDWARE_ERROR;
+     }
+@@ -54,26 +100,63 @@ scmi_comms_err_t scmi_hal_doorbell_init(void)
+     /* Init receiver */
+     mhuv3_err = mhu_v3_x_driver_init(&MHU_SI_CL0_TO_RSE_DEV);
+     if (mhuv3_err != MHU_V_3_X_ERR_NONE) {
+-        BOOT_LOG_ERR("SCMI: SI CL0 to RSE MHU driver init failed: %d",
++        SCMI_LOG_ERR("SI CL0 to RSE MHU driver init failed: %d",
+                      (int)mhuv3_err);
+         return SCMI_COMMS_HARDWARE_ERROR;
+     }
+ 
+     /* Read the number of doorbell channels implemented in the MHU Receiver */
+-    mhuv3_err = mhu_v3_x_get_num_channel_implemented(
+-                &MHU_SI_CL0_TO_RSE_DEV, MHU_V3_X_CHANNEL_TYPE_DBCH, &num_ch);
++    mhuv3_err = mhu_v3_x_get_num_channel_implemented(&MHU_SI_CL0_TO_RSE_DEV,
++                                                     MHU_V3_X_CHANNEL_TYPE_DBCH,
++                                                     &num_ch);
+     if (mhuv3_err != MHU_V_3_X_ERR_NONE) {
+-        BOOT_LOG_ERR("SCMI: SI CL0 to RSE MHU get channels failed: %d",
++        SCMI_LOG_ERR("SI CL0 to RSE MHU get channels failed: %d",
+                      (int)mhuv3_err);
+         return SCMI_COMMS_HARDWARE_ERROR;
+     }
++
++#ifdef SCMI_COMMS_FOR_BL2_POLLING_MODE
+     /* Mask all channels of receiver because we are wroking in polling mode */
+-    for (i = 0; i < num_ch; i++) {
+-        mhuv3_err = mhu_v3_x_doorbell_mask_set(&MHU_SI_CL0_TO_RSE_DEV, i, UINT32_MAX);
++    for (ch = 0; ch < num_ch; ch++) {
++        mhuv3_err = mhu_v3_x_doorbell_mask_set(&MHU_SI_CL0_TO_RSE_DEV, ch, UINT32_MAX);
+         if (mhuv3_err != MHU_V_3_X_ERR_NONE) {
+             return SCMI_COMMS_HARDWARE_ERROR;
+         }
+     }
++#endif /* SCMI_COMMS_FOR_BL2_POLLING_MODE */
++
++#ifdef SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS
++    /* Clear the mask for notifying doorbell channel */
++    mhuv3_err = mhu_v3_x_doorbell_mask_clear(&MHU_SI_CL0_TO_RSE_DEV,
++                                             SI_MHU_DOORBELL_CHANNEL,
++                                             UINT32_MAX);
++    if (mhuv3_err != MHU_V_3_X_ERR_NONE) {
++        return SCMI_COMMS_HARDWARE_ERROR;
++    }
++
++    /* Set masks for other doorbell channels */
++    for (ch = 0; ch < num_ch; ch++) {
++        if (ch == SI_MHU_DOORBELL_CHANNEL) {
++            continue;
++        }
++        mhuv3_err = mhu_v3_x_doorbell_mask_set(&MHU_SI_CL0_TO_RSE_DEV,
++                                               ch,
++                                               UINT32_MAX);
++        if (mhuv3_err != MHU_V_3_X_ERR_NONE) {
++            return SCMI_COMMS_HARDWARE_ERROR;
++        }
++    }
++
++    /* Enable channel interrupt for doorbell */
++    mhuv3_err = mhu_v3_x_channel_interrupt_enable(&MHU_SI_CL0_TO_RSE_DEV,
++                                                  SI_MHU_DOORBELL_CHANNEL,
++                                                  MHU_V3_X_CHANNEL_TYPE_DBCH);
++    if (mhuv3_err != MHU_V_3_X_ERR_NONE) {
++        return SCMI_COMMS_HARDWARE_ERROR;
++    }
++
++    SCMI_LOG_INF("SI CL0 MHU doorbell channel interrupt enabled");
++#endif /* SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS */
+ 
+     return SCMI_COMMS_SUCCESS;
+ }
+@@ -83,7 +166,7 @@ scmi_comms_err_t scmi_hal_doorbell_ring(void)
+     enum mhu_v3_x_error_t err;
+ 
+     err = mhu_v3_x_doorbell_write(&MHU_RSE_TO_SI_CL0_DEV,
+-                                SI_MHU_DOORBELL_CHANNEL, SI_MHU_PBX_FLAG);
++                                SI_MHU_DOORBELL_CHANNEL, SI_MHU_COMMAND_PBX_FLAG);
+     if (err != MHU_V_3_X_ERR_NONE) {
+         return SCMI_COMMS_HARDWARE_ERROR;
+     }
+@@ -94,13 +177,29 @@ scmi_comms_err_t scmi_hal_doorbell_ring(void)
+ scmi_comms_err_t scmi_hal_doorbell_clear(void)
+ {
+     enum mhu_v3_x_error_t err;
++    uint32_t ch_val = 0;
++#ifdef SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS
++    uint32_t valid_signals = (SI_MHU_COMMAND_MBX_FLAG | SI_MHU_NOTIFIER_MBX_FLAG);
++#else
++    uint32_t valid_signals = (SI_MHU_COMMAND_MBX_FLAG);
++#endif
++
++    err = mhu_v3_x_doorbell_read(&MHU_SI_CL0_TO_RSE_DEV,
++                                SI_MHU_DOORBELL_CHANNEL, &ch_val);
++    if (err != MHU_V_3_X_ERR_NONE) {
++        return SCMI_COMMS_HARDWARE_ERROR;
++    }
+ 
+     err = mhu_v3_x_doorbell_clear(&MHU_SI_CL0_TO_RSE_DEV,
+-                                SI_MHU_DOORBELL_CHANNEL, SI_MHU_MBX_FLAG);
++                                SI_MHU_DOORBELL_CHANNEL, ch_val);
+     if (err != MHU_V_3_X_ERR_NONE) {
+         return SCMI_COMMS_HARDWARE_ERROR;
+     }
+ 
++    if ((ch_val & ~valid_signals) != 0) {
++        SCMI_LOG_ERR("Unknown doorbell flag detected");
++        return SCMI_COMMS_HARDWARE_ERROR;
++    }
+     return SCMI_COMMS_SUCCESS;
+ }
+ 
+@@ -110,16 +209,102 @@ scmi_comms_err_t scmi_hal_doorbell_read(uint32_t *value)
+ 
+     err = mhu_v3_x_doorbell_read(&MHU_SI_CL0_TO_RSE_DEV,
+                                 SI_MHU_DOORBELL_CHANNEL, value);
++
+     if (err != MHU_V_3_X_ERR_NONE) {
++        SCMI_LOG_ERR("Failed to read MHU doorbell register");
+         return SCMI_COMMS_HARDWARE_ERROR;
+     }
+ 
++#ifdef SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS
++    if (*value == SCMI_MHU_DOORBELL_VALUE_INVALID) {
++        SCMI_LOG_ERR("Received undefined doorbell value 0x0");
++        return SCMI_COMMS_INVALID_ARGUMENT;
++    }
++#endif
++
+     return SCMI_COMMS_SUCCESS;
+ }
+ 
++#ifdef SCMI_COMMS_FOR_BL2_POLLING_MODE
+ void scmi_hal_wait(uint32_t cycles)
+ {
+     while (cycles--) {
+         __asm__("nop");
+     }
+ }
++#endif /* SCMI_COMMS_FOR_BL2_POLLING_MODE */
++
++#ifdef SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS
++scmi_comms_err_t scmi_hal_shared_memory_read(uint32_t db_flag_bit, struct scmi_message_t *msg)
++{
++    if (msg == NULL) {
++        SCMI_LOG_ERR("Message buffer error");
++        return SCMI_COMMS_INVALID_ARGUMENT;
++    }
++
++    uint32_t page_table_idx = 0;
++    for (int i = 0; i < SCMI_SRAM_PAGE_COUNT; ++i) {
++        if ((sram_page_table[i].mbx_db_flag_bit & db_flag_bit) == sram_page_table[i].mbx_db_flag_bit) {
++            page_table_idx = i;
++        }
++    }
++
++    struct transport_buffer_t *const page_buffer = sram_page_table[page_table_idx].base_addr;
++    uint32_t length = page_buffer->length;
++
++    if ((length < sizeof(page_buffer->message_header)) ||
++        (length > TRANSPORT_BUFFER_MAX_LENGTH)) {
++        SCMI_LOG_ERR("Shared memory read failed. Incorrect length.");
++        return SCMI_COMMS_INVALID_ARGUMENT;
++    }
++
++    memcpy(msg, &page_buffer->message_header, length);
++    msg->payload_len = length - sizeof(msg->header);
++
++    SCMI_LOG_INF("Shared memory read complete.");
++    return SCMI_COMMS_SUCCESS;
++}
++
++int32_t scmi_hal_sys_power_state(uint32_t agent_id, uint32_t flags,
++                                 uint32_t system_state)
++{
++    SCMI_LOG_INF("Power state notification received");
++
++    /* Check if flags parameter is a valid value. */
++    if (flags > SCMI_SYS_POWER_STATE_FLAGS_GRACEFUL_MASK) {
++        SCMI_LOG_ERR("Incorrect flag value");
++        return SCMI_STATUS_INVALID_PARAMETERS;
++    }
++
++    /* Check if a graceful power state transition is requested
++     * using flags value. */
++    if ((flags & SCMI_SYS_POWER_STATE_FLAGS_GRACEFUL_MASK)) {
++        SCMI_LOG_INF("Graceful system power state transition requested");
++    } else {
++        SCMI_LOG_INF("Forceful system power state transition requested");
++    }
++
++    /* Check system state change has occured.
++     * Note: Power up state is included for coverage but is treated
++     * as an unsupported command in RSE runtime. */
++    switch (system_state) {
++    case SCMI_SYS_POWER_STATE_SHUTDOWN:
++        SCMI_LOG_SYS("System shutdown complete");
++        while (1) {
++            __WFI();
++        }
++        break;
++    case SCMI_SYS_POWER_STATE_COLD_RESET:
++    case SCMI_SYS_POWER_STATE_WARM_RESET:
++        SCMI_LOG_SYS("Resetting system");
++        tfm_hal_system_reset(TFM_PLAT_SWSYN_DEFAULT);
++        break;
++    case SCMI_SYS_POWER_STATE_POWER_UP:
++    default:
++        SCMI_LOG_ERR("Unsupported command");
++        return SCMI_STATUS_NOT_SUPPORTED;
++    }
++
++    return SCMI_STATUS_SUCCESS;
++}
++#endif /* SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS */
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.h
+index 51b4641e9..960f1556f 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.h
+@@ -7,15 +7,43 @@
+ #ifndef __SCMI_HAL_H__
+ #define __SCMI_HAL_H__
+ 
+-#include "scmi_comms.h"
++#include "bl2/scmi_comms.h"
+ #include "scmi_hal_defs.h"
++#include "scmi_log.h"
+ #include <stdint.h>
++#include <stdio.h>
++#include <stddef.h>
+ 
+ #ifdef __cplusplus
+ extern "C" {
+ #endif
+ 
++#ifdef SCMI_COMMS_FOR_BL2_POLLING_MODE
+ #define SCMI_HAL_WAIT_TIME 1000000
++#endif /* SCMI_COMMS_FOR_BL2_POLLING_MODE */
++
++#ifdef SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS
++/**
++ * \brief Designations for different pages of the SRAM block. Page
++ *        numbers are in consecutive order.
++ */
++enum scmi_sram_page_designations {
++    SCMI_COMMAND_SRAM_PAGE,
++    SCMI_NOTIFIER_SRAM_PAGE,
++    SCMI_SRAM_PAGE_COUNT
++};
++
++/**
++ * \brief Structure for associating SRAM region and MHU doorbell flag bit with
++ *        SCMI message type.
++ */
++struct scmi_sram_page_config {
++    struct transport_buffer_t *const base_addr; /* Transport buffer used to hold messages */
++    uint32_t pbx_db_flag_bit; /* Associated postbox (outgoing) doorbell flag */
++    uint32_t mbx_db_flag_bit; /* Associated mailbox (incoming) doorbell flag */
++    uint32_t page_access;     /* Page is available for safe use */
++};
++#endif /* SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS */
+ 
+ /**
+  * \brief Initialize the SCMI transport shared memory area.
+@@ -52,12 +80,40 @@ scmi_comms_err_t scmi_hal_doorbell_clear(void);
+  */
+ scmi_comms_err_t scmi_hal_doorbell_read(uint32_t *value);
+ 
++#ifdef SCMI_COMMS_FOR_BL2_POLLING_MODE
+ /**
+  * \brief busy wait for a period (time depends on the instruction cycle)
+  *
+  * \param[in] cycles
+  */
+ void scmi_hal_wait(uint32_t cycles);
++#endif /* SCMI_COMMS_FOR_BL2_POLLING_MODE */
++
++#ifdef SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS
++/**
++ * \brief Read from shared memory at the page corresponding to the doorbell
++ *        flag bit set.
++ * 
++ * \param[in] db_flag_bit  Doorbell flag bit to select which shared memory page to read.
++ * \param[out] msg  SCMI message buffer for reading a message from shared memory.
++ * 
++ *  \return SCMI_COMMS_SUCCESS on success, SCMI_COMMS_GENERIC_ERROR or SCMI_COMMS_INVALID_ARGUMENT
++ *          on failure.
++ */
++scmi_comms_err_t scmi_hal_shared_memory_read(uint32_t db_flag_bit, struct scmi_message_t *msg);
++
++/**
++ * \brief Handle a system power state change.
++ *
++ * \param[in] agent_id      Identifier of the agent that caused the power state change
++ * \param[in] flags         Power state change flags
++ * \param[in] system_state  Power state that is being transitioned to
++ *
++ * \return SCMI status value.
++ */
++int32_t scmi_hal_sys_power_state(uint32_t agent_id, uint32_t flags,
++                                 uint32_t system_state);
++#endif /* SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS */
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal_defs.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal_defs.h
+index eba809783..f873e6b03 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal_defs.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal_defs.h
+@@ -17,10 +17,25 @@ extern "C" {
+ #define SI_SHARED_MEMORY_BASE HOST_RSE_SI_SSRAM_ATU_BASE_S
+ #define SI_SHARED_MEMORY_SIZE 0x80ULL
+ 
++#define SI_COMMAND_MEMORY_BASE  SI_SHARED_MEMORY_BASE
++
+ /* Doorbell channel for communicating with SI CL0 */
+-#define SI_MHU_DOORBELL_CHANNEL 0
+-#define SI_MHU_PBX_FLAG         (1 << 1)   /* bit 1 */
+-#define SI_MHU_MBX_FLAG         (1 << 1)   /* bit 1 */
++#define SI_MHU_DOORBELL_CHANNEL 0UL
++
++#define SI_MHU_COMMAND_PBX_FLAG  (1UL << 1U) /* 1st bit, value == 2 */
++#define SI_MHU_COMMAND_MBX_FLAG  (1UL << 1U)
++
++#define SCMI_MHU_DOORBELL_VALUE_INVALID 0x0UL
++
++#ifdef SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS
++#define SI_NOTIFIER_MEMORY_BASE (SI_COMMAND_MEMORY_BASE + SI_SHARED_MEMORY_SIZE)
++
++#define SI_MHU_NOTIFIER_PBX_FLAG (1UL << 2U) /* 2nd bit, value == 4 */
++#define SI_MHU_NOTIFIER_MBX_FLAG (1UL << 2U)
++
++#define SCP_SHARED_MEMORY_BASE SI_SHARED_MEMORY_BASE
++#define SCP_SHARED_MEMORY_SIZE SI_SHARED_MEMORY_SIZE
++#endif /* SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS */
+ 
+ #ifdef __cplusplus
+ }
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_log.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_log.h
+new file mode 100644
+index 000000000..a66229093
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_log.h
+@@ -0,0 +1,37 @@
++/*
++ * SPDX-License-Identifier: BSD-3-Clause
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ */
++
++#ifndef __SCMI_LOG_H__
++#define __SCMI_LOG_H__
++
++#ifdef SCMI_COMMS_FOR_BL2_POLLING_MODE
++
++#include "bootutil/bootutil_log.h"
++
++#define BL2_LOG_PREFIX "BL2: "
++
++#define SCMI_LOG_INF(...) BOOT_LOG_INF(BL2_LOG_PREFIX __VA_ARGS__)
++#define SCMI_LOG_DBG(...) BOOT_LOG_DBG(BL2_LOG_PREFIX __VA_ARGS__)
++#define SCMI_LOG_ERR(...) BOOT_LOG_ERR(BL2_LOG_PREFIX __VA_ARGS__)
++
++#endif
++#ifdef SCMI_COMMS_FOR_RUNTIME_IRQ_NOTIFICATIONS
++
++#include "tfm_log_unpriv.h"
++
++#define SYS_LOG_PREFIX "[SYS][SCMI] "
++#define INF_LOG_PREFIX "[INF][SCMI] "
++#define DBG_LOG_PREFIX "[DBG][SCMI] "
++#define ERR_LOG_PREFIX "[ERR][SCMI] "
++#define NEWLINE_SUFFIX "\r\n"
++
++#define SCMI_LOG_SYS(fmt, ...) printf(SYS_LOG_PREFIX fmt NEWLINE_SUFFIX, ##__VA_ARGS__)
++#define SCMI_LOG_INF(fmt, ...) INFO_UNPRIV_RAW(INF_LOG_PREFIX fmt NEWLINE_SUFFIX, ##__VA_ARGS__)
++#define SCMI_LOG_DBG(fmt, ...) VERBOSE_UNPRIV_RAW(DBG_LOG_PREFIX fmt NEWLINE_SUFFIX, ##__VA_ARGS__)
++#define SCMI_LOG_ERR(fmt, ...) ERROR_UNPRIV_RAW(ERR_LOG_PREFIX fmt NEWLINE_SUFFIX, ##__VA_ARGS__)
++
++#endif
++
++#endif /* __SCMI_LOG_H__ */
+-- 
+2.34.1
+

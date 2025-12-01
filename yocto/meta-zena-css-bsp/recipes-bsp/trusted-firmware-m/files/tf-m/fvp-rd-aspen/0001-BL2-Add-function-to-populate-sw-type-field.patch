@@ -1,0 +1,106 @@
+From 7c1ce6809041d6bee7246ad901a78e9fcf48b698 Mon Sep 17 00:00:00 2001
+From: Maximilian Berndt <maximilian.berndt@arm.com>
+Date: Fri, 9 May 2025 09:54:37 +0100
+Subject: [PATCH] BL2: Add function to populate sw type field
+
+Add a weak function to populate sw_type field in measured boot
+metadata struct. The intention is that this function can be overridden
+by platform code that may use a different configuration on boot IDs.
+
+Upstream-Status: Pending
+
+Signed-off-by: Maximilian Berndt <maximilian.berndt@arm.com>
+---
+ bl2/src/shared_data.c | 64 +++++++++++++++++++++++++++----------------
+ 1 file changed, 41 insertions(+), 23 deletions(-)
+
+diff --git a/bl2/src/shared_data.c b/bl2/src/shared_data.c
+index 1788e3c6e..3ef638449 100644
+--- a/bl2/src/shared_data.c
++++ b/bl2/src/shared_data.c
+@@ -1,5 +1,5 @@
+ /*
+- * Copyright (c) 2021-2024, Arm Limited. All rights reserved.
++ * Copyright (c) 2021-2025, Arm Limited. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -163,6 +163,43 @@ static int collect_image_measurement_and_metadata(
+ }
+ #endif /* TFM_MEASURED_BOOT_API */
+ 
++__attribute__((weak))
++int write_sw_type_to_metadata(enum boot_measurement_slot_t slot_id, struct boot_measurement_metadata *metadata)
++{
++    if (metadata == NULL) {
++        return 1;
++    }
++
++    if (slot_id >= BOOT_MEASUREMENT_SLOT_MAX) {
++        return 1;
++    }
++
++    switch (slot_id) {
++    case BOOT_MEASUREMENT_SLOT_RT_0:
++        if (sizeof(metadata->sw_type) < sizeof("RT_0")) {
++            return 1;
++        }
++        memcpy(metadata->sw_type, "RT_0", sizeof("RT_0"));
++        break;
++    case BOOT_MEASUREMENT_SLOT_RT_1:
++        if (sizeof(metadata->sw_type) < sizeof("RT_1")) {
++            return 1;
++        }
++        memcpy(metadata->sw_type, "RT_1", sizeof("RT_1"));
++        break;
++    case BOOT_MEASUREMENT_SLOT_RT_2:
++        if (sizeof(metadata->sw_type) < sizeof("RT_2")) {
++            return 1;
++        }
++        memcpy(metadata->sw_type, "RT_2", sizeof("RT_2"));
++        break;
++    default:
++        /* Proceed without this piece of data. */
++        break;
++    }
++    return 0;
++}
++
+ /**
+  * Add application specific data to the shared memory area between the
+  * bootloader and runtime SW.
+@@ -246,28 +283,9 @@ int boot_save_shared_data(const struct image_header *hdr,
+     /* Determine the index of the measurement slot. */
+     slot_id = BOOT_MEASUREMENT_SLOT_RT_0 + mcuboot_image_id;
+ 
+-    switch (slot_id) {
+-    case BOOT_MEASUREMENT_SLOT_RT_0:
+-        if (sizeof(metadata.sw_type) < sizeof("RT_0")) {
+-            return 1;
+-        }
+-        memcpy(metadata.sw_type, "RT_0", sizeof("RT_0"));
+-        break;
+-    case BOOT_MEASUREMENT_SLOT_RT_1:
+-        if (sizeof(metadata.sw_type) < sizeof("RT_1")) {
+-            return 1;
+-        }
+-        memcpy(metadata.sw_type, "RT_1", sizeof("RT_1"));
+-        break;
+-    case BOOT_MEASUREMENT_SLOT_RT_2:
+-        if (sizeof(metadata.sw_type) < sizeof("RT_2")) {
+-            return 1;
+-        }
+-        memcpy(metadata.sw_type, "RT_2", sizeof("RT_2"));
+-        break;
+-    default:
+-        /* Proceed without this piece of data. */
+-        break;
++    rc = write_sw_type_to_metadata(slot_id, &metadata);
++    if (rc) {
++        return rc;
+     }
+ 
+     rc = collect_image_measurement_and_metadata(hdr, fap,
+-- 
+2.34.1
+

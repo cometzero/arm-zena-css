@@ -1,0 +1,32 @@
+From 2f9b54acb334905718372dfe028b1a98a5f54a39 Mon Sep 17 00:00:00 2001
+From: Musa Antike <musa.antike@arm.com>
+Date: Thu, 21 Aug 2025 10:49:49 +0100
+Subject: [PATCH] CC3XX: Enable CBC_PKCS7_DECRYPT_ARBITRARY to fix
+ psa-crypto-test case256
+
+Fixes psa-crypto-test case 236 (CBC_PKCS7)
+
+This config increases the code size and since RSE currently does not use
+CBC with PKCS7 padding inside, it is not by default enabled in RSE
+
+Upstream-Status: Inappropriate [Enabled to have a better psa-crypto test result]
+Signed-off-by: Musa Antike <musa.antike@arm.com>
+---
+ .../arm/drivers/cc3xx/psa_driver_api/cc3xx_psa_api_config.h     | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/platform/ext/target/arm/drivers/cc3xx/psa_driver_api/cc3xx_psa_api_config.h b/platform/ext/target/arm/drivers/cc3xx/psa_driver_api/cc3xx_psa_api_config.h
+index 5ecdcf50d..c5dc3d443 100644
+--- a/platform/ext/target/arm/drivers/cc3xx/psa_driver_api/cc3xx_psa_api_config.h
++++ b/platform/ext/target/arm/drivers/cc3xx/psa_driver_api/cc3xx_psa_api_config.h
+@@ -29,6 +29,6 @@
+ 
+ #define CC3XX_CONFIG_ENABLE_STREAM_CIPHER
+ 
+-//#define CC3XX_CONFIG_CBC_PKCS7_DECRYPT_ARBITRARY_LENGTHS
++#define CC3XX_CONFIG_CBC_PKCS7_DECRYPT_ARBITRARY_LENGTHS
+ 
+ #endif /* __CC3XX_PSA_API_CONFIG_H__ */
+-- 
+2.34.1
+

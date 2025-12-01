@@ -1,0 +1,48 @@
+From 69e588b201fdb4f4f8cbca9dcbaa7bcf34e67489 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Mon, 3 Nov 2025 17:57:07 +0000
+Subject: [PATCH] rse: css-aspen: Add Safety Island ATU mapping for AP GIC
+
+The AP GIC multiview must be configured by Safety Island Cluster 0.
+To enable this, add an ATU mapping so that SI CL0 can access
+the AP GIC.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../automotive_rd/css-aspen/device/host_device_definition.c | 6 ++++++
+ .../automotive_rd/css-aspen/device/host_device_definition.h | 1 +
+ 2 files changed, 7 insertions(+)
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.c
+index befae0792..086c7853c 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.c
+@@ -139,6 +139,12 @@ struct atu_map si_atu_regions[SI_ATU_REGION_COUNT] = {
+         .size = 0x100000UL,
+         .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+     },
++    [SI_ATU_REGION_IDX_AP_GIC] = {
++        .log_addr = 0xD0770000UL,
++        .phy_addr = 0x20000000ULL,
++        .size = 0x8000000UL,
++        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
++    },
+     [SI_ATU_REGION_IDX_SHARED_SRAM] = {
+         .log_addr = 0xE0030000UL,
+         .phy_addr = 0x0ULL,
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.h
+index 983cd2344..08b5e6dfc 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.h
+@@ -58,6 +58,7 @@ enum SI_ATU_REGIONS {
+     SI_ATU_REGION_IDX_NI710AE_CLUSTER3_FMU,
+     SI_ATU_REGION_IDX_NI710AE_SYS_CTRL,
+     SI_ATU_REGION_IDX_NI710AE_SMD,
++    SI_ATU_REGION_IDX_AP_GIC,
+     SI_ATU_REGION_IDX_SHARED_SRAM,
+     SI_ATU_REGION_IDX_SHARED_SRAM_NS,
+     SI_ATU_REGION_COUNT,
+-- 
+2.34.1
+

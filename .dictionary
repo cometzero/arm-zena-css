@@ -89,6 +89,7 @@ hotplug
 IMAGEDEPENDS
 IMAGETYPE
 inappropriatemsg
+includedir
 includenotfound
 jsonschema
 Kconfig
@@ -102,9 +103,12 @@ machineoverrides
 mainmenu
 makeareadme
 mandatoryvar
+mbedcrypto
 MBEDTLS
+mcuboot
 modsign
 multilineident
+networkx
 noanonpython
 nodistro
 nonarch
@@ -124,7 +128,9 @@ postfuncs
 pregen
 pswd
 ptable
+pyelftools
 pyhsslms
+qcbor
 ramfw
 rdaspen
 RDEPENDS

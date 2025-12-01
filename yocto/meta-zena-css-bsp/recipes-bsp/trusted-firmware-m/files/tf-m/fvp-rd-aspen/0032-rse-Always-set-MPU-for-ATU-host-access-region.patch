@@ -1,0 +1,104 @@
+From a2405e14f6dbdb9448ce2a0b4714a9ca26449af6 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Sun, 31 Aug 2025 17:11:03 +0100
+Subject: [PATCH] rse: Always set MPU for ATU host-access region
+
+The host-access region in RSE is used to map all ATU-accessible
+devices, not just the host UART. Currently, the MPU attributes for
+this region are programmed only when the host UART is enabled, which
+can leave other ATU mappings with cacheable attributes.
+
+Configure the MPU for the host-access region unconditionally so all
+ATU mappings are treated as non-cacheable/device memory, avoiding
+stale reads and ordering issues.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Signed-off-by: Ambroise Vincent <ambroise.vincent@arm.com>
+---
+ platform/ext/target/arm/rse/common/bl1/boot_hal_bl1_1.c | 8 +++-----
+ platform/ext/target/arm/rse/common/bl1/boot_hal_bl1_2.c | 5 -----
+ 2 files changed, 3 insertions(+), 10 deletions(-)
+
+diff --git a/platform/ext/target/arm/rse/common/bl1/boot_hal_bl1_1.c b/platform/ext/target/arm/rse/common/bl1/boot_hal_bl1_1.c
+index e597943c2..3a33764cf 100644
+--- a/platform/ext/target/arm/rse/common/bl1/boot_hal_bl1_1.c
++++ b/platform/ext/target/arm/rse/common/bl1/boot_hal_bl1_1.c
+@@ -55,7 +55,6 @@ extern ARM_DRIVER_FLASH FLASH_DEV_NAME;
+ 
+ REGION_DECLARE(Image$$, ARM_LIB_STACK, $$ZI$$Base);
+ 
+-#if defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART)
+ static struct mpu_armv8m_dev_t dev_mpu_s = { MPU_BASE };
+ 
+ static int32_t init_mpu_region_for_atu(void)
+@@ -84,7 +83,6 @@ static int32_t init_mpu_region_for_atu(void)
+     FIH_CALL(mpu_armv8m_enable, rc, &dev_mpu_s, PRIVILEGED_DEFAULT_ENABLE, HARDFAULT_NMI_ENABLE);
+     return rc;
+ }
+-#endif /* defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART) */
+ 
+ static void wait_for_vm_erase_to_finish_and_enable_cache(void)
+ {
+@@ -127,10 +125,8 @@ int32_t boot_platform_init(void)
+     struct rse_sacfg_t *sacfg = (struct rse_sacfg_t *)RSE_SACFG_BASE_S;
+     sacfg->secrespcfg |= CMSDK_SECRESPCFG_BUS_ERR_MASK;
+ 
+-#ifdef LOGGING_ENABLED
+-#ifdef RSE_USE_HOST_UART
+     /**
+-     * If we are using the ATU to map the host UART into the RSE memory
++     * If we are using the ATU to map host devices into the RSE memory
+      * map then we also need to configure the MPU to ensure that the
+      * address space we access from the RSE is marked as device memory
+      * to avoid CPU caching. In this case, we also configure the entire
+@@ -142,6 +138,7 @@ int32_t boot_platform_init(void)
+         return err;
+     }
+ 
++#ifdef RSE_USE_HOST_UART
+     /* Initialize ATU driver */
+     err = atu_rse_drv_init(&ATU_DEV_S, ATU_DOMAIN_ROOT, atu_regions_static, atu_stat_count);
+     if (err != ATU_ERR_NONE) {
+@@ -149,6 +146,7 @@ int32_t boot_platform_init(void)
+     }
+ #endif /* RSE_USE_HOST_UART */
+ 
++#ifdef LOGGING_ENABLED
+     stdio_init();
+ #endif /* LOGGING_ENABLED */
+ 
+diff --git a/platform/ext/target/arm/rse/common/bl1/boot_hal_bl1_2.c b/platform/ext/target/arm/rse/common/bl1/boot_hal_bl1_2.c
+index 6d3d9b788..84415eb33 100644
+--- a/platform/ext/target/arm/rse/common/bl1/boot_hal_bl1_2.c
++++ b/platform/ext/target/arm/rse/common/bl1/boot_hal_bl1_2.c
+@@ -68,9 +68,7 @@ extern ARM_DRIVER_FLASH FLASH_DEV_NAME;
+ 
+ /* List the MPU regions to be configured */
+ enum {
+-#if !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART))
+     ATU_WINDOW_REGION_CFG_NR = 0, /*!< Required for ATU config, not always present */
+-#endif
+     ROM_REGION_CFG_NR             /*!< Always configured last as it's required to disable ROM exec */
+ };
+ 
+@@ -118,7 +116,6 @@ uint32_t bl1_image_get_flash_offset(uint32_t image_id)
+ }
+ #endif
+ 
+-#if !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART))
+ static int32_t init_mpu_region_for_atu(void)
+ {
+     static struct mpu_armv8m_dev_t dev_mpu_s = { MPU_BASE };
+@@ -146,8 +143,6 @@ static int32_t init_mpu_region_for_atu(void)
+     return mpu_armv8m_enable(&dev_mpu_s, PRIVILEGED_DEFAULT_ENABLE, HARDFAULT_NMI_ENABLE);
+ }
+ 
+-#endif /* !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART)) */
+-
+ #ifdef RSE_SUPPORT_ROM_LIB_RELOCATION
+ static void setup_got_register(void)
+ {
+-- 
+2.34.1
+

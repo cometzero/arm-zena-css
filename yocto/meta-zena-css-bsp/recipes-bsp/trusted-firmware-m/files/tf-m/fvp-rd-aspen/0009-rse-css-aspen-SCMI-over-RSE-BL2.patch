@@ -1,0 +1,516 @@
+From 08c958fe23dc523c7859618c737e1b0650a72cc6 Mon Sep 17 00:00:00 2001
+From: boxshy01 <Shishir.Boxey@arm.com>
+Date: Fri, 21 Feb 2025 09:43:00 +0000
+Subject: [PATCH] rse:css-aspen: SCMI over RSE BL2
+
+scmi driver ported to RSE BL2.
+
+Signed-off-by: Shishir Boxey <Shishir.Boxey@arm.com>
+
+Upstream-Status: Pending
+---
+ .../automotive_rd/css-aspen/CMakeLists.txt    |   4 +
+ .../css-aspen/bl2/boot_hal_bl2.c              | 105 +++++++++-
+ .../automotive_rd/css-aspen/bl2/scmi_comms.c  | 185 ++++++++++++++++++
+ .../automotive_rd/css-aspen/bl2/scmi_comms.h  | 124 ++++++++++++
+ 4 files changed, 417 insertions(+), 1 deletion(-)
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/scmi_comms.c
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/scmi_comms.h
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt b/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
+index b2419404b..d46e97f7b 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
+@@ -67,10 +67,13 @@ target_sources(platform_bl2
+     PRIVATE
+         bl2/boot_hal_bl2.c
+         bl2/flash_map_bl2.c
++        bl2/scmi_comms.c
+         cmsis_drivers/Driver_Flash.c
+         device/host_device_definition.c
+         device/rse_expansion_device_definition.c
+         $<$<BOOL:${PLATFORM_HOST_HAS_SI_CL0}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/ppu_drv.c>
++        scmi/scmi_hal.c
++        scmi/scmi_power_domain.c
+         ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi/cfi_drv.c
+         ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c
+         ${PLATFORM_DIR}/ext/target/arm/rse/common/fip_parser/fip_parser.c
+@@ -84,6 +87,7 @@ target_include_directories(platform_bl2
+         cmsis_drivers
+         device
+         host_drivers
++        scmi
+         ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi
+         ${PLATFORM_DIR}/ext/target/arm/drivers/flash/common
+         ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+index f2334ebd0..4bce3ce4c 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+@@ -16,13 +16,20 @@
+ #include "flash_layout.h"
+ #include "flash_map/flash_map.h"
+ #include "host_base_address.h"
++#include "mhu_v3_x.h"
+ #include "platform_base_address.h"
+ #include "platform_regs.h"
++#include "scmi_comms.h"
++#include "scmi_hal.h"
++#include "scmi_power_domain.h"
+ #include "tfm_boot_status.h"
+ #include "tfm_plat_defs.h"
+ 
+ #include <string.h>
+ 
++#define SCMI_BUSY_WAIT_CYCLES       1000000000
++#define MAX_RETRIES_PROTOCOL_VER    3
++
+ extern struct flash_area flash_map[];
+ extern const int flash_map_entry_num;
+ extern ARM_DRIVER_FLASH AP_FLASH_DEV_NAME;
+@@ -194,6 +201,66 @@ int32_t boot_platform_post_init(void)
+     return 0;
+ }
+ 
++/*
++ * Last function called before jumping to runtime. Used for final setup and
++ * cleanup.
++ */
++static int boot_platform_finish(void)
++{
++    /* Composite Power Domain state to be set for the AP */
++    uint32_t scmi_pd_state_set = MOD_PD_COMPOSITE_STATE(
++        MOD_PD_LEVEL_2, 0, MOD_PD_STATE_ON, MOD_PD_STATE_ON, MOD_PD_STATE_ON);
++
++    scmi_comms_err_t scmi_err;
++    uint32_t scmi_pd_id = 0;    /*power domain id of the AP*/
++    uint32_t scmi_pd_attributes;
++    uint8_t scmi_pd_name[SCMI_POWER_DOMAIN_NAME_LEN];
++    uint32_t scmi_pd_state_get;
++
++    BOOT_LOG_INF("BL2: AP power domain id = %d.", scmi_pd_id);
++
++    /* Read the attributes of the AP power domain */
++    scmi_err = scmi_comm_power_domain_attributes(scmi_pd_id,
++        &scmi_pd_attributes, &scmi_pd_name[0]);
++
++    if (scmi_err == SCMI_COMMS_SUCCESS) {
++        BOOT_LOG_INF("BL2: AP power domain name = %s.", scmi_pd_name);
++        BOOT_LOG_INF("BL2: AP power domain attributes = 0x%x.",
++            scmi_pd_attributes);
++    } else {
++        BOOT_LOG_ERR("BL2: Fatal, SCMI get power domain attributes failed.");
++        scmi_comm_abort();
++        return 1;
++    }
++
++    /*
++     * Send SCMI command to SI CL0 to indicate that the RSE initialization is
++     * complete and that the SCP-firmware can turn on the AP primary core.
++     */
++    scmi_err = scmi_comm_power_domain_state_set(scmi_pd_id, scmi_pd_state_set);
++
++    if (scmi_err != SCMI_COMMS_SUCCESS) {
++        BOOT_LOG_ERR("BL2: Fatal, RSE to SCP SCMI power on AP failed.");
++        scmi_comm_abort();
++        return 1;
++    }
++
++    /* Read back the power domain state*/
++    scmi_err = scmi_comm_power_domain_state_get(scmi_pd_id,
++        &scmi_pd_state_get);
++
++    if (scmi_err == SCMI_COMMS_SUCCESS) {
++        BOOT_LOG_INF("BL2: AP power domain state = 0x%x.", scmi_pd_state_get);
++    } else {
++        BOOT_LOG_ERR("BL2: Fatal, Read back AP state failed.");
++        scmi_comm_abort();
++        return 1;
++    }
++
++    BOOT_LOG_INF("BL2: RSE to SCP SCMI power on AP succeeded.");
++    return 0;
++}
++
+ static enum atu_error_t initialise_atu_regions(struct atu_dev_t *dev,
+                                                uint8_t region_count,
+                                                const struct atu_map *regions,
+@@ -247,7 +314,7 @@ static int boot_platform_pre_load_secure(void)
+ 
+ static int boot_platform_post_load_secure(void)
+ {
+-    return 0;
++    return boot_platform_finish();
+ }
+ 
+ /*
+@@ -288,9 +355,45 @@ static enum atu_error_t initialize_ap_atu(void)
+ static int boot_platform_pre_load_ap_bl2(void)
+ {
+     enum atu_error_t atu_err;
++    scmi_comms_err_t scmi_err;
+ 
+     BOOT_LOG_INF("BL2: AP BL2 pre load start");
+ 
++    /* Init the SCMI communication context */
++    BOOT_LOG_INF("BL2: Init SCMI comm to SCP ...");
++    scmi_err = scmi_comm_init();
++    BOOT_LOG_INF("BL2: SCMI to SCP share ram address = 0x%x",
++        HOST_RSE_SI_SSRAM_ATU_BASE_S);
++    if (scmi_err == SCMI_COMMS_SUCCESS) {
++        BOOT_LOG_INF("BL2: Init SCMI comm to SCP succeeded");
++    } else {
++        BOOT_LOG_ERR("BL2: Fatal, init SCMI comm to SCP failed");
++        return 1;
++    }
++
++    /* Check if SCP SCMI service is live? */
++    for (uint8_t retries = 0; retries < MAX_RETRIES_PROTOCOL_VER; retries++) {
++        uint32_t scmi_protocol_version;
++
++        BOOT_LOG_INF("BL2: Getting SCMI power domain protocol version...");
++        scmi_err = scmi_comm_get_power_domain_version(&scmi_protocol_version);
++
++        if (scmi_err == SCMI_COMMS_SUCCESS) {
++            BOOT_LOG_INF("BL2: SCP ready. Power domain protocol version = 0x%x.",
++                            scmi_protocol_version);
++            break;
++        }
++        BOOT_LOG_INF("BL2: Failed to get protocol version, retrying...");
++        BOOT_LOG_INF("BL2: Busy wait...");
++        scmi_hal_wait(SCMI_BUSY_WAIT_CYCLES);
++    }
++
++    if (scmi_err != SCMI_COMMS_SUCCESS) {
++        BOOT_LOG_ERR("BL2: SCP is not ready. Abort");
++        scmi_comm_abort();
++        return 1;
++    }
++
+     /* Configure RSE ATU to access AP Secure Flash for AP BL2 */
+     atu_err = atu_rse_initialize_region(&ATU_DEV_S,
+                                         HOST_AP_FLASH_ATU_ID,
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/scmi_comms.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/scmi_comms.c
+new file mode 100644
+index 000000000..49fdb34db
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/scmi_comms.c
+@@ -0,0 +1,185 @@
++/*
++ * SPDX-License-Identifier: BSD-3-Clause
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ *
++ */
++
++#include "bootutil/bootutil_log.h"
++
++#include <assert.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <string.h>
++
++#include "scmi_comms.h"
++#include "scmi_hal.h"
++
++#define TRANSPORT_BUFFER_STATUS_FREE_POS  0
++#define TRANSPORT_BUFFER_STATUS_FREE_MASK \
++    (UINT32_C(0x1) << TRANSPORT_BUFFER_STATUS_FREE_POS)
++
++#define TRANSPORT_BUFFER_STATUS_ERROR_POS 1
++#define TRANSPORT_BUFFER_STATUS_ERROR_MASK \
++    (UINT32_C(0x1) << TRANSPORT_BUFFER_STATUS_ERROR_POS)
++
++#define TRANSPORT_BUFFER_FLAGS_INTERRUPT_POS 0
++#define TRANSPORT_BUFFER_FLAGS_INTERRUPT_MASK \
++    (UINT32_C(0x1) << TRANSPORT_BUFFER_FLAGS_INTERRUPT_POS)
++
++
++uint32_t scmi_message_header(uint8_t message_id, uint8_t message_type,
++                                    uint8_t protocol_id, uint8_t token)
++{
++    return (((uint32_t)message_id << SCMI_MESSAGE_HEADER_MESSAGE_ID_POS) &
++            SCMI_MESSAGE_HEADER_MESSAGE_ID_MASK) |
++           (((uint32_t)message_type << SCMI_MESSAGE_HEADER_MESSAGE_TYPE_POS) &
++            SCMI_MESSAGE_HEADER_MESSAGE_TYPE_MASK) |
++           (((uint32_t)protocol_id << SCMI_MESSAGE_HEADER_PROTOCOL_ID_POS) &
++            SCMI_MESSAGE_HEADER_PROTOCOL_ID_MASK) |
++           (((uint32_t)token << SCMI_MESSAGE_HEADER_TOKEN_POS) &
++            SCMI_MESSAGE_HEADER_TOKEN_MASK);
++}
++
++static struct transport_buffer_t *const shared_memory =
++    (struct transport_buffer_t *)SI_SHARED_MEMORY_BASE;
++
++/**
++ * \brief Initialize the SCMI transport layer.
++ *
++ * \return Error value as defined by scmi_comms_err_t.
++ */
++static scmi_comms_err_t transport_init(void)
++{
++    scmi_comms_err_t err;
++
++    err = scmi_hal_doorbell_init();
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    err = scmi_hal_shared_memory_init();
++    if (err != SCMI_COMMS_SUCCESS) {
++        BOOT_LOG_INF("SCMI: SCMI shared memory init failure.");
++        return err;
++    }
++
++    shared_memory->flags = 0;
++    shared_memory->length = 0;
++    shared_memory->status = TRANSPORT_BUFFER_STATUS_FREE_MASK;
++
++    return SCMI_COMMS_SUCCESS;
++}
++
++scmi_comms_err_t transport_receive(struct scmi_message_t *msg)
++{
++    /* Validate input */
++    if (msg == NULL) {
++        return SCMI_COMMS_INVALID_ARGUMENT;
++    }
++    scmi_comms_err_t err = scmi_hal_doorbell_clear();
++
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    uint32_t length = shared_memory->length;
++
++    /* Validate received message length */
++    if ((length < sizeof(shared_memory->message_header)) ||
++        (length > TRANSPORT_BUFFER_MAX_LENGTH)) {
++        return SCMI_COMMS_INVALID_ARGUMENT;
++    }
++
++    /* Copy the received message from shared memory */
++    memcpy(msg, &shared_memory->message_header, length);
++    /* Correct payload length calculation */
++    msg->payload_len = length - sizeof(msg->header);
++
++    return SCMI_COMMS_SUCCESS;
++}
++
++int32_t transport_send(const struct scmi_message_t *msg)
++{
++    scmi_comms_err_t err;
++    uint32_t length = msg->payload_len + sizeof(msg->header);
++
++    /* Validate message size before sending */
++    if (length > TRANSPORT_BUFFER_MAX_LENGTH) {
++        return SCMI_COMMS_INVALID_ARGUMENT;
++    }
++
++    /* Wait for channel to be free */
++    scmi_hal_wait(SCMI_HAL_WAIT_TIME);
++    if (!(shared_memory->status & TRANSPORT_BUFFER_STATUS_FREE_MASK)) {
++        return SCMI_STATUS_GENERIC_ERROR;
++    }
++
++    /* Populate shared memory with the message */
++    memcpy(&shared_memory->message_header, msg, length);
++    shared_memory->length = length;
++
++    /* Require the response set a bit of channel*/
++    shared_memory->flags |= TRANSPORT_BUFFER_FLAGS_INTERRUPT_MASK;
++
++    /* Mark channel as busy */
++    shared_memory->status &= ~TRANSPORT_BUFFER_STATUS_FREE_MASK;
++
++    /* Ring doorbell to notify receiver */
++    err = scmi_hal_doorbell_ring();
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++    return SCMI_COMMS_SUCCESS;
++}
++
++scmi_comms_err_t transport_wait(void)
++{
++    scmi_comms_err_t err;
++    uint32_t value = 0;
++
++    err = scmi_hal_doorbell_read(&value);
++    if (err != SCMI_COMMS_SUCCESS) {
++        return SCMI_COMMS_HARDWARE_ERROR;
++    }
++
++    if (!(value & SI_MHU_MBX_FLAG)) {
++        return SCMI_STATUS_GENERIC_ERROR;
++    }
++
++    return SCMI_COMMS_SUCCESS;
++}
++
++/**
++ * \brief Abort the last SCMI transport.
++ *
++ * \return Error value as defined by scmi_comms_err_t.
++ */
++static scmi_comms_err_t transport_abort(void)
++{
++    shared_memory->flags = 0;
++    shared_memory->length = 0;
++    shared_memory->status = TRANSPORT_BUFFER_STATUS_FREE_MASK;
++    return scmi_hal_doorbell_clear();
++}
++
++scmi_comms_err_t scmi_comm_init(void)
++{
++    scmi_comms_err_t err;
++
++    err = transport_init();
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    err = scmi_hal_doorbell_clear();
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    return SCMI_COMMS_SUCCESS;
++}
++
++void scmi_comm_abort(void)
++{
++    transport_abort();
++}
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/scmi_comms.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/scmi_comms.h
+new file mode 100644
+index 000000000..5d6dc17bb
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/scmi_comms.h
+@@ -0,0 +1,124 @@
++/*
++ * SPDX-License-Identifier: BSD-3-Clause
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ *
++ */
++
++#ifndef __SCMI_COMMS_H__
++#define __SCMI_COMMS_H__
++
++#include <stdint.h>
++#include "scmi_hal_defs.h"
++#include "scmi_protocol.h"
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++#define SCMI_MESSAGE_HEADER_MESSAGE_ID_POS   0
++#define SCMI_MESSAGE_HEADER_MESSAGE_ID_MASK \
++    (UINT32_C(0xFF) << SCMI_MESSAGE_HEADER_MESSAGE_ID_POS)
++
++#define SCMI_MESSAGE_HEADER_MESSAGE_TYPE_POS 8
++#define SCMI_MESSAGE_HEADER_MESSAGE_TYPE_MASK \
++    (UINT32_C(0x3) << SCMI_MESSAGE_HEADER_MESSAGE_TYPE_POS)
++
++#define SCMI_MESSAGE_HEADER_PROTOCOL_ID_POS  10
++#define SCMI_MESSAGE_HEADER_PROTOCOL_ID_MASK \
++    (UINT32_C(0xFF) << SCMI_MESSAGE_HEADER_PROTOCOL_ID_POS)
++
++#define SCMI_MESSAGE_HEADER_TOKEN_POS        18
++#define SCMI_MESSAGE_HEADER_TOKEN_MASK \
++    (UINT32_C(0x3FF) << SCMI_MESSAGE_HEADER_TOKEN_POS)
++
++#define TRANSPORT_BUFFER_MAX_LENGTH \
++  (SI_SHARED_MEMORY_SIZE - offsetof(struct transport_buffer_t, message_header))
++
++/**
++ * \brief Shared memory area layout used for sending & receiving messages
++ */
++struct transport_buffer_t {
++    uint32_t reserved0; /**< Reserved, must be zero */
++
++    volatile uint32_t status; /**< Channel status */
++    uint64_t reserved1; /**< Implementation defined field */
++    uint32_t flags; /**< Channel flags */
++    volatile uint32_t length; /**< Length(bytes) of message header+payload */
++    uint32_t message_header; /**< Message header */
++    uint32_t message_payload[]; /**< Message payload */
++};
++
++#define SCMI_MESSAGE_PAYLOAD_MAX_WORDS \
++    ((TRANSPORT_BUFFER_MAX_LENGTH - sizeof(uint32_t)) / sizeof(uint32_t))
++
++typedef enum {
++    SCMI_COMMS_SUCCESS = 0,
++    SCMI_COMMS_GENERIC_ERROR,
++    SCMI_COMMS_INVALID_ARGUMENT,
++    SCMI_COMMS_HARDWARE_ERROR,
++} scmi_comms_err_t;
++
++/**
++ * \brief Structure representing an SCMI message.
++ */
++struct scmi_message_t {
++    uint32_t header;
++    uint32_t payload[SCMI_MESSAGE_PAYLOAD_MAX_WORDS];
++    uint32_t payload_len;
++};
++
++/**
++ * @brief Constructs an SCMI message header.
++ *
++ * @param[in] message_id Identifier for the SCMI message.
++ * @param[in] message_type Type of SCMI message.
++ * @param[in] protocol_id Protocol ID associated with the message.
++ * @param[in] token Transaction token for message tracking.
++ * @return uint32_t Encoded SCMI message header.
++ */
++uint32_t scmi_message_header(uint8_t message_id, uint8_t message_type,
++                                    uint8_t protocol_id, uint8_t token);
++
++/**
++ * \brief Init SCMI comm context.
++ * \return Error value as defined by scmi_comms_err_t.
++ */
++scmi_comms_err_t scmi_comm_init(void);
++
++/**
++ * \brief Abort the last scmi comm transaction. It clears the internal
++ * status/flags of the transport layers.
++ */
++void scmi_comm_abort(void);
++
++/**
++ * \brief Write a message from the local buffer to the shared memory and wait
++ *        for a peer end acknowledge to read the message.
++ *
++ * \param[in] msg  SCMI message
++ *
++ * \return Error value as defined by scmi_comms_err_t.
++ */
++int32_t transport_send(const struct scmi_message_t *msg);
++
++/**
++ * \brief Read a message from the shared memory to the local buffer.
++ *
++ * \param[out] msg  SCMI message
++ *
++ * \return Error value as defined by scmi_comms_err_t.
++ */
++scmi_comms_err_t transport_receive(struct scmi_message_t *msg);
++
++/**
++ * \brief Wait for the SCMI platform response by reading doorbell register
++ *  expected flag is set.
++ * \return Error value as defined by scmi_comms_err_t.
++ */
++scmi_comms_err_t transport_wait(void);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* __SCMI_COMMS_H__ */
+-- 
+2.34.1
+

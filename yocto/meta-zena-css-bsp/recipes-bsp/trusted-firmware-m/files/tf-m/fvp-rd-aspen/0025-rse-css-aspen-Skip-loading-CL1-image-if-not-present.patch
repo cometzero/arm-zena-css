@@ -1,0 +1,297 @@
+From 1304b6534f55e0abd1e48a43e489c0b0078c5bb9 Mon Sep 17 00:00:00 2001
+From: Divin Raj <divin.raj@arm.com>
+Date: Wed, 10 Sep 2025 12:43:06 +0100
+Subject: [PATCH] rse: css-aspen: Skip loading CL1 image if not present
+
+Add logic to skip loading the CL1 firmware image when CL1 is not
+present (Aspen Min variant). The System ID register is read to
+determine presence, with a handler added for this check.
+
+Additionally, the SI PPU is powered on before accessing SI address
+space.
+
+Upstream-Status: Pending
+Signed-off-by: Divin Raj <divin.raj@arm.com>
+---
+ .../automotive_rd/css-aspen/CMakeLists.txt    |  1 +
+ .../css-aspen/bl2/boot_hal_bl2.c              | 96 ++++++++++++++-----
+ .../css-aspen/device/host_device_definition.c |  4 +
+ .../css-aspen/device/host_device_definition.h |  2 +
+ .../css-aspen/host_atu_base_address.h         | 10 ++
+ .../css-aspen/host_drivers/sid_drv.c          | 35 +++++++
+ .../css-aspen/host_drivers/sid_drv.h          | 28 ++++++
+ 7 files changed, 153 insertions(+), 23 deletions(-)
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/sid_drv.c
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/sid_drv.h
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt b/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
+index 7b83149cc..320180543 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
+@@ -72,6 +72,7 @@ target_sources(platform_bl2
+         device/host_device_definition.c
+         device/rse_expansion_device_definition.c
+         $<$<BOOL:${PLATFORM_HOST_HAS_SI_CL}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/ppu_drv.c>
++        $<$<BOOL:${PLATFORM_HOST_HAS_SI_CL}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/sid_drv.c>
+         scmi/scmi_hal.c
+         scmi/scmi_power_domain.c
+         ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi/cfi_drv.c
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+index 963c3a657..43b449b55 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+@@ -476,6 +476,40 @@ static int boot_platform_post_load_ap_bl2(void)
+     return 0;
+ }
+ 
++/* Enable SI PIK is powered on */
++static int boot_platform_si_pre_load(void)
++{
++    enum atu_error_t atu_err;
++    enum ppu_error_t ppu_err;
++
++    /* Configure RSE ATU to access SI PIK */
++    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
++                                        HOST_SI_PIK_ATU_ID,
++                                        HOST_SI_PIK_ATU_WINDOW_BASE_S,
++                                        HOST_SI_PIK_PHYS_BASE,
++                                        HOST_SI_PIK_SIZE);
++    if (atu_err != ATU_ERR_NONE) {
++        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI PIK window", (int)atu_err);
++        return 1;
++    }
++
++    /* Power up SI power domain */
++    ppu_err = ppu_driver_power_on(&HOST_SI_SYSTOP_PPU_DEV);
++    if (ppu_err != PPU_ERR_NONE) {
++        BOOT_LOG_ERR("BL2: SI SYSTOP release failed: %d", (int)ppu_err);
++        return 1;
++    }
++
++    /* Close RSE ATU region configured to access SI PIK */
++    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_SI_PIK_ATU_ID);
++    if (atu_err != ATU_ERR_NONE) {
++        BOOT_LOG_ERR("BL2: ATU uninit failed (%d) for SI PIK window", (int)atu_err);
++        return 1;
++    }
++
++    return 0;
++}
++
+ /*
+  * =========================== SI CL0 LOAD FUNCTIONS ===========================
+  */
+@@ -518,29 +552,6 @@ static int boot_platform_pre_load_si_cl0(void)
+ 
+     BOOT_LOG_INF("BL2: SI CL0 pre load start");
+ 
+-    /* Configure RSE ATU to access SI PIK */
+-    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
+-                                        HOST_SI_PIK_ATU_ID,
+-                                        HOST_SI_PIK_ATU_WINDOW_BASE_S,
+-                                        HOST_SI_PIK_PHYS_BASE,
+-                                        HOST_SI_PIK_SIZE);
+-    if (atu_err != ATU_ERR_NONE) {
+-        return 1;
+-    }
+-
+-    /* Power up SI power domain */
+-    ppu_err = ppu_driver_power_on(&HOST_SI_SYSTOP_PPU_DEV);
+-    if (ppu_err != PPU_ERR_NONE) {
+-        BOOT_LOG_ERR("BL2: SI SYSTOP release failed: %d", (int)ppu_err);
+-        return 1;
+-    }
+-
+-    /* Close RSE ATU region configured to access SI PIK */
+-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_SI_PIK_ATU_ID);
+-    if (atu_err != ATU_ERR_NONE) {
+-        return 1;
+-    }
+-
+     /* Configure RSE ATU to access SI CL0 Cluster Utility Bus */
+     atu_err = atu_rse_initialize_region(&ATU_DEV_S,
+                                         HOST_SI_CL0_CUB_ATU_ID,
+@@ -735,6 +746,32 @@ static int boot_platform_post_load_si_cl1(void)
+     return 0;
+ }
+ 
++static bool check_si_cl1_is_present(void)
++{
++    enum atu_error_t atu_err;
++    bool present = false;
++
++    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
++                                        HOST_SI_SID_ATU_ID,
++                                        HOST_SI_SID_ATU_WINDOW_BASE_S,
++                                        HOST_SI_SID_PHYS_BASE,
++                                        HOST_SI_SID_SIZE);
++    if (atu_err != ATU_ERR_NONE) {
++        BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI SID window", (int)atu_err);
++        return false;
++    }
++
++    present = sid_is_cl1_present(&HOST_SI_SID_DEV);
++
++    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_SI_SID_ATU_ID);
++    if (atu_err != ATU_ERR_NONE) {
++        BOOT_LOG_ERR("BL2: ATU uninit failed (%d) for SI SID window", (int)atu_err);
++        return false;
++    }
++
++    return present;
++}
++
+ /*
+  * ================================= VECTORS ==================================
+  */
+@@ -791,6 +828,19 @@ bool boot_platform_should_load_image(uint32_t image_id)
+         return false;
+     }
+ 
++    if (image_id == RSE_FIRMWARE_SI_CL1_ID) {
++        /* Ensure SI PIK is powered on before accessing SI space*/
++        if (boot_platform_si_pre_load()) {
++            BOOT_LOG_ERR("BL2: SI PIK power-on/pre-load failed");
++            return false;
++        }
++        /* Check if SI CL1 is present */
++        if (!check_si_cl1_is_present()) {
++            BOOT_LOG_INF("BL2: SI CL1 not present, skip loading");
++            return false;
++        }
++    }
++
+     if (image_id >= RSE_FIRMWARE_COUNT) {
+         BOOT_LOG_WRN("BL2: Image %u beyond expected Firmware count: %d",
+                 image_id, RSE_FIRMWARE_COUNT);
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.c
+index a988b8e60..46b7199eb 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.c
+@@ -52,6 +52,10 @@ const struct ppu_dev_t HOST_SI_CL1_CLUS_PPU_DEV = {
+     .ppu_base = HOST_SI_CL1_CUB_ATU_WINDOW_BASE_S + 0x10000,
+     .cluster_safety_base = HOST_SI_CL1_CUB_ATU_WINDOW_BASE_S + 0x80000,
+ };
++
++const struct sid_dev_t HOST_SI_SID_DEV = {
++    .sid_base = HOST_SI_SID_ATU_WINDOW_BASE_S,
++};
+ #endif /* PLATFORM_HOST_HAS_SI_CL */
+ 
+ #ifdef PLATFORM_RSE_HAS_ATU_OWNERSHIP
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.h
+index d48cd2ff9..831001000 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.h
+@@ -19,10 +19,12 @@ extern struct uart_pl011_dev_t UART0_PL011_DEV_NS;
+ 
+ #ifdef PLATFORM_HOST_HAS_SI_CL
+ #include "ppu_drv.h"
++#include "sid_drv.h"
+ extern const struct ppu_dev_t HOST_SI_SYSTOP_PPU_DEV;
+ extern const struct ppu_dev_t HOST_SI_CL0_CLUS_PPU_DEV;
+ extern const struct ppu_dev_t HOST_SI_CL0_CORE0_PPU_DEV;
+ extern const struct ppu_dev_t HOST_SI_CL1_CLUS_PPU_DEV;
++extern const struct sid_dev_t HOST_SI_SID_DEV;
+ #endif /* PLATFORM_HOST_HAS_SI_CL */
+ 
+ #ifdef PLATFORM_RSE_HAS_ATU_OWNERSHIP
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_atu_base_address.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_atu_base_address.h
+index b8db4b2a7..fbf03dfe0 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_atu_base_address.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_atu_base_address.h
+@@ -282,6 +282,16 @@ enum rse_atu_ids {
+ /* SI CL1 Cluster Utility Bus ATU region id */
+ #define HOST_SI_CL1_CUB_ATU_ID            RSE_ATU_FW_INIT_ID
+ 
++#define HOST_SI_SID_ATU_WINDOW_BASE_S (HOST_SI_CL1_CUB_ATU_WINDOW_BASE_S + \
++                                       HOST_SI_CL1_CUB_SIZE)
++/* SI CL SID Base Address */
++#define HOST_SI_SID_PHYS_BASE         0x400002A6B0000ULL
++/* SI CL SID ATU size */
++#define HOST_SI_SID_SIZE              ALIGN_UP(0x10000U,         \
++                                               RSE_ATU_PAGE_SIZE)
++/* SI CL SID ATU region id */
++#define HOST_SI_SID_ATU_ID            RSE_ATU_FW_INIT_ID
++
+ /* ATU region mapping to access Protected Storage */
+ #define HOST_ACCESS_PS_BASE_S      (HOST_ACCESS_BASE_NS + RSE_FLASH_IMG_SIZE)
+ #define HOST_ACCESS_PS_BASE_OFFSET RSE_FLASH_IMG_SIZE
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/sid_drv.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/sid_drv.c
+new file mode 100644
+index 000000000..483e12764
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/sid_drv.c
+@@ -0,0 +1,35 @@
++/*
++ * SPDX-License-Identifier: BSD-3-Clause
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ */
++
++#include "sid_drv.h"
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#include "tfm_hal_device_header.h"
++
++/* SID register offsets */
++#define SID_SYSTEM_ID_OFFSET    0x40
++#define SID_SOC_ID_OFFSET       0x50
++#define SID_NODE_ID_OFFSET      0x60
++#define SID_SYSTEM_CFG_OFFSET   0x70
++
++/* Bit mask for CL1 presence in SYSTEM_CFG */
++#define SID_SYSTEM_CFG_CL1_PRESENT_MASK (1U << 0)
++
++/* Generic register read by offset */
++static inline uint32_t sid_get_reg(const struct sid_dev_t *dev,
++                                   uintptr_t offset)
++{
++    return *(volatile uint32_t *)(dev->sid_base + offset);
++}
++
++/* Check if CL1 is present */
++bool sid_is_cl1_present(const struct sid_dev_t *dev)
++{
++    uint32_t system_cfg = sid_get_reg(dev, SID_SYSTEM_CFG_OFFSET);
++    return (system_cfg & SID_SYSTEM_CFG_CL1_PRESENT_MASK) != 0U;
++}
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/sid_drv.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/sid_drv.h
+new file mode 100644
+index 000000000..713d2b695
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/sid_drv.h
+@@ -0,0 +1,28 @@
++/*
++ * SPDX-License-Identifier: BSD-3-Clause
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ */
++
++#ifndef __SID_DRV_H__
++#define __SID_DRV_H__
++
++#include <stdbool.h>
++#include <stdint.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++/* SID device definition */
++struct sid_dev_t {
++    /* Base address of SID registers */
++    const uintptr_t sid_base;
++};
++
++bool sid_is_cl1_present(const struct sid_dev_t *dev);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* __SID_DRV_H__ */
+-- 
+2.34.1
+

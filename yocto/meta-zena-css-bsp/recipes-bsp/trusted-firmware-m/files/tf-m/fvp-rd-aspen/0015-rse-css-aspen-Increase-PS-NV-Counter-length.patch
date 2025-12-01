@@ -1,0 +1,202 @@
+From 14648388e73090a3eedc76424054a1cc29df4693 Mon Sep 17 00:00:00 2001
+From: David Hu <david.hu2@arm.com>
+Date: Thu, 5 Jun 2025 14:50:03 +0100
+Subject: [PATCH] rse:css-aspen: Increase PS NV Counter length
+
+CSS-Aspen doesn't contain hardware Replay Protection Monotonic Counter
+(RPMC). Protected Storage (PS) Non-Volatile Counters (NV Counters) are
+stored in RSE OTP instead.
+
+NV Counters in RSE OTP are implemented with limited length by default.
+On the other hand, PS NV Counters increase each time when PS is written.
+PS NV Counters can overflow very soon and therefore break system, in
+real use cases.
+
+Increase the length of PS NV Counters to support more PS writes as a
+workaround, to enable use cases like SystemReady ACS tests.
+Double PS NV Counter length by default. PS NV Counters can be increased
+further by increasing RSE_NV_COUNTER_PS_LENGTH_MULTIPLIER value.
+
+Upstream-Status: Inappropriate [Platform specific workaround]
+
+Signed-off-by: David Hu <david.hu2@arm.com>
+---
+ .../ext/target/arm/rse/common/nv_counters.c   |  3 +-
+ platform/ext/target/arm/rse/common/otp_lcm.c  | 11 +++++-
+ .../arm/rse/common/rse_nv_counter_mapping.c   | 33 ++---------------
+ .../arm/rse/common/rse_nv_counter_mapping.h   | 35 +++++++++++++++++++
+ .../rse_nv_counter_config.h                   |  9 ++++-
+ 5 files changed, 57 insertions(+), 34 deletions(-)
+
+diff --git a/platform/ext/target/arm/rse/common/nv_counters.c b/platform/ext/target/arm/rse/common/nv_counters.c
+index fbad3f92f..f84f30288 100644
+--- a/platform/ext/target/arm/rse/common/nv_counters.c
++++ b/platform/ext/target/arm/rse/common/nv_counters.c
+@@ -27,7 +27,8 @@
+ 
+ #define MAX(x,y) ((x) > (y) ? (x) : (y))
+ 
+-#define OTP_COUNTER_MAX_SIZE    MAX(COUNTER_BYTES(RSE_OTP_NV_COUNTERS_BANK_0_MAX_VALUE), \
++#define OTP_COUNTER_MAX_SIZE    MAX((COUNTER_BYTES(RSE_OTP_NV_COUNTERS_BANK_0_MAX_VALUE) \
++                                     * RSE_NV_COUNTER_PS_LENGTH_MULTIPLIER),             \
+                                 MAX(COUNTER_BYTES(RSE_OTP_NV_COUNTERS_BANK_1_MAX_VALUE), \
+                                 MAX(COUNTER_BYTES(RSE_OTP_NV_COUNTERS_BANK_2_MAX_VALUE), \
+                                 MAX(COUNTER_BYTES(RSE_OTP_NV_COUNTERS_BANK_3_MAX_VALUE), \
+diff --git a/platform/ext/target/arm/rse/common/otp_lcm.c b/platform/ext/target/arm/rse/common/otp_lcm.c
+index 951d6dfa1..bdd8eccb3 100644
+--- a/platform/ext/target/arm/rse/common/otp_lcm.c
++++ b/platform/ext/target/arm/rse/common/otp_lcm.c
+@@ -12,6 +12,7 @@
+ #include "tfm_plat_otp.h"
+ #include "tfm_hal_platform.h"
+ #include "fatal_error.h"
++#include "rse_nv_counter_mapping.h"
+ #include "rse_permanently_disable_device.h"
+ #include "rse_zero_count.h"
+ 
+@@ -502,7 +503,15 @@ static void setup_nv_counter_info(void)
+         struct otp_mapping_t mapping =
+             USER_AREA_MAPPING(dynamic, security_version_counters_bank_0[idx]);
+ 
+-        otp_mapping[PLAT_OTP_ID_NV_COUNTER_BANK_0_COUNTER + idx] = mapping;
++        if (RSE_NV_COUNTER_PS_AMOUNT && (idx >= BANK_0_COUNTER_PS) &&
++            (idx < BANK_0_COUNTER_PS_MAX)) {
++            /* PS NV Counters are longer to support more writes */
++            mapping.size *= RSE_NV_COUNTER_PS_LENGTH_MULTIPLIER;
++            otp_mapping[PLAT_OTP_ID_NV_COUNTER_BANK_0_COUNTER + idx] = mapping;
++            idx += (RSE_NV_COUNTER_PS_LENGTH_MULTIPLIER - 1);
++        } else {
++            otp_mapping[PLAT_OTP_ID_NV_COUNTER_BANK_0_COUNTER + idx] = mapping;
++        }
+     }
+ 
+     for (uint32_t idx = 0; idx < RSE_OTP_NV_COUNTERS_BANK_1_AMOUNT; idx++) {
+diff --git a/platform/ext/target/arm/rse/common/rse_nv_counter_mapping.c b/platform/ext/target/arm/rse/common/rse_nv_counter_mapping.c
+index 737b97e09..47d70ff44 100644
+--- a/platform/ext/target/arm/rse/common/rse_nv_counter_mapping.c
++++ b/platform/ext/target/arm/rse/common/rse_nv_counter_mapping.c
+@@ -13,36 +13,6 @@
+ 
+ #include <assert.h>
+ 
+-enum rse_nv_counter_bank_0_mapping_t {
+-    BANK_0_COUNTER_BL1 = 0,
+-
+-    BANK_0_COUNTER_BL2,
+-    BANK_0_COUNTER_BL2_MAX = BANK_0_COUNTER_BL2 + RSE_NV_COUNTER_BL2_AMOUNT,
+-
+-    BANK_0_COUNTER_PS = BANK_0_COUNTER_BL2_MAX,
+-    BANK_0_COUNTER_PS_MAX = BANK_0_COUNTER_PS + RSE_NV_COUNTER_PS_AMOUNT,
+-
+-    BANK_0_COUNTER_HOST = BANK_0_COUNTER_PS_MAX,
+-    BANK_0_COUNTER_HOST_MAX = BANK_0_COUNTER_HOST + RSE_NV_COUNTER_HOST_AMOUNT,
+-
+-    BANK_0_COUNTER_SUBPLATFORM = BANK_0_COUNTER_HOST_MAX,
+-    BANK_0_COUNTER_SUBPLATFORM_MAX = BANK_0_COUNTER_SUBPLATFORM + RSE_NV_COUNTER_SUBPLATFORM_AMOUNT,
+-
+-    BANK_0_COUNTER_MAX = BANK_0_COUNTER_SUBPLATFORM_MAX,
+-};
+-
+-enum rse_nv_counter_bank_1_mapping_t {
+-    BANK_1_COUNTER_MAX,
+-};
+-
+-enum rse_nv_counter_bank_2_mapping_t {
+-    BANK_2_COUNTER_MAX,
+-};
+-
+-enum rse_nv_counter_bank_3_mapping_t {
+-    BANK_3_COUNTER_MAX,
+-};
+-
+ static inline void counter_mapping_sanity_check(void)
+ {
+     assert(BANK_0_COUNTER_MAX <= RSE_OTP_NV_COUNTERS_BANK_0_AMOUNT);
+@@ -79,7 +49,8 @@ enum tfm_otp_element_id_t rse_get_ps_counter(uint32_t ps_counter_id)
+     counter_mapping_sanity_check();
+ 
+     if (ps_counter_id < RSE_NV_COUNTER_PS_AMOUNT) {
+-        return PLAT_OTP_ID_NV_COUNTER_BANK_0_COUNTER + BANK_0_COUNTER_PS + ps_counter_id;
++        return PLAT_OTP_ID_NV_COUNTER_BANK_0_COUNTER + BANK_0_COUNTER_PS + \
++               ps_counter_id * RSE_NV_COUNTER_PS_LENGTH_MULTIPLIER;
+     }
+ 
+     return PLAT_OTP_ID_INVALID;
+diff --git a/platform/ext/target/arm/rse/common/rse_nv_counter_mapping.h b/platform/ext/target/arm/rse/common/rse_nv_counter_mapping.h
+index 82dd1ed28..9b08e9a3f 100644
+--- a/platform/ext/target/arm/rse/common/rse_nv_counter_mapping.h
++++ b/platform/ext/target/arm/rse/common/rse_nv_counter_mapping.h
+@@ -17,6 +17,41 @@
+ extern "C" {
+ #endif
+ 
++enum rse_nv_counter_bank_0_mapping_t {
++    BANK_0_COUNTER_BL1 = 0,
++
++    BANK_0_COUNTER_BL2,
++    BANK_0_COUNTER_BL2_MAX = BANK_0_COUNTER_BL2 + RSE_NV_COUNTER_BL2_AMOUNT,
++
++    BANK_0_COUNTER_PS = BANK_0_COUNTER_BL2_MAX,
++    /*
++     * PS NV counters are longer to support more writes.
++     * Each PS NV counter occupies multiple NV counter slots.
++     */
++    BANK_0_COUNTER_PS_MAX = BANK_0_COUNTER_PS + \
++                            RSE_NV_COUNTER_PS_AMOUNT * RSE_NV_COUNTER_PS_LENGTH_MULTIPLIER,
++
++    BANK_0_COUNTER_HOST = BANK_0_COUNTER_PS_MAX,
++    BANK_0_COUNTER_HOST_MAX = BANK_0_COUNTER_HOST + RSE_NV_COUNTER_HOST_AMOUNT,
++
++    BANK_0_COUNTER_SUBPLATFORM = BANK_0_COUNTER_HOST_MAX,
++    BANK_0_COUNTER_SUBPLATFORM_MAX = BANK_0_COUNTER_SUBPLATFORM + RSE_NV_COUNTER_SUBPLATFORM_AMOUNT,
++
++    BANK_0_COUNTER_MAX = BANK_0_COUNTER_SUBPLATFORM_MAX,
++};
++
++enum rse_nv_counter_bank_1_mapping_t {
++    BANK_1_COUNTER_MAX,
++};
++
++enum rse_nv_counter_bank_2_mapping_t {
++    BANK_2_COUNTER_MAX,
++};
++
++enum rse_nv_counter_bank_3_mapping_t {
++    BANK_3_COUNTER_MAX,
++};
++
+ enum tfm_otp_element_id_t rse_get_bl1_counter(uint32_t image_id);
+ enum tfm_otp_element_id_t rse_get_bl2_counter(uint32_t image_id);
+ enum tfm_otp_element_id_t rse_get_ps_counter(uint32_t image_id);
+diff --git a/platform/ext/target/arm/rse/common/subplatform_pal_default_config/rse_nv_counter_config.h b/platform/ext/target/arm/rse/common/subplatform_pal_default_config/rse_nv_counter_config.h
+index 9a7a94cbb..7a20013c9 100644
+--- a/platform/ext/target/arm/rse/common/subplatform_pal_default_config/rse_nv_counter_config.h
++++ b/platform/ext/target/arm/rse/common/subplatform_pal_default_config/rse_nv_counter_config.h
+@@ -14,8 +14,14 @@
+ 
+ #ifdef TFM_PARTITION_PROTECTED_STORAGE
+ #define RSE_NV_COUNTER_PS_AMOUNT 3
++/*
++ * PS NV counters are longer to support more writes.
++ * Each PS NV counter occupies multiple NV counter slots.
++ */
++#define RSE_NV_COUNTER_PS_LENGTH_MULTIPLIER    2
+ #else
+ #define RSE_NV_COUNTER_PS_AMOUNT 0
++#define RSE_NV_COUNTER_PS_LENGTH_MULTIPLIER    1
+ #endif
+ 
+ #define RSE_NV_COUNTER_HOST_AMOUNT 3
+@@ -24,7 +30,8 @@
+ 
+ #define RSE_NV_COUNTER_AMOUNT RSE_NV_COUNTER_BL1_AMOUNT \
+                             + RSE_NV_COUNTER_BL2_AMOUNT \
+-                            + RSE_NV_COUNTER_PS_AMOUNT \
++                            + RSE_NV_COUNTER_PS_AMOUNT  \
++                              * RSE_NV_COUNTER_PS_LENGTH_MULTIPLIER \
+                             + RSE_NV_COUNTER_HOST_AMOUNT \
+                             + RSE_NV_COUNTER_SUBPLATFORM_AMOUNT
+ 
+-- 
+2.34.1
+

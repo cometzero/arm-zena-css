@@ -1,0 +1,37 @@
+From 0116d5580afe2eb3cdbee5c9977fc9f50bc804cc Mon Sep 17 00:00:00 2001
+From: Gabor Abonyi <gabor.abonyi@arm.com>
+Date: Tue, 15 Apr 2025 13:44:56 +0000
+Subject: [PATCH] CC3XX: update config to check instead of assert
+
+Assert causes system to hang when invalid/not supported
+args are received in crypto API.
+
+This workaround enables psa-crypto-tests on
+assert enabled builds.
+
+Signed-off-by: Gabor Abonyi <gabor.abonyi@arm.com>
+Signed-off-by: Musa Antike <musa.antike@arm.com>
+Upstream-Status: Inappropriate
+---
+ .../arm/drivers/cc3xx/psa_driver_api/cc3xx_psa_api_config.h   | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/platform/ext/target/arm/drivers/cc3xx/psa_driver_api/cc3xx_psa_api_config.h b/platform/ext/target/arm/drivers/cc3xx/psa_driver_api/cc3xx_psa_api_config.h
+index 9cdd09a85..5ecdcf50d 100644
+--- a/platform/ext/target/arm/drivers/cc3xx/psa_driver_api/cc3xx_psa_api_config.h
++++ b/platform/ext/target/arm/drivers/cc3xx/psa_driver_api/cc3xx_psa_api_config.h
+@@ -17,9 +17,9 @@
+  *
+  */
+ 
+-//#define CC3XX_CONFIG_ASSERT_CHECK
++#define CC3XX_CONFIG_ASSERT_CHECK
+ //#define CC3XX_CONFIG_ASSERT_DISABLE
+-#define CC3XX_CONFIG_ASSERT_ENABLE
++//#define CC3XX_CONFIG_ASSERT_ENABLE
+ 
+ //#define CC3XX_CONFIG_ENABLE_RANDOM_HASH_DRBG
+ //#define CC3XX_CONFIG_ENABLE_RANDOM_HMAC_DRBG
+-- 
+2.34.1
+

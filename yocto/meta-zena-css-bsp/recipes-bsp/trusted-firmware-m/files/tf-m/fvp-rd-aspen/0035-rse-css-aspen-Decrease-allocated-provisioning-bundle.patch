@@ -1,0 +1,32 @@
+From 313c7f8af38baba79b1ccaa0197c14e961ecf5fd Mon Sep 17 00:00:00 2001
+From: Ambroise Vincent <ambroise.vincent@arm.com>
+Date: Mon, 6 Oct 2025 11:41:01 +0100
+Subject: [PATCH] rse: css-aspen: Decrease allocated provisioning bundle values
+ size
+
+The previous value was causing the BL1_2 data section to overflow from
+the DTCM.
+
+Upstream-Status: Pending
+
+Signed-off-by: Ambroise Vincent <ambroise.vincent@arm.com>
+---
+ .../target/arm/rse/automotive_rd/css-aspen/rse_memory_sizes.h   | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/rse_memory_sizes.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/rse_memory_sizes.h
+index cd713e678..c5087e02a 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/rse_memory_sizes.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/rse_memory_sizes.h
+@@ -27,7 +27,7 @@
+ #define NS_DATA_SIZE (0x0)
+ 
+ /* The maximum size for secret values in the provisioning bundle */
+-#define PROVISIONING_BUNDLE_VALUES_SIZE (0x3D00)
++#define PROVISIONING_BUNDLE_VALUES_SIZE (0x3000)
+ 
+ /* RSE flash layout */
+ /*
+-- 
+2.34.1
+

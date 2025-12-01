@@ -1,0 +1,143 @@
+From 50b83340a061a0a2edbe38f37ff83e010ea33684 Mon Sep 17 00:00:00 2001
+From: Mubashar Ahmad <mubashar.ahmad@arm.com>
+Date: Tue, 1 Apr 2025 16:49:36 +0100
+Subject: [PATCH] TEMP: SCMI Comms: Refactor SCMI Comms to abstract functions
+
+This change refactors the SCMI Comms secure partition
+to use an expanded HAL library implemented by the platform.
+Allowing platform specific functions to be written for
+making use of shared memory and MHUv3 doorbell signals.
+
+Note: It is intended to be a temporary change to SCMI
+secure partition code for the reason above. An update
+will be provided in the future when a more suitable
+version of the SP is written.
+
+Change-Id: If0bbd681b959f01949610a730531c2268a4036af
+Signed-off-by: Mubashar Ahmad <mubashar.ahmad@arm.com>
+
+Upstream-Status: Inappropriate
+---
+ partitions/scmi/scmi_comms.c | 36 +++++++++++++++++-------------------
+ partitions/scmi/scmi_hal.h   | 19 +++++++++++++++++++
+ 2 files changed, 36 insertions(+), 19 deletions(-)
+
+diff --git a/partitions/scmi/scmi_comms.c b/partitions/scmi/scmi_comms.c
+index a3075df..bcc7f1c 100644
+--- a/partitions/scmi/scmi_comms.c
++++ b/partitions/scmi/scmi_comms.c
+@@ -120,20 +120,22 @@ static scmi_comms_err_t transport_init(void)
+  */
+ static scmi_comms_err_t transport_receive(struct scmi_message_t *msg)
+ {
+-    scmi_comms_err_t err = scmi_hal_doorbell_clear();
++    uint32_t value = 0;
++
++    scmi_comms_err_t err = scmi_hal_doorbell_read(&value);
+     if (err != SCMI_COMMS_SUCCESS) {
+         return err;
+     }
+ 
+-    uint32_t length = shared_memory->length;
+-
+-    if ((length < sizeof(shared_memory->message_header)) ||
+-        (length > TRANSPORT_BUFFER_MAX_LENGTH)) {
+-        return SCMI_COMMS_INVALID_ARGUMENT;
++    err = scmi_hal_doorbell_clear();
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
+     }
+ 
+-    memcpy(msg, &shared_memory->message_header, length);
+-    msg->payload_len = length - sizeof(msg->header);
++    err = scmi_hal_shared_memory_read(value, msg);
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
+ 
+     return SCMI_COMMS_SUCCESS;
+ }
+@@ -166,7 +168,7 @@ static void transport_respond(const struct scmi_message_t *msg)
+  */
+ static int32_t transport_send(const struct scmi_message_t *msg)
+ {
+-    int32_t err;
++    scmi_comms_err_t err;
+     uint32_t length = msg->payload_len + sizeof(msg->header);
+ 
+     if (length > TRANSPORT_BUFFER_MAX_LENGTH) {
+@@ -181,6 +183,8 @@ static int32_t transport_send(const struct scmi_message_t *msg)
+     memcpy(&shared_memory->message_header, msg, length);
+     shared_memory->length = length;
+ 
++    /* Mark flag space to signify interrupt is required */
++    shared_memory->flags |= TRANSPORT_BUFFER_FLAGS_INTERRUPT_MASK;
+     /* Mark channel as busy */
+     shared_memory->status &= ~TRANSPORT_BUFFER_STATUS_FREE_MASK;
+ 
+@@ -339,11 +343,15 @@ static scmi_comms_err_t scmi_comms_notification_subscribe(struct scmi_message_t
+         return err;
+     }
+ 
++    (void)psa_wait(SCP_DOORBELL_SIGNAL, PSA_BLOCK);
++
+     err = transport_receive(msg);
+     if (err != SCMI_COMMS_SUCCESS) {
+         return err;
+     }
+ 
++    psa_eoi(SCP_DOORBELL_SIGNAL);
++
+     return (scmi_handle_response(msg) == SCMI_STATUS_SUCCESS) ?
+            SCMI_COMMS_SUCCESS : SCMI_COMMS_GENERIC_ERROR;
+ }
+@@ -360,16 +368,6 @@ void scmi_comms_main(void)
+ 
+     psa_irq_enable(SCP_DOORBELL_SIGNAL);
+ 
+-    /* First wait for SCP to signal that it is ready to receive commands. */
+-    (void)psa_wait(SCP_DOORBELL_SIGNAL, PSA_BLOCK);
+-
+-    err = scmi_hal_doorbell_clear();
+-    if (err != SCMI_COMMS_SUCCESS) {
+-        psa_panic();
+-    }
+-
+-    psa_eoi(SCP_DOORBELL_SIGNAL);
+-
+     /* Subscribe to notifications. If it fails, the agent will still listen for
+      * SCMI commands.
+      */
+diff --git a/partitions/scmi/scmi_hal.h b/partitions/scmi/scmi_hal.h
+index 120be46..57979cf 100644
+--- a/partitions/scmi/scmi_hal.h
++++ b/partitions/scmi/scmi_hal.h
+@@ -43,6 +43,25 @@ scmi_comms_err_t scmi_hal_doorbell_ring(void);
+  */
+ scmi_comms_err_t scmi_hal_doorbell_clear(void);
+ 
++/**
++ * \brief Read the SCMI transport doorbell.
++ *
++ * \return SCMI_COMMS_SUCCESS on success, SCMI_COMMS_HARDWARE_ERROR on failure.
++ */
++scmi_comms_err_t scmi_hal_doorbell_read(uint32_t *value);
++
++/**
++ * \brief Read from shared memory at the page corresponding to the doorbell
++ *        flag bit set.
++ *
++ * \param[out] msg  SCMI message buffer for reading a message from shared memory.
++ * \param[in] db_flag_bit  Doorbell flag bit to select which shared memory page to read.
++ *
++ *  \return SCMI_COMMS_SUCCESS on success, SCMI_COMMS_GENERIC_ERROR or SCMI_COMMS_INVALID_ARGUMENT
++ *          on failure.
++ */
++scmi_comms_err_t scmi_hal_shared_memory_read(uint32_t db_flag_bit, struct scmi_message_t *msg);
++
+ /**
+  * \brief Handle a system power state change.
+  *
+-- 
+2.34.1
+

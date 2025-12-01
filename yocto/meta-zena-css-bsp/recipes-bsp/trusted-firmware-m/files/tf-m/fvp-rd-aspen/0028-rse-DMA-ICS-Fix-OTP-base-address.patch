@@ -1,0 +1,30 @@
+From 047751dc13bcd4a35912644c4aefcb2395fde566 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Fri, 8 Aug 2025 08:40:49 +0100
+Subject: [PATCH] rse: DMA ICS: Fix OTP base address
+
+The OTP layout was changed, but the OTP base address was not
+updated. Update the OTP base address to reflect those changes.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ platform/ext/target/arm/rse/common/bl1/scripts/dma_config.yaml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/platform/ext/target/arm/rse/common/bl1/scripts/dma_config.yaml b/platform/ext/target/arm/rse/common/bl1/scripts/dma_config.yaml
+index 73f1fd24d..537e67e00 100644
+--- a/platform/ext/target/arm/rse/common/bl1/scripts/dma_config.yaml
++++ b/platform/ext/target/arm/rse/common/bl1/scripts/dma_config.yaml
+@@ -18,7 +18,7 @@ locations:
+     otp:
+         # This has to be manually calculated, and must be updated if the OTP
+         # layout changes
+-        base_address: 0x500A4C00
++        base_address: 0x500A1170
+         size: 0x108
+         reserved: 0x8
+     integrity_checker:
+-- 
+2.34.1
+

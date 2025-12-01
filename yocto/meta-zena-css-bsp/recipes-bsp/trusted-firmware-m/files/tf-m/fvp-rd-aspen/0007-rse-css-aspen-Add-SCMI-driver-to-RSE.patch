@@ -1,0 +1,1274 @@
+From b4931612144b9b643c4bbaa1bca41c4b532925c7 Mon Sep 17 00:00:00 2001
+From: boxshy01 <Shishir.Boxey@arm.com>
+Date: Mon, 17 Feb 2025 18:27:45 +0000
+Subject: [PATCH] rse:css-aspen: Add SCMI driver to RSE
+
+It implements the system power management protocol of SCMI via MHUv3
+and out-band message(with shared memory).
+The shared memory is present in SI memory space.
+
+Adapt HAL driver for CSS-Aspen.
+
+Signed-off-by: Shishir Boxey <Shishir.Boxey@arm.com>
+
+Upstream-Status: Pending
+---
+ .../automotive_rd/css-aspen/scmi/scmi_hal.c   | 125 ++++++
+ .../automotive_rd/css-aspen/scmi/scmi_hal.h   |  65 +++
+ .../css-aspen/scmi/scmi_hal_defs.h            |  29 ++
+ .../css-aspen/scmi/scmi_power_domain.c        | 384 ++++++++++++++++++
+ .../css-aspen/scmi/scmi_power_domain.h        | 244 +++++++++++
+ .../css-aspen/scmi/scmi_protocol.h            |  42 ++
+ .../css-aspen/scmi/scmi_system_power.c        | 191 +++++++++
+ .../css-aspen/scmi/scmi_system_power.h        | 110 +++++
+ 8 files changed, 1190 insertions(+)
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.c
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.h
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal_defs.h
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_power_domain.c
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_power_domain.h
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_protocol.h
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_system_power.c
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_system_power.h
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.c
+new file mode 100644
+index 000000000..959c981db
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.c
+@@ -0,0 +1,125 @@
++/*
++ * SPDX-License-Identifier: BSD-3-Clause
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ *
++ */
++
++#include "bootutil/bootutil_log.h"
++#include "device_definition.h"
++#include "host_atu_base_address.h"
++#include "scmi_hal.h"
++#include "scmi_protocol.h"
++
++
++scmi_comms_err_t scmi_hal_shared_memory_init(void)
++{
++    enum atu_error_t err;
++
++    err = atu_rse_initialize_region(&ATU_DEV_S,
++                                    RSE_ATU_SI_SSRAM_ID,
++                                    HOST_RSE_SI_SSRAM_ATU_BASE_S,
++                                    HOST_RSE_SI_SSRAM_ATU_PHYS_BASE,
++                                    HOST_RSE_SI_SSRAM_ATU_SIZE);
++    if (err != ATU_ERR_NONE) {
++        return SCMI_COMMS_HARDWARE_ERROR;
++    }
++
++    return SCMI_COMMS_SUCCESS;
++}
++
++scmi_comms_err_t scmi_hal_doorbell_init(void)
++{
++    enum mhu_v3_x_error_t mhuv3_err;
++    uint8_t ch;
++    uint8_t num_ch;
++    uint8_t i;
++
++    /* Init sender */
++    mhuv3_err = mhu_v3_x_driver_init(&MHU_RSE_TO_SI_CL0_DEV);
++    if (mhuv3_err != MHU_V_3_X_ERR_NONE) {
++        BOOT_LOG_ERR("SCMI: RSE to SI CL0 MHU driver init failed: %d",
++                     (int)mhuv3_err);
++        return SCMI_COMMS_HARDWARE_ERROR;
++    }
++
++    /* Read the number of doorbell channels implemented in the MHU Sender */
++    mhuv3_err = mhu_v3_x_get_num_channel_implemented(
++                &MHU_RSE_TO_SI_CL0_DEV, MHU_V3_X_CHANNEL_TYPE_DBCH, &num_ch);
++    if (mhuv3_err != MHU_V_3_X_ERR_NONE) {
++        BOOT_LOG_ERR("SCMI: RSE to SI CL0 MHU get channels failed: %d",
++                     (int)mhuv3_err);
++        return SCMI_COMMS_HARDWARE_ERROR;
++    }
++
++    /* Init receiver */
++    mhuv3_err = mhu_v3_x_driver_init(&MHU_SI_CL0_TO_RSE_DEV);
++    if (mhuv3_err != MHU_V_3_X_ERR_NONE) {
++        BOOT_LOG_ERR("SCMI: SI CL0 to RSE MHU driver init failed: %d",
++                     (int)mhuv3_err);
++        return SCMI_COMMS_HARDWARE_ERROR;
++    }
++
++    /* Read the number of doorbell channels implemented in the MHU Receiver */
++    mhuv3_err = mhu_v3_x_get_num_channel_implemented(
++                &MHU_SI_CL0_TO_RSE_DEV, MHU_V3_X_CHANNEL_TYPE_DBCH, &num_ch);
++    if (mhuv3_err != MHU_V_3_X_ERR_NONE) {
++        BOOT_LOG_ERR("SCMI: SI CL0 to RSE MHU get channels failed: %d",
++                     (int)mhuv3_err);
++        return SCMI_COMMS_HARDWARE_ERROR;
++    }
++    /* Mask all channels of receiver because we are wroking in polling mode */
++    for (i = 0; i < num_ch; i++) {
++        mhuv3_err = mhu_v3_x_doorbell_mask_set(&MHU_SI_CL0_TO_RSE_DEV, i, UINT32_MAX);
++        if (mhuv3_err != MHU_V_3_X_ERR_NONE) {
++            return SCMI_COMMS_HARDWARE_ERROR;
++        }
++    }
++
++    return SCMI_COMMS_SUCCESS;
++}
++
++scmi_comms_err_t scmi_hal_doorbell_ring(void)
++{
++    enum mhu_v3_x_error_t err;
++
++    err = mhu_v3_x_doorbell_write(&MHU_RSE_TO_SI_CL0_DEV,
++                                SI_MHU_DOORBELL_CHANNEL, SI_MHU_PBX_FLAG);
++    if (err != MHU_V_3_X_ERR_NONE) {
++        return SCMI_COMMS_HARDWARE_ERROR;
++    }
++
++    return SCMI_COMMS_SUCCESS;
++}
++
++scmi_comms_err_t scmi_hal_doorbell_clear(void)
++{
++    enum mhu_v3_x_error_t err;
++
++    err = mhu_v3_x_doorbell_clear(&MHU_SI_CL0_TO_RSE_DEV,
++                                SI_MHU_DOORBELL_CHANNEL, SI_MHU_MBX_FLAG);
++    if (err != MHU_V_3_X_ERR_NONE) {
++        return SCMI_COMMS_HARDWARE_ERROR;
++    }
++
++    return SCMI_COMMS_SUCCESS;
++}
++
++scmi_comms_err_t scmi_hal_doorbell_read(uint32_t *value)
++{
++    enum mhu_v3_x_error_t err;
++
++    err = mhu_v3_x_doorbell_read(&MHU_SI_CL0_TO_RSE_DEV,
++                                SI_MHU_DOORBELL_CHANNEL, value);
++    if (err != MHU_V_3_X_ERR_NONE) {
++        return SCMI_COMMS_HARDWARE_ERROR;
++    }
++
++    return SCMI_COMMS_SUCCESS;
++}
++
++void scmi_hal_wait(uint32_t cycles)
++{
++    while (cycles--) {
++        __asm__("nop");
++    }
++}
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.h
+new file mode 100644
+index 000000000..51b4641e9
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.h
+@@ -0,0 +1,65 @@
++/*
++ * SPDX-License-Identifier: BSD-3-Clause
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ *
++ */
++
++#ifndef __SCMI_HAL_H__
++#define __SCMI_HAL_H__
++
++#include "scmi_comms.h"
++#include "scmi_hal_defs.h"
++#include <stdint.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++#define SCMI_HAL_WAIT_TIME 1000000
++
++/**
++ * \brief Initialize the SCMI transport shared memory area.
++ *
++ * \return SCMI_COMMS_SUCCESS on success, SCMI_COMMS_HARDWARE_ERROR on failure.
++ */
++scmi_comms_err_t scmi_hal_shared_memory_init(void);
++
++/**
++ * \brief Initialize the SCMI transport doorbells.
++ *
++ * \return SCMI_COMMS_SUCCESS on success, SCMI_COMMS_HARDWARE_ERROR on failure.
++ */
++scmi_comms_err_t scmi_hal_doorbell_init(void);
++
++/**
++ * \brief Ring the SCMI transport doorbell.
++ *
++ * \return SCMI_COMMS_SUCCESS on success, SCMI_COMMS_HARDWARE_ERROR on failure.
++ */
++scmi_comms_err_t scmi_hal_doorbell_ring(void);
++
++/**
++ * \brief Clear the SCMI transport doorbell.
++ *
++ * \return SCMI_COMMS_SUCCESS on success, SCMI_COMMS_HARDWARE_ERROR on failure.
++ */
++scmi_comms_err_t scmi_hal_doorbell_clear(void);
++
++/**
++ * \brief Read the SCMI transport doorbell.
++ *
++ * \return SCMI_COMMS_SUCCESS on success, SCMI_COMMS_HARDWARE_ERROR on failure.
++ */
++scmi_comms_err_t scmi_hal_doorbell_read(uint32_t *value);
++
++/**
++ * \brief busy wait for a period (time depends on the instruction cycle)
++ *
++ * \param[in] cycles
++ */
++void scmi_hal_wait(uint32_t cycles);
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* __SCMI_HAL_H__ */
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal_defs.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal_defs.h
+new file mode 100644
+index 000000000..eba809783
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal_defs.h
+@@ -0,0 +1,29 @@
++/*
++ * SPDX-License-Identifier: BSD-3-Clause
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ *
++ */
++
++#ifndef __SCMI_HAL_DEFS_H__
++#define __SCMI_HAL_DEFS_H__
++
++#include "host_atu_base_address.h"
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++/* Base address and size of shared memory with SI for SCMI transport */
++#define SI_SHARED_MEMORY_BASE HOST_RSE_SI_SSRAM_ATU_BASE_S
++#define SI_SHARED_MEMORY_SIZE 0x80ULL
++
++/* Doorbell channel for communicating with SI CL0 */
++#define SI_MHU_DOORBELL_CHANNEL 0
++#define SI_MHU_PBX_FLAG         (1 << 1)   /* bit 1 */
++#define SI_MHU_MBX_FLAG         (1 << 1)   /* bit 1 */
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* __SCMI_HAL_DEFS_H__ */
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_power_domain.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_power_domain.c
+new file mode 100644
+index 000000000..e52f80316
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_power_domain.c
+@@ -0,0 +1,384 @@
++/*
++ * SPDX-License-Identifier: BSD-3-Clause
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ *
++ */
++
++#include <assert.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <string.h>
++
++#include "scmi_comms.h"
++#include "scmi_power_domain.h"
++#include "scmi_hal.h"
++
++
++/**
++ * \brief Create a SCMI power domain protocol version message.
++ *
++ * \param[out] msg  SCMI message
++ */
++static void scmi_message_power_domain_protocol_version(struct scmi_message_t *msg)
++{
++    /* Validate input */
++    if (msg == NULL) {
++        return SCMI_COMMS_INVALID_ARGUMENT;
++    }
++
++    msg->header =
++        scmi_message_header(SCMI_MESSAGE_ID_SYS_POWER_DOMAIN_PROTOCOL_VERSION,
++                            SCMI_MESSAGE_TYPE_COMMAND,
++                            SCMI_PROTOCOL_ID_POWER_DOMAIN,
++                            0);
++
++    msg->payload_len = 0; /* this message has no payload*/
++}
++
++/**
++ * \brief Handle a SCMI power domain protocol version response message.
++ *
++ * \param[in] msg  SCMI message
++ * \param[out] version protocol verion
++ * \return Error value as defined by scmi_comms_err_t.
++ */
++static scmi_comms_err_t scmi_handle_power_domain_protocol_version(
++    struct scmi_message_t *msg, uint32_t *version)
++{
++    scmi_comms_err_t err;
++
++    if (msg->payload_len !=
++        sizeof(struct scmi_pd_protocol_version_response_t)) {
++        msg->payload_len = 0;
++        err = SCMI_STATUS_COMMS_ERROR;
++        return err;
++    }
++
++    struct scmi_pd_protocol_version_response_t *response =
++        (struct scmi_pd_protocol_version_response_t *)msg->payload;
++
++    if (response->status != SCMI_STATUS_SUCCESS) {
++        err = response->status;
++        return err;
++    }
++    *version = response->version;
++
++    return SCMI_COMMS_SUCCESS;
++}
++
++scmi_comms_err_t scmi_comm_get_power_domain_version(uint32_t *version)
++{
++    if (version == NULL) {
++        return SCMI_COMMS_INVALID_ARGUMENT;
++    }
++    scmi_comms_err_t err;
++    struct scmi_message_t msg;
++
++    /* Ensure message is zero-initialized to avoid garbage values */
++    memset(&msg, 0, sizeof(msg));
++
++    scmi_message_power_domain_protocol_version(&msg);
++
++    err = transport_send(&msg);
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    /* wait a while and check the mhu mbx flag */
++    scmi_hal_wait(SCMI_HAL_WAIT_TIME);
++    err = transport_wait();
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    err = transport_receive(&msg);
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    return scmi_handle_power_domain_protocol_version(&msg, version);
++}
++
++/**
++ * \brief Create a SCMI power domain state set message.
++ *
++ * \param[out] msg  SCMI message
++ * \param[in] flags 0: sync ; 1: async
++ * \param[in] domain_id Identifier for the power domain
++ * \param[in] power_domain_state power domain state to set
++ */
++static void scmi_message_power_domain_state_set(struct scmi_message_t *msg,
++    uint32_t flags, uint32_t domain_id, uint32_t power_domain_state)
++{
++    msg->header =
++        scmi_message_header(SCMI_MESSAGE_ID_PD_POWER_STATE_SET,
++                            SCMI_MESSAGE_TYPE_COMMAND,
++                            SCMI_PROTOCOL_ID_POWER_DOMAIN,
++                            0);
++
++    assert(sizeof(struct scmi_pd_power_state_set_t) <= sizeof(msg->payload));
++
++    memcpy(msg->payload,
++           &(struct scmi_pd_power_state_set_t) {
++                .flags = flags,
++                .domain_id = domain_id,
++                .power_state = power_domain_state},
++           sizeof(struct scmi_pd_power_state_set_t));
++
++    msg->payload_len = sizeof(struct scmi_pd_power_state_set_t);
++}
++
++/**
++ * \brief Handle a SCMI system power set response message.
++ *
++ * \param[in,out] msg  SCMI message
++ * \return Error value as defined by scmi_comms_err_t.
++ */
++static scmi_comms_err_t scmi_handle_power_domain_state_set(
++    struct scmi_message_t *msg)
++{
++    scmi_comms_err_t err;
++
++    if (msg->payload_len !=
++        sizeof(struct scmi_pd_power_state_set_response_t)) {
++        msg->payload_len = 0;
++        err = SCMI_STATUS_COMMS_ERROR;
++        return err;
++    }
++
++    struct scmi_pd_power_state_set_response_t *response =
++        (struct scmi_pd_power_state_set_response_t *)msg->payload;
++
++    if (response->status != SCMI_STATUS_SUCCESS) {
++        err = response->status;
++        return err;
++    }
++
++    return SCMI_COMMS_SUCCESS;
++}
++
++scmi_comms_err_t scmi_comm_power_domain_state_set(uint32_t domain_id,
++    uint32_t power_domain_state)
++{
++    scmi_comms_err_t err;
++    struct scmi_message_t msg;
++
++    scmi_message_power_domain_state_set(&msg, 0, domain_id, power_domain_state);
++
++    err = transport_send(&msg);
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    /* wait a while and check the mhu mbx flag */
++    scmi_hal_wait(SCMI_HAL_WAIT_TIME);
++    err = transport_wait();
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    err = transport_receive(&msg);
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    return (scmi_handle_power_domain_state_set(&msg) ==
++        SCMI_STATUS_SUCCESS) ? SCMI_COMMS_SUCCESS : SCMI_COMMS_GENERIC_ERROR;
++}
++
++/**
++ * \brief Create a message of request power domain attributes
++ *
++ * \param[out] msg  SCMI message
++ * \param[in,out] domain_id Identifier for the power domain
++ * \return scmi_comms_err_t
++ */
++static scmi_comms_err_t scmi_message_power_domain_attributes(
++    struct scmi_message_t *msg, uint32_t domain_id)
++{
++    /* Validate input */
++    if (msg == NULL) {
++        return SCMI_COMMS_INVALID_ARGUMENT;
++    }
++
++    msg->header =
++        scmi_message_header(SCMI_MESSAGE_ID_PD_POWER_DOMAIN_ATTRIBUTES,
++                            SCMI_MESSAGE_TYPE_COMMAND,
++                            SCMI_PROTOCOL_ID_POWER_DOMAIN,
++                            0);
++
++    assert(sizeof(struct scmi_pd_power_domain_attributes_t)
++        <= sizeof(msg->payload));
++
++    memcpy(msg->payload,
++           &(struct scmi_pd_power_domain_attributes_t) {
++                .domain_id = domain_id},
++           sizeof(struct scmi_pd_power_domain_attributes_t));
++
++    msg->payload_len = sizeof(struct scmi_pd_power_domain_attributes_t);
++}
++
++/**
++ * \brief Handle a SCMI power domain attributes response message.
++ *
++ * \param[in,out] msg  SCMI message
++ * \return Error value as defined by scmi_comms_err_t.
++ */
++static scmi_comms_err_t scmi_handle_power_domain_attributes(
++    struct scmi_message_t *msg, uint32_t *domain_attributes,
++    uint8_t *domain_name)
++{
++    scmi_comms_err_t err;
++
++    if (msg->payload_len !=
++        sizeof(struct scmi_pd_power_domain_attributes_response_t)) {
++        msg->payload_len = 0;
++        err = SCMI_STATUS_COMMS_ERROR;
++        return err;
++    }
++
++    struct scmi_pd_power_domain_attributes_response_t *response =
++        (struct scmi_pd_power_domain_attributes_response_t *)msg->payload;
++
++    if (response->status != SCMI_STATUS_SUCCESS) {
++        err = response->status;
++        return err;
++    }
++    *domain_attributes = response->attributes;
++    strncpy((char *)domain_name, (char *)response->name,
++        SCMI_POWER_DOMAIN_NAME_LEN);
++    domain_name[SCMI_POWER_DOMAIN_NAME_LEN-1] = 0;
++
++    return SCMI_COMMS_SUCCESS;
++}
++
++scmi_comms_err_t scmi_comm_power_domain_attributes(uint32_t domain_id,
++    uint32_t *domain_attributes, uint8_t *domain_name)
++{
++    if (domain_attributes == NULL || domain_name == NULL) {
++        return SCMI_COMMS_INVALID_ARGUMENT;
++    }
++
++    scmi_comms_err_t err;
++    struct scmi_message_t msg;
++
++    scmi_message_power_domain_attributes(&msg, domain_id);
++
++    err = transport_send(&msg);
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    /* wait a while and check the mhu mbx flag */
++    scmi_hal_wait(SCMI_HAL_WAIT_TIME);
++    err = transport_wait();
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    err = transport_receive(&msg);
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    err = scmi_handle_power_domain_attributes(&msg,
++            domain_attributes,
++            domain_name);
++
++    return (err == SCMI_STATUS_SUCCESS) ? SCMI_COMMS_SUCCESS
++        : SCMI_COMMS_GENERIC_ERROR;
++}
++
++/**
++ * \brief Create a message of get a power domain state
++ *
++ * \param[out] msg SCMI message
++ * \param[in,out] domain_id Identifier for the power domain
++ * \return scmi_comms_err_t
++ */
++static scmi_comms_err_t scmi_message_power_domain_state_get(
++    struct scmi_message_t *msg, uint32_t domain_id)
++{
++    /* Validate input */
++    if (msg == NULL) {
++        return SCMI_COMMS_INVALID_ARGUMENT;
++    }
++
++    msg->header =
++        scmi_message_header(SCMI_MESSAGE_ID_PD_POWER_STATE_GET,
++                            SCMI_MESSAGE_TYPE_COMMAND,
++                            SCMI_PROTOCOL_ID_POWER_DOMAIN,
++                            0);
++
++    assert(sizeof(struct scmi_pd_power_state_get_t)
++        <= sizeof(msg->payload));
++
++    memcpy(msg->payload,
++           &(struct scmi_pd_power_state_get_t) {
++                .domain_id = domain_id},
++           sizeof(struct scmi_pd_power_state_get_t));
++
++    msg->payload_len = sizeof(struct scmi_pd_power_state_get_t);
++}
++
++/**
++ * \brief Handle a power domain state get response message
++ *
++ * \param[in,out] msg SCMI message
++ * \param[in,out] power_domain_state return the power domain state
++ * \return scmi_comms_err_t
++ */
++static scmi_comms_err_t scmi_handle_power_domain_state_get(
++    struct scmi_message_t *msg, uint32_t *power_domain_state)
++{
++    scmi_comms_err_t err;
++
++    if (msg->payload_len !=
++        sizeof(struct scmi_pd_power_state_get_response_t)) {
++        msg->payload_len = 0;
++        err = SCMI_STATUS_COMMS_ERROR;
++        return err;
++    }
++
++    struct scmi_pd_power_state_get_response_t *response =
++        (struct scmi_pd_power_state_get_response_t *)msg->payload;
++
++    if (response->status != SCMI_STATUS_SUCCESS) {
++        err = response->status;
++        return err;
++    }
++    *power_domain_state = response->power_state;
++    return SCMI_COMMS_SUCCESS;
++}
++
++scmi_comms_err_t scmi_comm_power_domain_state_get(uint32_t domain_id,
++    uint32_t *power_domain_state)
++{
++    if (power_domain_state == NULL) {
++        return SCMI_COMMS_INVALID_ARGUMENT;
++    }
++
++    scmi_comms_err_t err;
++    struct scmi_message_t msg;
++
++    scmi_message_power_domain_state_get(&msg, domain_id);
++
++    err = transport_send(&msg);
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    /* wait a while and check the mhu mbx flag */
++    scmi_hal_wait(SCMI_HAL_WAIT_TIME);
++    err = transport_wait();
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    err = transport_receive(&msg);
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    return scmi_handle_power_domain_state_get(&msg, power_domain_state);
++}
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_power_domain.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_power_domain.h
+new file mode 100644
+index 000000000..dc074faf3
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_power_domain.h
+@@ -0,0 +1,244 @@
++/*
++ * SPDX-License-Identifier: BSD-3-Clause
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ *
++ */
++
++#ifndef __SCMI_POWER_DOMAIN_H__
++#define __SCMI_POWER_DOMAIN_H__
++
++#include <stdint.h>
++
++#include "scmi_hal.h"
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++/**
++ * SCMI power domain protocol IDs
++ */
++#define SCMI_PROTOCOL_ID_POWER_DOMAIN    UINT8_C(0x11)
++
++/**
++ * SCMI power domaim message IDs
++ */
++#define SCMI_MESSAGE_ID_SYS_POWER_DOMAIN_PROTOCOL_VERSION      UINT8_C(0x0)
++#define SCMI_MESSAGE_ID_PD_POWER_DOMAIN_ATTRIBUTES             UINT8_C(0x3)
++#define SCMI_MESSAGE_ID_PD_POWER_STATE_SET                     UINT8_C(0x4)
++#define SCMI_MESSAGE_ID_PD_POWER_STATE_GET                     UINT8_C(0x5)
++#define SCMI_MESSAGE_ID_PD_POWER_STATE_NOTIFY                  UINT8_C(0x6)
++#define SCMI_MESSAGE_ID_PD_POWER_STATE_CHANGE_REQUESTED_NOTIFY UINT8_C(0x7)
++
++/**
++ * SCMI power domain state messages
++ */
++#define SCMI_PD_DEVICE_STATE_ID_OFF  0U
++#define SCMI_PD_DEVICE_STATE_ID_ON   0U
++#define SCMI_PD_DEVICE_STATE_ID      0U
++#define SCMI_PD_DEVICE_STATE_ID_MASK 0xFFFFFFFU
++#define SCMI_PD_DEVICE_STATE_TYPE    (1U << 30)
++
++/**
++ * \brief power domain state protocol version response payload
++ */
++struct scmi_pd_protocol_version_response_t {
++    int32_t  status;
++    uint32_t version;
++};
++
++/*
++ * PROTOCOL_ATTRIBUTES
++ */
++struct scmi_pd_protocol_attributes_response_t {
++    int32_t status;
++    uint32_t attributes;
++    uint32_t statistics_address_low;
++    uint32_t statistics_address_high;
++    uint32_t statistics_len;
++};
++
++/*
++ * POWER_DOMAIN_ATTRIBUTES
++ */
++struct scmi_pd_power_domain_attributes_t {
++    uint32_t domain_id;
++};
++
++#define SCMI_PD_POWER_STATE_CHANGE_NOTIFICATIONS (1UL << 31)
++#define SCMI_PD_POWER_STATE_SET_ASYNC            (1U << 30)
++#define SCMI_PD_POWER_STATE_SET_SYNC             (1U << 29)
++
++#define SCMI_POWER_DOMAIN_NAME_LEN               (16)
++
++struct scmi_pd_power_domain_attributes_response_t {
++    int32_t status;
++    uint32_t attributes;
++    uint8_t name[SCMI_POWER_DOMAIN_NAME_LEN];
++};
++
++/*
++ * POWER_STATE_SET
++ */
++
++#define SCMI_PD_POWER_STATE_SET_ASYNC_FLAG_MASK  (1U << 0)
++#define SCMI_PD_POWER_STATE_SET_FLAGS_MASK       (1U << 0)
++#define SCMI_PD_POWER_STATE_SET_POWER_STATE_MASK UINT32_C(0x4FFFFFFF)
++
++struct scmi_pd_power_state_set_t {
++    uint32_t flags;
++    uint32_t domain_id;
++    uint32_t power_state;
++};
++
++struct scmi_pd_power_state_set_response_t {
++    int32_t status;
++};
++
++/*
++ * POWER_STATE_GET
++ */
++
++struct scmi_pd_power_state_get_t {
++    uint32_t domain_id;
++};
++
++struct scmi_pd_power_state_get_response_t {
++    int32_t status;
++    uint32_t power_state;
++};
++
++/*
++ * POWER_STATE_NOTIFY
++ */
++#define SCMI_PD_NOTIFY_ENABLE_MASK UINT32_C(0x1)
++
++struct scmi_pd_power_state_notify_t {
++    uint32_t domain_id;
++    uint32_t notify_enable;
++};
++
++struct scmi_pd_power_state_notify_response_t {
++    int32_t status;
++};
++
++struct scmi_pd_power_state_notification_t {
++    uint32_t agent_id;
++    uint32_t domain_id;
++    uint32_t power_state;
++};
++
++/*!
++ * \brief Identifiers of the power domain states. The other states are defined
++ *      by the platform code for more flexibility. The power states defined by
++ *      the platform must be ordered from the shallowest to the deepest state.
++ */
++
++/*! \c OFF power state */
++#define MOD_PD_STATE_OFF 0
++
++/*! \c ON power state */
++#define MOD_PD_STATE_ON 1
++
++/*! \c SLEEP power state */
++#define MOD_PD_STATE_SLEEP 2
++
++/*! \c OFF0 power state */
++#define MOD_PD_STATE_OFF_0 3
++
++/*! \c OFF1 power state */
++#define MOD_PD_STATE_OFF_1 4
++
++/*! \c OFF2 power state */
++#define MOD_PD_STATE_OFF_2 5
++
++/*!
++ * \brief Identifiers for the power levels.
++ */
++
++/*! Level 0. */
++#define MOD_PD_LEVEL_0 0
++
++/*! Level 1. */
++#define MOD_PD_LEVEL_1 1
++
++/*! Level 2. */
++#define MOD_PD_LEVEL_2 2
++
++/*! Level 3. */
++#define MOD_PD_LEVEL_3 3
++
++/*! Number of power domain levels. */
++#define MOD_PD_LEVEL_COUNT 4
++
++/*!
++ * \brief Number of bits for each level state in a composite power state.
++ */
++#define MOD_PD_CS_STATE_BITS_PER_LEVEL 4
++
++/*!
++ * \brief Shifts for the states and child policies fields in a composite
++ *        power state.
++ */
++#define MOD_PD_CS_LEVEL_0_STATE_SHIFT (MOD_PD_LEVEL_0 * MOD_PD_CS_STATE_BITS_PER_LEVEL)
++#define MOD_PD_CS_LEVEL_1_STATE_SHIFT (MOD_PD_LEVEL_1 * MOD_PD_CS_STATE_BITS_PER_LEVEL)
++#define MOD_PD_CS_LEVEL_2_STATE_SHIFT (MOD_PD_LEVEL_2 * MOD_PD_CS_STATE_BITS_PER_LEVEL)
++#define MOD_PD_CS_LEVEL_3_STATE_SHIFT (MOD_PD_LEVEL_3 * MOD_PD_CS_STATE_BITS_PER_LEVEL)
++#define MOD_PD_CS_LEVEL_SHIFT (MOD_PD_LEVEL_COUNT * MOD_PD_CS_STATE_BITS_PER_LEVEL)
++
++/*!
++ * \brief Compute a composite power domain state.
++ */
++#define MOD_PD_COMPOSITE_STATE(HIGHEST_LEVEL, LEVEL_3_STATE, LEVEL_2_STATE, \
++                               LEVEL_1_STATE, LEVEL_0_STATE)                \
++    (((HIGHEST_LEVEL) << MOD_PD_CS_LEVEL_SHIFT)         | \
++     ((LEVEL_3_STATE) << MOD_PD_CS_LEVEL_3_STATE_SHIFT) | \
++     ((LEVEL_2_STATE) << MOD_PD_CS_LEVEL_2_STATE_SHIFT) | \
++     ((LEVEL_1_STATE) << MOD_PD_CS_LEVEL_1_STATE_SHIFT) | \
++     ((LEVEL_0_STATE) << MOD_PD_CS_LEVEL_0_STATE_SHIFT))
++
++#ifdef __cplusplus
++}
++#endif
++
++/**
++ * \brief SCMI agent get power domain protocol version from platform.
++ *
++ * \param[out] version  protocol version return from platform.
++ * \return Error value as defined by scmi_comms_err_t.
++ */
++scmi_comms_err_t scmi_comm_get_power_domain_version(uint32_t *version);
++
++/**
++ * \brief SCMI agent set a power domain state to platform.
++ *
++ * \param[in] domain_id Identifier for the power domain
++ * \param[in] power_domain_state SCMI_PD_DEVICE_STATE_<x> in scmi_power_domain.h
++ * \return scmi_comm_err_t Error value as defined by scmi_comms_err_t.
++ */
++scmi_comms_err_t scmi_comm_power_domain_state_set(uint32_t domain_id,
++    uint32_t power_domain_state);
++
++/**
++ * \brief SCMI agent get the attributes of a power domain
++ *
++ * \param[in] domain_id Identifier for the power domain
++ * \param[out] domain_attributes Attribute of the power domain
++ * \param[out] domain_name Null-terminated ASCII string of up to 16 bytes in
++ *             length describing the power domain name
++ * \return scmi_comms_err_t
++ */
++scmi_comms_err_t scmi_comm_power_domain_attributes(uint32_t domain_id,
++    uint32_t *domain_attributes, uint8_t *domain_name);
++
++/**
++ * \brief SCMI agent get a power domain state from platform.
++ *
++ * \param[in] domain_id Identifier for the power domain
++ * \param[out] power_domain_state SCMI_PD_DEVICE_STATE_<x> in scmi_power_domain.h
++ * \return scmi_comm_err_t Error value as defined by scmi_comms_err_t.
++ */
++scmi_comms_err_t scmi_comm_power_domain_state_get(uint32_t domain_id,
++    uint32_t *power_domain_state);
++
++#endif /* __SCMI_POWER_DOMAIN_H__ */
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_protocol.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_protocol.h
+new file mode 100644
+index 000000000..01ad7c4b3
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_protocol.h
+@@ -0,0 +1,42 @@
++/*
++ * SPDX-License-Identifier: BSD-3-Clause
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ *
++ */
++
++#ifndef __SCMI_PROTOCOL_H__
++#define __SCMI_PROTOCOL_H__
++
++#include <stdint.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++/**
++ * SCMI status definitions
++ */
++#define SCMI_STATUS_SUCCESS            INT32_C(0)
++#define SCMI_STATUS_NOT_SUPPORTED      INT32_C(-1)
++#define SCMI_STATUS_INVALID_PARAMETERS INT32_C(-2)
++#define SCMI_STATUS_DENIED             INT32_C(-3)
++#define SCMI_STATUS_NOT_FOUND          INT32_C(-4)
++#define SCMI_STATUS_OUT_OF_RANGE       INT32_C(-5)
++#define SCMI_STATUS_BUSY               INT32_C(-6)
++#define SCMI_STATUS_COMMS_ERROR        INT32_C(-7)
++#define SCMI_STATUS_GENERIC_ERROR      INT32_C(-8)
++#define SCMI_STATUS_HARDWARE_ERROR     INT32_C(-9)
++#define SCMI_STATUS_PROTOCOL_ERROR     INT32_C(-10)
++#define SCMI_STATUS_IN_USE             INT32_C(-11)
++
++/**
++ * SCMI message types
++ */
++#define SCMI_MESSAGE_TYPE_COMMAND      UINT8_C(0)
++#define SCMI_MESSAGE_TYPE_NOTIFICATION UINT8_C(3)
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* __SCMI_PROTOCOL_H__ */
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_system_power.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_system_power.c
+new file mode 100644
+index 000000000..62977f27d
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_system_power.c
+@@ -0,0 +1,191 @@
++/*
++ * SPDX-License-Identifier: BSD-3-Clause
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ *
++ */
++
++#include <assert.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <string.h>
++
++#include "scmi_comms.h"
++#include "scmi_system_power.h"
++#include "scmi_hal.h"
++
++/**
++ * \brief Create an SCMI system power state protocol version message.
++ *
++ * \param[out] msg  SCMI message
++ */
++static void scmi_message_sys_power_protocol_version(struct scmi_message_t *msg)
++{
++    /* Validate input */
++    if (msg == NULL) {
++        return SCMI_COMMS_INVALID_ARGUMENT;
++    }
++
++    msg->header =
++        scmi_message_header(SCMI_MESSAGE_ID_SYS_POWER_PROTOCOL_VERSION,
++                            SCMI_MESSAGE_TYPE_COMMAND,
++                            SCMI_PROTOCOL_ID_SYS_POWER_STATE,
++                            0);
++
++    msg->payload_len = 0; /* this message has no payload*/
++}
++
++/**
++ * \brief Handle an SCMI system power protocol version response message.
++ *
++ * \param[in] msg  SCMI message
++ * \param[out] version protocol verion
++ * \return Error value as defined by scmi_comms_err_t.
++ */
++static scmi_comms_err_t scmi_handle_sys_power_protocol_version(
++    struct scmi_message_t *msg, uint32_t *version)
++{
++    /* Validate input pointers to prevent null dereference */
++    if (msg == NULL || version == NULL) {
++        return SCMI_COMMS_INVALID_ARGUMENT;
++    }
++
++    /* Check if the payload length matches the expected response size */
++    if (msg->payload_len !=
++        sizeof(struct scmi_sys_power_protocol_version_response_t)) {
++        return SCMI_STATUS_COMMS_ERROR;
++    }
++
++    /* Cast the payload to the expected response structure */
++    struct scmi_sys_power_protocol_version_response_t *response =
++        (struct scmi_sys_power_protocol_version_response_t *)msg->payload;
++
++    /* Check the response status field */
++    if (response->status != SCMI_STATUS_SUCCESS) {
++        return (scmi_comms_err_t)response->status;
++    }
++
++    /* Extract the protocol version and store it in the provided pointer */
++    *version = response->version;
++
++    return SCMI_COMMS_SUCCESS;
++}
++
++scmi_comms_err_t scmi_comm_get_sys_power_version(uint32_t *version)
++{
++    if (version == NULL) {
++        return SCMI_COMMS_INVALID_ARGUMENT;
++    }
++    scmi_comms_err_t err;
++    struct scmi_message_t msg;
++
++    /* Ensure message is zero-initialized to avoid garbage values */
++    memset(&msg, 0, sizeof(msg));
++
++    /* Populate message with system power protocol version request */
++    scmi_message_sys_power_protocol_version(&msg);
++
++    err = transport_send(&msg);
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    /*wait a while and check the mhu mbx flag*/
++    scmi_hal_wait(SCMI_HAL_WAIT_TIME);
++    err = transport_wait();
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    err = transport_receive(&msg);
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++    /* Extract version from the response message */
++    return (scmi_handle_sys_power_protocol_version(&msg, version));
++}
++
++/**
++ * \brief Create an SCMI system power state set message.
++ *
++ * \param[out] msg  SCMI message
++ * \param[in] flags 0: forceful ; 1: graceful
++ * \param[in] system_state SCMI_SYS_POWER_STATE_XXX defined in scmi_protocol.h
++ */
++static void scmi_message_sys_power_state_set(struct scmi_message_t *msg,
++    uint32_t flags, uint32_t system_sate)
++{
++    msg->header =
++        scmi_message_header(SCMI_MESSAGE_ID_SYS_POWER_STATE_SET,
++                            SCMI_MESSAGE_TYPE_COMMAND,
++                            SCMI_PROTOCOL_ID_SYS_POWER_STATE,
++                            0);
++
++    assert(sizeof(struct scmi_sys_power_state_set_t) <= sizeof(msg->payload));
++
++    /* Copy the payload to the message structure */
++    memcpy(msg->payload,
++           &(struct scmi_sys_power_state_set_t) {
++                .flags = flags, .system_state = system_sate},
++           sizeof(struct scmi_sys_power_state_set_t));
++
++    /* Set the payload length */
++    msg->payload_len = sizeof(struct scmi_sys_power_state_set_t);
++}
++
++/**
++ * \brief Handle an SCMI system power set response message.
++ *
++ * \param[in] msg  SCMI message
++ * \return Error value as defined by scmi_comms_err_t.
++ */
++static scmi_comms_err_t scmi_handle_sys_power_set(
++    struct scmi_message_t *msg)
++{
++    scmi_comms_err_t err;
++
++    if (msg->payload_len !=
++        sizeof(struct scmi_sys_power_state_set_response_t)) {
++        msg->payload_len = 0;
++        err = SCMI_STATUS_COMMS_ERROR;
++        return err;
++    }
++
++    /* Cast the payload to the expected response structure */
++    struct scmi_sys_power_state_set_response_t *response =
++        (struct scmi_sys_power_state_set_response_t *)msg->payload;
++
++    /* Check the response status field */
++    if (response->status != SCMI_STATUS_SUCCESS) {
++        err = response->status;
++        return err;
++    }
++
++    return SCMI_COMMS_SUCCESS;
++}
++
++scmi_comms_err_t scmi_comm_sys_power_state_set(uint32_t sys_power_state)
++{
++    scmi_comms_err_t err;
++    struct scmi_message_t msg;
++
++    scmi_message_sys_power_state_set(&msg, 0, sys_power_state);
++
++    err = transport_send(&msg);
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    /*wait a while and check the mhu mbx flag*/
++    scmi_hal_wait(SCMI_HAL_WAIT_TIME);
++    err = transport_wait();
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    err = transport_receive(&msg);
++    if (err != SCMI_COMMS_SUCCESS) {
++        return err;
++    }
++
++    return scmi_handle_sys_power_set(&msg);
++}
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_system_power.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_system_power.h
+new file mode 100644
+index 000000000..4fb30d4fe
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_system_power.h
+@@ -0,0 +1,110 @@
++/*
++ * SPDX-License-Identifier: BSD-3-Clause
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ *
++ */
++
++#ifndef __SCMI_SYSTEM_POWER_H__
++#define __SCMI_SYSTEM_POWER_H__
++
++#include <stdint.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++/**
++ * SCMI system power protocol IDs
++ */
++#define SCMI_PROTOCOL_ID_SYS_POWER_STATE UINT8_C(0x12)
++
++/**
++ * SCMI system power message IDs
++ */
++#define SCMI_MESSAGE_ID_SYS_POWER_PROTOCOL_VERSION         UINT8_C(0x0)
++#define SCMI_MESSAGE_ID_SYS_POWER_STATE_SET                UINT8_C(0x3)
++#define SCMI_MESSAGE_ID_SYS_POWER_STATE_NOTIFY             UINT8_C(0x5)
++#define SCMI_MESSAGE_ID_SYS_POWER_STATE_NOTIFIER           UINT8_C(0x0)
++
++/**
++ * SCMI system power state messages
++ */
++#define SCMI_SYS_POWER_STATE_FLAGS_GRACEFUL_POS 0
++#define SCMI_SYS_POWER_STATE_FLAGS_GRACEFUL_MASK \
++    (UINT32_C(0x1) << SCMI_SYS_POWER_STATE_FLAGS_GRACEFUL_POS)
++
++#define SCMI_SYS_POWER_STATE_SHUTDOWN   UINT32_C(0)
++#define SCMI_SYS_POWER_STATE_COLD_RESET UINT32_C(1)
++#define SCMI_SYS_POWER_STATE_WARM_RESET UINT32_C(2)
++#define SCMI_SYS_POWER_STATE_POWER_UP   UINT32_C(3)
++#define SCMI_SYS_POWER_STATE_SUSPEND    UINT32_C(4)
++
++/**
++ * \brief System power state protocol version response payload
++ */
++struct scmi_sys_power_protocol_version_response_t {
++    int32_t  status;
++    uint32_t version;
++};
++
++/**
++ * \brief System power state set message payload.
++ */
++struct scmi_sys_power_state_set_t {
++    uint32_t flags;
++    uint32_t system_state;
++};
++
++/**
++ * \brief System power state set response payload.
++ */
++struct scmi_sys_power_state_set_response_t {
++    int32_t status;
++};
++
++/**
++ * \brief System power state notification subscription message payload.
++ */
++struct scmi_sys_power_state_notify_t {
++    /**< Enable scmi_sys_power_state_notifier_t notifications */
++    uint32_t notify_enable;
++};
++
++/**
++ * \brief System power state notification subscription response payload.
++ */
++struct scmi_sys_power_state_notify_response_t {
++    int32_t status;
++};
++
++/**
++ * \brief System power state notification message payload.
++ */
++struct scmi_sys_power_state_notifier_t {
++    /**< ID of the agent that caused the power state transition */
++    uint32_t agent_id;
++    uint32_t flags;
++    uint32_t system_state;
++};
++
++#ifdef __cplusplus
++}
++#endif
++
++/**
++ * \brief SCMI agent set system power state to platform.
++ *
++ * \param[in] sys_power_state SCMI_SYS_POWER_STATE_<x> in scmi_system_ppower.h
++ * \return Error value as defined by scmi_comms_err_t.
++ */
++scmi_comms_err_t scmi_comm_sys_power_state_set(uint32_t sys_power_state);
++
++/**
++ * \brief SCMI agent get system power protocol version from platform.
++ *
++ * \param[out] version  protocol version return from platform.
++ * \return Error value as defined by scmi_comms_err_t.
++ */
++scmi_comms_err_t scmi_comm_get_sys_power_version(uint32_t *version);
++
++#endif /* __SCMI_SYSTEM_POWER_H__ */
+-- 
+2.34.1
+
