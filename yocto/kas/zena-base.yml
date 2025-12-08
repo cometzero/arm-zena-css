@@ -25,7 +25,7 @@ repos:
       meta-poky:
     patches:
       0001-scripts-wic-fix-calling-wic-ls-cp-rm-write-hung-in-b.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/poky/\
           0001-scripts-wic-fix-calling-wic-ls-cp-rm-write-hung-in-b.patch"
 

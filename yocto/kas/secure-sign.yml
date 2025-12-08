@@ -23,6 +23,6 @@ repos:
       meta-integrity:
     patches:
       0001-meta-integrity-linux-yocto-Copy-modsign_key.pem-to-s.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-secure-core/\
           0001-meta-integrity-linux-yocto-Copy-modsign_key.pem-to-s.patch"

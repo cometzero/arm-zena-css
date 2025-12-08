@@ -12,7 +12,7 @@ header:
 
 # cSpell:disable
 repos:
-  zena-css-bsp:
+  arm-zena-css:
     layers:
       yocto/meta-zena-css-bsp:
 
@@ -24,115 +24,115 @@ repos:
       meta-arm-toolchain:
     patches:
       0001-arm-bsp-fvp-base-Link-plugin-path-files.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0001-arm-bsp-fvp-base-Link-plugin-path-files.patch"
       0002-trusted-services-Add-libpsats-recipe.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
            0002-trusted-services-Add-libpsats-recipe.patch"
       0003-arm-uefi_capsule-Switch-Capsule-generation-tool-from.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0003-arm-uefi_capsule-Switch-Capsule-generation-tool-from.patch"
       0004-arm-bsp-trusted-services-Use-SRCBRANCH-to-assign-bra.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0004-arm-bsp-trusted-services-Use-SRCBRANCH-to-assign-bra.patch"
       0005-arm-recipes-bsp-tf-a-Add-submodule-to-tf-a-src_uri.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0005-arm-recipes-bsp-tf-a-Add-submodule-to-tf-a-src_uri.patch"
       0006-arm-trusted-services-Add-RAS-demo-ts-ras-and-RAS-SP.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0006-arm-trusted-services-Add-RAS-demo-ts-ras-and-RAS-SP.patch"
       0007-arm-systemready-Increase-timeout-for-OpenSUSE.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0007-arm-systemready-Increase-timeout-for-OpenSUSE.patch"
       0008-arm-systemready-Increase-timeout-for-Fedora.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0008-arm-systemready-Increase-timeout-for-Fedora.patch"
       0009-arm-systemready-Increase-login-timeout-for-Debian.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0009-arm-systemready-Increase-login-timeout-for-Debian.patch"
       0010-arm-systemready-Increase-timeout-for-Fedora.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0010-arm-systemready-Increase-timeout-for-Fedora.patch"
       0011-arm-systemready-Add-linux-distro-sniff-tests.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0011-arm-systemready-Add-linux-distro-sniff-tests.patch"
       0012-arm-systemready-oeqa-utils-Fix-boot-sources-test.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0012-arm-systemready-oeqa-utils-Fix-boot-sources-test.patch"
       0013-arm-systemready-oeqa-utils-Fix-sniff-test-timeout-is.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0013-arm-systemready-oeqa-utils-Fix-sniff-test-timeout-is.patch"
       0014-arm-systemready-Extract-distro-test-results-from-dis.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0014-arm-systemready-Extract-distro-test-results-from-dis.patch"
       0015-arm-systemready-arm-systemready-linux-distros-fedora.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0015-arm-systemready-arm-systemready-linux-distros-fedora.patch"
       0016-arm-systemready-oeqa-utils-Use-updated-ethtool-in-li.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0016-arm-systemready-oeqa-utils-Use-updated-ethtool-in-li.patch"
       0017-arm-systemready-Upgrade-version-from-3.0.1-to-3.1.0.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0017-arm-systemready-Upgrade-version-from-3.0.1-to-3.1.0.patch"
       0018-arm-systemready-Install-wget-for-sniff-tests.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0018-arm-systemready-Install-wget-for-sniff-tests.patch"
       0019-arm-systemready-Fix-result-extraction-errors-for-Lin.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0019-arm-systemready-Fix-result-extraction-errors-for-Lin.patch"
       0020-arm-systemready-Replace-IR-2.0-support-with-Devicetr.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0020-arm-systemready-Replace-IR-2.0-support-with-Devicetr.patch"
       0021-arm-systemready-Add-BBSR-testing.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0021-arm-systemready-Add-BBSR-testing.patch"
       0022-arm-systemready-Add-distro-results-parsing.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0022-arm-systemready-Add-distro-results-parsing.patch"
       0023-arm-systemready-Add-waiver-file.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0023-arm-systemready-Add-waiver-file.patch"
       0024-systemready-devicetree-Add-analysis-enable-option.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0024-systemready-devicetree-Add-analysis-enable-option.patch"
       0025-arm-systemready-Remove-package-installation-improve-.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0025-arm-systemready-Remove-package-installation-improve-.patch"
       0026-arm-systemready-Debian-distro-version-update-to-13.0.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0026-arm-systemready-Debian-distro-version-update-to-13.0.patch"
       0027-arm-systemready-Update-baseline-file-name-for-SR-ACS.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0027-arm-systemready-Update-baseline-file-name-for-SR-ACS.patch"
       0028-arm-classes-tfm_sign_image-Support-security-counter.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0028-arm-classes-tfm_sign_image-Support-security-counter.patch"
 
@@ -141,11 +141,11 @@ repos:
       meta-python:
     patches:
       0001-python3-rich-Add-native-and-nativesdk-target-to-the-.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-openembedded/\
           0001-python3-rich-Add-native-and-nativesdk-target-to-the-.patch"
       0002-python3-pandas-Add-native-target-to-the-build.patch:
-        repo: zena-css-bsp
+        repo: arm-zena-css
         path: "yocto/kas/patches/meta-openembedded/\
           0002-python3-pandas-Add-native-target-to-the-build.patch"
 
