@@ -4,7 +4,7 @@
 #
 # SPDX-License-Identifier: MIT
 -->
-# Arm Zena CSS BSP
+# Arm Zena CSS
 
 
 
@@ -21,14 +21,14 @@ Already a pro? Just edit this README.md and make it your own. Want to make it ea
 
 ```
 cd existing_repo
-git remote add origin https://gitlab.geo.arm.com/software/ais/arm-auto-solutions/zena-css-bsp.git
+git remote add origin https://gitlab.geo.arm.com/software/ais/arm-auto-solutions/arm-zena-css.git
 git branch -M main
 git push -uf origin main
 ```
 
 ## Integrate with your tools
 
-- [ ] [Set up project integrations](https://gitlab.geo.arm.com/software/ais/arm-auto-solutions/zena-css-bsp/-/settings/integrations)
+- [ ] [Set up project integrations](https://gitlab.geo.arm.com/software/ais/arm-auto-solutions/arm-zena-css/-/settings/integrations)
 
 ## Collaborate with your team
 
