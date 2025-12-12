@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+---
+
+# Base kas build template for arm-zena-css jobs
+.kas_build_arm_zena_css:
+  image: ${MIRROR_GHCR}/siemens/kas/kas:4.8.1
+  stage: Build
+  variables:
+    KAS_WORK_DIR: "$CI_PROJECT_DIR/work"
+    KAS_REPO_REF_DIR: "$CI_PROJECT_DIR/work/repos"
+    SSTATE_DIR: "/persist/ais/yocto-sstate"
+    DL_DIR: "/persist/common_dl_dir"
+
+  before_script:
+    - echo SSTATE_DIR = "$SSTATE_DIR"
+    - echo DL_DIR = "$DL_DIR"
+    - echo KAS_WORK_DIR = "$KAS_WORK_DIR"
+    - mkdir -p "$KAS_WORK_DIR" "$KAS_REPO_REF_DIR"
+
+trigger-sw-ref-stack-with-zena-css:
+  inherit:
+    variables: false
+  stage: Build
+  trigger:
+    project: $SW_REF_STACK_PROJECT
+    branch: $SW_REF_STACK_TARGET_BRANCH
+    strategy: depend
+    forward:
+      pipeline_variables: true
+  variables:
+    PARENT_PIPELINE_ID: $CI_PIPELINE_ID
+    ARM_ZENA_CSS_PROJECT: $CI_PROJECT_PATH
+    ARM_ZENA_CSS_BRANCH: $CI_COMMIT_REF_NAME
+    CODE_QUALITY_DISABLED: "true"
+    SAST_DISABLED: "true"
+    SECRET_DETECTION_DISABLED: "true"
+
+  rules:
+    - !reference [".build-arm-zena-css:rules", rules]

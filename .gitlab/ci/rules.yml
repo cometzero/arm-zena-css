@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+---
+# Conditions
+.if-scheduled-or-manual: &if-scheduled-or-manual
+  if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+
+.if-api-or-pipeline: &if-api-or-pipeline
+  if: '$CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "pipeline"'
+
+# Changes patterns
+.ci-patterns: &ci-patterns
+  - ".gitlab-ci.yml"
+  - ".gitlab/**/*"
+  - "yocto/kas/**/*"
+
+.arm-zena-css-layer-patterns: &arm-zena-css-layer-patterns
+  - "yocto/meta-zena-css-bsp/**/*"
+
+.global-patterns: &global-patterns
+  - ".gitlab-ci.yml"
+  - ".gitlab/**/*"
+  - "yocto/kas/**/*"
+  - "yocto/meta-zena-css-bsp/**/*"
+
+workflow:
+  name: "${CI_PIPELINE_NAME}"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE != "push" || $RUN_PIPELINE != null'
+
+# Common rules
+.common:rules:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "never-match"'
+      when: never
+
+# arm-zena-css BSP build / image rules
+.build-arm-zena-css:rules:
+  rules:
+    - <<: *if-scheduled-or-manual
+    - <<: *if-api-or-pipeline
+    - changes: *ci-patterns
+    - changes: *arm-zena-css-layer-patterns
+
+# Layer check rules
+.layer-check:rules:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: *global-patterns
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never

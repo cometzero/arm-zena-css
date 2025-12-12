@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+---
+
+# Validate meta-zena-css-bsp is Yocto Project compatible (arm-zena-css repo)
+check-layers:
+  stage: Quality
+  extends:
+    - .kas_build_arm_zena_css
+
+  script:
+    - set -euo pipefail
+    - echo "Validate layer ${LAYER} is Yocto Project compatible"
+    - |
+      kas shell --update --force-checkout \
+        yocto/kas/zena-css-bsp.yml \
+        --command "yocto-check-layer-wrapper \
+          ${CI_PROJECT_DIR}/yocto/${LAYER} \
+          --dependency \
+            ${KAS_WORK_DIR}/layers/meta-arm/meta-arm \
+            ${KAS_WORK_DIR}/layers/meta-arm/meta-arm-toolchain \
+            ${KAS_WORK_DIR}/layers/meta-openembedded/meta-oe \
+            ${KAS_WORK_DIR}/layers/meta-openembedded/meta-python \
+            ${KAS_WORK_DIR}/layers/meta-ptx \
+            ${KAS_WORK_DIR}/layers/poky/meta \
+            ${KAS_WORK_DIR}/layers/poky/meta-poky \
+          --no-auto-dependency"
+
+  parallel:
+    matrix:
+      - BUILD_HOST_ARCH: arm64
+        LAYER:
+          - meta-zena-css-bsp
+
+  rules:
+    - !reference [".common:rules", rules]
+    - !reference [".layer-check:rules", rules]
