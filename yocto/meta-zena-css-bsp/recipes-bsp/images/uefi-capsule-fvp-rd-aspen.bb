@@ -41,14 +41,16 @@ do_build[depends] = ""
 
 IMAGE_CLASSES:remove = "create-spdx-image-3.0"
 
-B = "${WORKDIR}/build"
-
 # Create an empty dummy payload file required for capsule generation
 create_dummy_image() {
-    mkdir -p "${B}"
-    dd if=/dev/zero of=${B}/dummy.bin bs=1 count=16
+    # Output the dummy image payload to ${DEPLOY_DIR_IMAGE} for the
+    # SystemReady ACS recipe to use.
+    # Otherwise, SystemReady ACS test recipe might not be able to reuse it
+    # to generate test capsule files.
+    dd if=/dev/zero of=${DEPLOY_DIR_IMAGE}/capsule_dummy_payload.bin bs=1 count=16
 }
 create_dummy_image[doc] = "This creates an empty dummy payload file"
+create_dummy_image[dirs] = "${DEPLOY_DIR_IMAGE}"
 do_image_uefi_capsule[prefuncs] += "create_dummy_image"
 
 do_image_uefi_capsule[cleandirs] += "${IMGMANIFESTDIR}"
@@ -80,7 +82,10 @@ CAPSULE_INDEXES = "${@int(d.getVar('NR_IMAGES_PER_FWU_BANK')) + 1}"
 CAPSULE_HARDWARE_INSTANCES = "${PAYLOAD_HARDWARE_INSTANCE}"
 CAPSULE_MONOTONIC_COUNTS = "${PAYLOAD_MONOTONIC_COUNT}"
 CAPSULE_PRIVATE_KEY_PATHS = "${PAYLOAD_PRIVATE_KEY_PATH}"
-UEFI_FIRMWARE_BINARIES = "${B}/dummy.bin"
+# All the payloads are located from ${DEPLOY_DIR_IMAGE}.
+# This location will be reused by SystemReady ACS test recipe in its test
+# capsule generation json file.
+UEFI_FIRMWARE_BINARIES = "${DEPLOY_DIR_IMAGE}/capsule_dummy_payload.bin"
 CAPSULE_FW_VERSIONS = "${CAPSULE_VERSION}"
 CAPSULE_LOWEST_SUPPORTED_VERSIONS = "${CAPSULE_LOWEST_SUPPORTED_VERSION}"
 
@@ -92,7 +97,7 @@ CAPSULE_INDEXES += "1"
 CAPSULE_HARDWARE_INSTANCES += "${PAYLOAD_HARDWARE_INSTANCE}"
 CAPSULE_MONOTONIC_COUNTS += "${CAPSULE_MONOTONIC_COUNT}"
 CAPSULE_PRIVATE_KEY_PATHS += "${PAYLOAD_PRIVATE_KEY_PATH}"
-UEFI_FIRMWARE_BINARIES += "${RECIPE_SYSROOT}/firmware/fwu_test_bl2_signed.bin"
+UEFI_FIRMWARE_BINARIES += "${DEPLOY_DIR_IMAGE}/fwu_test_bl2_signed.bin"
 CAPSULE_FW_VERSIONS += "${CAPSULE_VERSION}"
 CAPSULE_LOWEST_SUPPORTED_VERSIONS += "${CAPSULE_LOWEST_SUPPORTED_VERSION}"
 
@@ -104,7 +109,7 @@ CAPSULE_INDEXES += "2"
 CAPSULE_HARDWARE_INSTANCES += "${PAYLOAD_HARDWARE_INSTANCE}"
 CAPSULE_MONOTONIC_COUNTS += "${CAPSULE_MONOTONIC_COUNT}"
 CAPSULE_PRIVATE_KEY_PATHS += "${PAYLOAD_PRIVATE_KEY_PATH}"
-UEFI_FIRMWARE_BINARIES += "${RECIPE_SYSROOT}/firmware/fwu_test_tfm_s_signed.bin"
+UEFI_FIRMWARE_BINARIES += "${DEPLOY_DIR_IMAGE}/fwu_test_tfm_s_signed.bin"
 CAPSULE_FW_VERSIONS += "${CAPSULE_VERSION}"
 CAPSULE_LOWEST_SUPPORTED_VERSIONS += "${CAPSULE_LOWEST_SUPPORTED_VERSION}"
 
@@ -152,7 +157,7 @@ CAPSULE_INDEXES += "${@int(d.getVar('NR_IMAGES_PER_FWU_BANK')) + 2}"
 CAPSULE_HARDWARE_INSTANCES += "${PAYLOAD_HARDWARE_INSTANCE}"
 CAPSULE_MONOTONIC_COUNTS += "${CAPSULE_MONOTONIC_COUNT}"
 CAPSULE_PRIVATE_KEY_PATHS += "${PAYLOAD_PRIVATE_KEY_PATH}"
-UEFI_FIRMWARE_BINARIES += "${B}/dummy.bin"
+UEFI_FIRMWARE_BINARIES += "${DEPLOY_DIR_IMAGE}/capsule_dummy_payload.bin"
 CAPSULE_FW_VERSIONS += "${CAPSULE_VERSION}"
 CAPSULE_LOWEST_SUPPORTED_VERSIONS += "${CAPSULE_LOWEST_SUPPORTED_VERSION}"
 
