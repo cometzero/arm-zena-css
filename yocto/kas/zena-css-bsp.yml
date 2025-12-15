@@ -135,6 +135,14 @@ repos:
         repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0028-arm-classes-tfm_sign_image-Support-security-counter.patch"
+      0029-arm-systemready-Use-merged-results-JSON-and-normaliz.patch:
+        repo: arm-zena-css
+        path: "yocto/kas/patches/meta-arm/\
+          0029-arm-systemready-Use-merged-results-JSON-and-normaliz.patch"
+      0030-arm-systemready-Update-openSUSE-version-to-16.0.patch:
+        repo: arm-zena-css
+        path: "yocto/kas/patches/meta-arm/\
+          0030-arm-systemready-Update-openSUSE-version-to-16.0.patch"
 
   meta-openembedded:
     layers:
