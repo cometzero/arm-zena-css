@@ -1,4 +1,4 @@
-From 829e861ff2ef8d8f3bc1b9733530ccacce46d367 Mon Sep 17 00:00:00 2001
+From 86790795174d6710f131c2df274bdeca1c7f9d66 Mon Sep 17 00:00:00 2001
 From: Abdellatif El Khlifi <abdellatif.elkhlifi@arm.com>
 Date: Fri, 26 Sep 2025 15:13:38 +0100
 Subject: [PATCH] fwu_arm_psa: Add staging ABIs
@@ -42,7 +42,7 @@ Cc: Michal Simek <michal.simek@amd.com>
  5 files changed, 515 insertions(+), 2 deletions(-)
 
 diff --git a/include/efi_api.h b/include/efi_api.h
-index 77a05f752e5..70a6f366bc1 100644
+index d4fdd50c49e..148a85372dc 100644
 --- a/include/efi_api.h
 +++ b/include/efi_api.h
 @@ -10,6 +10,11 @@
@@ -267,7 +267,7 @@ index 9eb67ef4243..a7b7faf2b59 100644
 +
  #endif
 diff --git a/lib/efi_loader/efi_capsule.c b/lib/efi_loader/efi_capsule.c
-index f19e78ae9d1..234e3c1b3c0 100644
+index eafc647f558..bf612cc2be3 100644
 --- a/lib/efi_loader/efi_capsule.c
 +++ b/lib/efi_loader/efi_capsule.c
 @@ -4,6 +4,11 @@

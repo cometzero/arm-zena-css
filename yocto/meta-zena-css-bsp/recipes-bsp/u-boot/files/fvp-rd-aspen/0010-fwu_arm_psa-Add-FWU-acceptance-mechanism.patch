@@ -1,4 +1,4 @@
-From 76e4225668b731f7691e0216feb59ba22143e149 Mon Sep 17 00:00:00 2001
+From aa3b69ccfbe0cb9342260a68709cf720fd1572bc Mon Sep 17 00:00:00 2001
 From: Abdellatif El Khlifi <abdellatif.elkhlifi@arm.com>
 Date: Fri, 26 Sep 2025 15:13:43 +0100
 Subject: [PATCH] fwu_arm_psa: Add FWU acceptance mechanism

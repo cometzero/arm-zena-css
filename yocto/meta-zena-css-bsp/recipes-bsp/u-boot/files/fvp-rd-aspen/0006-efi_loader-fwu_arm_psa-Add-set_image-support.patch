@@ -1,4 +1,4 @@
-From 617ea53a4ba94a897a139ed2853e616f6aebf08c Mon Sep 17 00:00:00 2001
+From feb02cbd4b5bbf08258aca8fad32ba366ae06e82 Mon Sep 17 00:00:00 2001
 From: Abdellatif El Khlifi <abdellatif.elkhlifi@arm.com>
 Date: Fri, 26 Sep 2025 15:13:39 +0100
 Subject: [PATCH] efi_loader: fwu_arm_psa: Add set_image() support
@@ -22,7 +22,7 @@ Cc: Adriano Cordova <adrianox@gmail.com>
  1 file changed, 17 insertions(+), 8 deletions(-)
 
 diff --git a/lib/efi_loader/efi_firmware.c b/lib/efi_loader/efi_firmware.c
-index 216df83de67..f16133ea341 100644
+index b41969c70fd..290db9d27eb 100644
 --- a/lib/efi_loader/efi_firmware.c
 +++ b/lib/efi_loader/efi_firmware.c
 @@ -14,6 +14,7 @@
@@ -55,7 +55,7 @@ index 216df83de67..f16133ea341 100644
  {
  	size_t total_size;
  	struct efi_fw_image *fw_array;
-@@ -751,6 +751,15 @@ efi_status_t EFIAPI efi_firmware_raw_set_image(
+@@ -765,6 +765,15 @@ efi_status_t EFIAPI efi_firmware_raw_set_image(
  	if (status != EFI_SUCCESS)
  		return EFI_EXIT(status);
  

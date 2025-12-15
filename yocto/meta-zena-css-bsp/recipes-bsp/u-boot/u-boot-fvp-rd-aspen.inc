@@ -6,31 +6,29 @@
 
 # FVP RD-Aspen specific U-boot support
 
-SRCREV = "1a7882de8c859467ce931ed23761db1e391aeaff"
-PV = "2025.10+git${SRCPV}"
+SRCREV = "87d85139a96a39429120cca838e739408ef971a2"
+PV = "2026.01+git${SRCPV}"
 
 FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 # cSpell:disable
 SRC_URI:append:fvp-rd-aspen = " \
-        file://0001-vexpress64-Set-the-DM_RNG-property.patch \
-        file://0002-arm-vexpress64-Enable-SYSRESET-and-SYSRESET_PSCI.patch \
-        file://0003-arm_ffa-Add-FFA_MEM_SHARE-support.patch \
-        file://0004-arm_ffa-Add-FFA_MEM_RECLAIM-support.patch \
-        file://0005-fwu_arm_psa-Initialize-the-update-agent.patch \
-        file://0006-fwu_arm_psa-Read-the-FWU-directory-through-get_image.patch \
-        file://0007-fwu_arm_psa-Add-staging-ABIs.patch \
-        file://0008-efi_loader-fwu_arm_psa-Add-set_image-support.patch \
-        file://0009-efi_loader-fwu_arm_psa-Allow-keeping-the-FMP-payload.patch \
-        file://0010-efi_loader-fwu-fwu_arm_psa-Skip-accepting-the-payloa.patch \
-        file://0011-efi_loader-fwu-fwu_arm_psa-Disable-trial-state-handl.patch \
-        file://0012-fwu_arm_psa-Add-FWU-acceptance-mechanism.patch \
-        file://0013-fwu_arm_psa-Add-ExitBootService-notification-handler.patch \
-        file://0014-arm-vexpress64-Enable-RD-Aspen-FWU-support.patch \
-        file://0015-fwu-arm_psa-Use-Partition-Type-GUIDs-instead-of-Part.patch \
-        file://0016-fwu-mdata-Add-fwu-mdata-volatile-mem-driver.patch \
-        file://0017-fwu_arm_psa-Add-ESRT-support.patch \
-        file://0018-arm-virtio_rng-Workaround-extra-random-bytes.patch \
-        file://0019-arm-rd-aspen-Enable-Safety-Island-CL1-support-in-FWU.patch \
+        file://0001-arm_ffa-Add-FFA_MEM_SHARE-support.patch \
+        file://0002-arm_ffa-Add-FFA_MEM_RECLAIM-support.patch \
+        file://0003-fwu_arm_psa-Initialize-the-update-agent.patch \
+        file://0004-fwu_arm_psa-Read-the-FWU-directory-through-get_image.patch \
+        file://0005-fwu_arm_psa-Add-staging-ABIs.patch \
+        file://0006-efi_loader-fwu_arm_psa-Add-set_image-support.patch \
+        file://0007-efi_loader-fwu_arm_psa-Allow-keeping-the-FMP-payload.patch \
+        file://0008-efi_loader-fwu-fwu_arm_psa-Skip-accepting-the-payloa.patch \
+        file://0009-efi_loader-fwu-fwu_arm_psa-Disable-trial-state-handl.patch \
+        file://0010-fwu_arm_psa-Add-FWU-acceptance-mechanism.patch \
+        file://0011-fwu_arm_psa-Add-ExitBootService-notification-handler.patch \
+        file://0012-arm-vexpress64-Enable-RD-Aspen-FWU-support.patch \
+        file://0013-fwu-mdata-Add-fwu-mdata-volatile-mem-driver.patch \
+	file://0014-fwu-arm_psa-Use-Partition-Type-GUIDs-instead-of-Part.patch \
+        file://0015-fwu_arm_psa-Add-ESRT-support.patch \
+        file://0016-arm-virtio_rng-Workaround-extra-random-bytes.patch \
+        file://0017-arm-rd-aspen-Enable-Safety-Island-CL1-support-in-FWU.patch \
         file://boot.cmd \
         file://rd-aspen.cfg \
         file://rd-aspen-${RD_ASPEN_VARIANT}-extra.cfg \

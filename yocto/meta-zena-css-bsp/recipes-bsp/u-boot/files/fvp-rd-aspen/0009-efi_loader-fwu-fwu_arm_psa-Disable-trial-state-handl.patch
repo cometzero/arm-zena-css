@@ -1,4 +1,4 @@
-From f42e6bdf4c42d7186f2c4de08715e7816fd6a3c6 Mon Sep 17 00:00:00 2001
+From eac27479d49abd9681d8b231541f35c4b139cd1e Mon Sep 17 00:00:00 2001
 From: Abdellatif El Khlifi <abdellatif.elkhlifi@arm.com>
 Date: Fri, 26 Sep 2025 15:13:42 +0100
 Subject: [PATCH] efi_loader: fwu: fwu_arm_psa: Disable trial state handling
@@ -24,7 +24,7 @@ Cc: Adriano Cordova <adrianox@gmail.com>
  2 files changed, 12 insertions(+), 3 deletions(-)
 
 diff --git a/lib/efi_loader/efi_capsule.c b/lib/efi_loader/efi_capsule.c
-index 06b502e2c25..42effd42628 100644
+index 701572683e6..979a8020bc1 100644
 --- a/lib/efi_loader/efi_capsule.c
 +++ b/lib/efi_loader/efi_capsule.c
 @@ -562,7 +562,9 @@ static efi_status_t efi_capsule_update_firmware(
@@ -38,7 +38,7 @@ index 06b502e2c25..42effd42628 100644
  			} else {
  				log_err("FWU empty capsule checks failed. Cannot start update\n");
  				return EFI_INVALID_PARAMETER;
-@@ -1375,7 +1377,8 @@ efi_status_t efi_launch_capsules(void)
+@@ -1357,7 +1359,8 @@ efi_status_t efi_launch_capsules(void)
  
  	efi_capsule_scan_done();
  
@@ -49,7 +49,7 @@ index 06b502e2c25..42effd42628 100644
  			ret = fwu_post_update_process(fw_accept_os);
  		} else if (capsule_update == true && update_status == false) {
 diff --git a/lib/fwu_updates/fwu.c b/lib/fwu_updates/fwu.c
-index bfbb98c16d7..45d43d424ba 100644
+index 250afb01e63..495cfdb1ae0 100644
 --- a/lib/fwu_updates/fwu.c
 +++ b/lib/fwu_updates/fwu.c
 @@ -340,6 +340,11 @@ int fwu_get_mdata(struct fwu_mdata *mdata)
@@ -64,7 +64,7 @@ index bfbb98c16d7..45d43d424ba 100644
  		memcpy(parts_mdata[i], parts_mdata[1 - i], mdata_size);
  		err = fwu_sync_mdata(parts_mdata[i], i ? SECONDARY_PART : PRIMARY_PART);
  		if (err) {
-@@ -781,7 +786,8 @@ static int fwu_boottime_checks(void)
+@@ -792,7 +797,8 @@ static int fwu_boottime_checks(void)
  
  	in_trial = in_trial_state();
  

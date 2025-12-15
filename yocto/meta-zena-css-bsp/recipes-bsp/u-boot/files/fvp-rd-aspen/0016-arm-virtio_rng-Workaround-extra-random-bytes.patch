@@ -1,4 +1,4 @@
-From 51a2a6dcc601aa1405cea4b5b629cadadfce2f25 Mon Sep 17 00:00:00 2001
+From c1d5628b82d7150df1ee7053ea700214a3a54e6d Mon Sep 17 00:00:00 2001
 From: Kavin Gunasekara <kavin.gunasekara@arm.com>
 Date: Thu, 27 Nov 2025 16:35:57 +0000
 Subject: [PATCH] arm: virtio_rng: Workaround extra random bytes

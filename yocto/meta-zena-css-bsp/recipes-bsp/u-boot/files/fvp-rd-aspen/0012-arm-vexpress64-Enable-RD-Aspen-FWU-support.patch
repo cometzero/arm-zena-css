@@ -1,4 +1,4 @@
-From 48d0eabde95a39b7aceb1c68b505ca8d4fa7fb5e Mon Sep 17 00:00:00 2001
+From 5691a0e3cead6530a369efaf4a3e39a7b76d47eb Mon Sep 17 00:00:00 2001
 From: Muhammad Hamza <muhammad.hamza@arm.com>
 Date: Wed, 1 Oct 2025 13:13:30 +0100
 Subject: [PATCH] arm: vexpress64: Enable RD-Aspen FWU support
@@ -113,5 +113,5 @@ index 00000000000..dcb47bfa20a
 +    .images = rdaspen_fw_images
 +};
 -- 
-2.50.1 (Apple Git-155)
+2.34.1
 

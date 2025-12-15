@@ -1,4 +1,4 @@
-From 4c3956dddb7bcf57737231410f7c64f4a3d518e6 Mon Sep 17 00:00:00 2001
+From bdd1ddd46f5fd70d55d8fe00433aa2f96a09309d Mon Sep 17 00:00:00 2001
 From: Abdellatif El Khlifi <abdellatif.elkhlifi@arm.com>
 Date: Fri, 26 Sep 2025 15:13:29 +0100
 Subject: [PATCH] arm_ffa: Add FFA_MEM_RECLAIM support

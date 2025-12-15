@@ -1,4 +1,4 @@
-From 0932f9735c9eb3004b3eff4d0fe0f63716ab2555 Mon Sep 17 00:00:00 2001
+From 674758586e3aef5397bf72d19f82856b6229ecde Mon Sep 17 00:00:00 2001
 From: Muhammad Hamza <muhammad.hamza@arm.com>
 Date: Wed, 15 Oct 2025 10:31:30 +0100
 Subject: [PATCH] fwu:arm_psa: Use Partition Type GUIDs instead of Partition
@@ -31,5 +31,5 @@ index 7d209fcc79c..ee7d293fa1e 100644
  			log_err("FWU: Failed to accept image #%d\n",
  				image_number + 1);
 -- 
-2.50.1 (Apple Git-155)
+2.34.1
 

@@ -1,4 +1,4 @@
-From f45b552c270bce798c525c8956392c8448c2f12f Mon Sep 17 00:00:00 2001
+From 53479ee3bddb0dc18de9c9c1fe7e1bc948ce7db5 Mon Sep 17 00:00:00 2001
 From: Abdellatif El Khlifi <abdellatif.elkhlifi@arm.com>
 Date: Fri, 26 Sep 2025 15:13:45 +0100
 Subject: [PATCH] fwu_arm_psa: Add ExitBootService() notification handler

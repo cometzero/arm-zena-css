@@ -1,4 +1,4 @@
-From 6a0b9ca1aeae7e9b75b461ed95d046e7c091b974 Mon Sep 17 00:00:00 2001
+From 824d998220cc375912eb44ccfc881208a38dcec7 Mon Sep 17 00:00:00 2001
 From: Abdellatif El Khlifi <abdellatif.elkhlifi@arm.com>
 Date: Fri, 26 Sep 2025 15:13:40 +0100
 Subject: [PATCH] efi_loader: fwu_arm_psa: Allow keeping the FMP payload header
@@ -27,7 +27,7 @@ Cc: Adriano Cordova <adrianox@gmail.com>
  2 files changed, 13 insertions(+), 2 deletions(-)
 
 diff --git a/lib/efi_loader/efi_firmware.c b/lib/efi_loader/efi_firmware.c
-index f16133ea341..3ac46223253 100644
+index 290db9d27eb..09d386cdf9a 100644
 --- a/lib/efi_loader/efi_firmware.c
 +++ b/lib/efi_loader/efi_firmware.c
 @@ -512,8 +512,11 @@ static void efi_firmware_get_fw_version(const void **p_image,
