@@ -23,6 +23,7 @@ class SafetyDiagnosticsTestSSUFMU(OERuntimeTestCase):
         self.target.sendcontrol(self.console, 'd')
         self.target.expect(self.console, r'0 Failures', timeout=timeout)
 
+    @OETestDepends(['test_10_linuxboot.LinuxBootTest.test_linux_boot'])
     def test_safety_island_ssu(self):
         self.scp_debug_cli('ssu', timeout=60)
 
