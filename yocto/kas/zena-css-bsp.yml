@@ -147,6 +147,10 @@ repos:
         repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0031-arm-systemready-Increase-login-timeout-for-Linux-dis.patch"
+      0032-arm-systemready-Split-ACS-stages.patch:
+        repo: arm-zena-css
+        path: "yocto/kas/patches/meta-arm/\
+          0032-arm-systemready-Split-ACS-stages.patch"
 
   meta-openembedded:
     layers:
