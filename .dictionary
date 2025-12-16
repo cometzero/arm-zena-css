@@ -135,6 +135,7 @@ loadaddr
 machineoverrides
 mainmenu
 makeareadme
+MALLOC
 mandatoryvar
 mbedcrypto
 MBEDTLS
