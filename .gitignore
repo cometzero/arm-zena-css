@@ -1,4 +1,11 @@
+/*artifacts*
 /*build*
 /.envrc
-/.cspell-external
+/.vscode
+/venv
+__pycache__
+*.pyc
+/public
+/documentation/build/
 *.log
+/.cspell-external
