@@ -1,0 +1,174 @@
+From 1566bc8ef2a337d3507a0f3bf24967668a0f55d2 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Fri, 12 Dec 2025 11:38:39 +0000
+Subject: [PATCH] feat(rdaspen): add support of AP GIC multiview
+
+Allow the GICV3 driver of TF-A-Tests to supports multiple GICV3
+redistributor frames which is necessary for the GIC multiview
+support.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ drivers/arm/gic/gic_v3.c                      | 40 ++++++++++++-------
+ .../rdaspen/include/platform_def.h            | 24 +++++++++--
+ .../automotive_rd/rdaspen/rdaspen_platsetup.c | 22 +++++++++-
+ 3 files changed, 68 insertions(+), 18 deletions(-)
+
+diff --git a/drivers/arm/gic/gic_v3.c b/drivers/arm/gic/gic_v3.c
+index 93c707a5..99cece9d 100644
+--- a/drivers/arm/gic/gic_v3.c
++++ b/drivers/arm/gic/gic_v3.c
+@@ -1,5 +1,5 @@
+ /*
+- * Copyright (c) 2018-2020, Arm Limited. All rights reserved.
++ * Copyright (c) 2018-2025, Arm Limited. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -15,7 +15,7 @@
+ #include <platform.h>
+ 
+ /* Global variables to store the GIC base addresses */
+-static uintptr_t gicr_base_addr;
++static uintptr_t *gicr_frames;
+ static uintptr_t gicd_base_addr;
+ 
+ #ifdef __aarch64__
+@@ -441,10 +441,12 @@ void gicv3_probe_redistif_addr(void)
+ {
+ 	unsigned long long typer_val;
+ 	uintptr_t rdistif_base;
++	const uintptr_t *frame;
+ 	unsigned long long affinity;
++	bool gicr_frame_found;
+ 	unsigned int core_pos = platform_get_core_pos(read_mpidr_el1());
+ 
+-	assert(gicr_base_addr);
++	assert(gicr_frames);
+ 
+ 	/*
+ 	 * Return if the re-distributor base address is already populated
+@@ -454,17 +456,27 @@ void gicv3_probe_redistif_addr(void)
+ 		return;
+ 
+ 	/* Iterate over the GICR frames and find the matching frame*/
+-	rdistif_base = gicr_base_addr;
+-	affinity = gic_typer_affinity_from_mpidr(read_mpidr_el1() & MPIDR_AFFINITY_MASK);
+-	do {
+-		typer_val = gicr_read_typer(rdistif_base);
+-		if (affinity == ((typer_val >> TYPER_AFF_VAL_SHIFT) & TYPER_AFF_VAL_MASK)) {
+-			rdist_pcpu_base[core_pos] = rdistif_base;
+-			mpidr_list[core_pos] = read_mpidr_el1() & MPIDR_AFFINITY_MASK;
++	frame = gicr_frames;
++	while(*frame != 0U) {
++		gicr_frame_found = false;
++		rdistif_base = *frame;
++		affinity = gic_typer_affinity_from_mpidr(read_mpidr_el1() & MPIDR_AFFINITY_MASK);
++		do {
++			typer_val = gicr_read_typer(rdistif_base);
++			if (affinity == ((typer_val >> TYPER_AFF_VAL_SHIFT) & TYPER_AFF_VAL_MASK)) {
++				rdist_pcpu_base[core_pos] = rdistif_base;
++				mpidr_list[core_pos] = read_mpidr_el1() & MPIDR_AFFINITY_MASK;
++				gicr_frame_found = true;
++				break;
++			}
++			rdistif_base += (1 << GICR_PCPUBASE_SHIFT);
++		} while (!(typer_val & TYPER_LAST_BIT));
++
++		if(gicr_frame_found)
+ 			return;
+-		}
+-		rdistif_base += (1 << GICR_PCPUBASE_SHIFT);
+-	} while (!(typer_val & TYPER_LAST_BIT));
++
++		frame++;
++	}
+ 
+ 	ERROR("Re-distributor address not found for core %d\n", core_pos);
+ 	panic();
+@@ -502,7 +514,7 @@ void gicv3_init(uintptr_t gicr_base, uintptr_t gicd_base)
+ 	assert(gicr_base);
+ 	assert(gicd_base);
+ 
+-	gicr_base_addr = gicr_base;
++	gicr_frames = (uintptr_t *)gicr_base;
+ 	gicd_base_addr = gicd_base;
+ }
+ 
+diff --git a/plat/arm/automotive_rd/rdaspen/include/platform_def.h b/plat/arm/automotive_rd/rdaspen/include/platform_def.h
+index bf45a651..3d49f794 100644
+--- a/plat/arm/automotive_rd/rdaspen/include/platform_def.h
++++ b/plat/arm/automotive_rd/rdaspen/include/platform_def.h
+@@ -50,9 +50,27 @@
+  * GIC Interrupt Values
+  * RD-Aspen uses GICv3 does not require GICC
+  *******************************************************************************/
+-#define GICD_BASE				UL(0x20000000)
+-#define GICR_BASE				UL(0x200C0000)
+-#define GIC_REGION_SIZE SZ_128M
++#define GICD_BASE				UL(0x20800000)
++#define GICR_BASE				UL(0x20880000)
++#define GICR_REGION_SIZE                 	SZ_256K
++#define GIC_REGION_SIZE 			SZ_128M
++
++#define GICR_BASE_VIEW0_0_0       		GICR_BASE
++#define GICR_BASE_VIEW0_0_1       		(GICR_BASE_VIEW0_0_0 + GICR_REGION_SIZE)
++#define GICR_BASE_VIEW0_0_2       		(GICR_BASE_VIEW0_0_1 + GICR_REGION_SIZE)
++#define GICR_BASE_VIEW0_0_3       		(GICR_BASE_VIEW0_0_2 + GICR_REGION_SIZE)
++#define GICR_BASE_VIEW0_1_0       		(GICR_BASE_VIEW0_0_3 + GICR_REGION_SIZE)
++#define GICR_BASE_VIEW0_1_1       		(GICR_BASE_VIEW0_1_0 + GICR_REGION_SIZE)
++#define GICR_BASE_VIEW0_1_2       		(GICR_BASE_VIEW0_1_1 + GICR_REGION_SIZE)
++#define GICR_BASE_VIEW0_1_3       		(GICR_BASE_VIEW0_1_2 + GICR_REGION_SIZE)
++#define GICR_BASE_VIEW0_2_0       		(GICR_BASE_VIEW0_1_3 + GICR_REGION_SIZE)
++#define GICR_BASE_VIEW0_2_1       		(GICR_BASE_VIEW0_2_0 + GICR_REGION_SIZE)
++#define GICR_BASE_VIEW0_2_2      		(GICR_BASE_VIEW0_2_1 + GICR_REGION_SIZE)
++#define GICR_BASE_VIEW0_2_3       		(GICR_BASE_VIEW0_2_2 + GICR_REGION_SIZE)
++#define GICR_BASE_VIEW0_3_0       		(GICR_BASE_VIEW0_2_3 + GICR_REGION_SIZE)
++#define GICR_BASE_VIEW0_3_1       		(GICR_BASE_VIEW0_3_0 + GICR_REGION_SIZE)
++#define GICR_BASE_VIEW0_3_2       		(GICR_BASE_VIEW0_3_1 + GICR_REGION_SIZE)
++#define GICR_BASE_VIEW0_3_3       		(GICR_BASE_VIEW0_3_2 + GICR_REGION_SIZE)
+ 
+ /* Local state bit width for each level in the state-ID field of power state */
+ #define PLAT_LOCAL_PSTATE_WIDTH			4
+diff --git a/plat/arm/automotive_rd/rdaspen/rdaspen_platsetup.c b/plat/arm/automotive_rd/rdaspen/rdaspen_platsetup.c
+index 8b411aa7..b5069239 100644
+--- a/plat/arm/automotive_rd/rdaspen/rdaspen_platsetup.c
++++ b/plat/arm/automotive_rd/rdaspen/rdaspen_platsetup.c
+@@ -19,6 +19,26 @@ static const mmap_region_t mmap[] = {
+ 	{0}
+ };
+ 
++static const uintptr_t rdaspen_gicr_base_addrs[] = {
++	GICR_BASE_VIEW0_0_0,
++	GICR_BASE_VIEW0_0_1,
++	GICR_BASE_VIEW0_0_2,
++	GICR_BASE_VIEW0_0_3,
++	GICR_BASE_VIEW0_1_0,
++	GICR_BASE_VIEW0_1_1,
++	GICR_BASE_VIEW0_1_2,
++	GICR_BASE_VIEW0_1_3,
++	GICR_BASE_VIEW0_2_0,
++	GICR_BASE_VIEW0_2_1,
++	GICR_BASE_VIEW0_2_2,
++	GICR_BASE_VIEW0_2_3,
++	GICR_BASE_VIEW0_3_0,
++	GICR_BASE_VIEW0_3_1,
++	GICR_BASE_VIEW0_3_2,
++	GICR_BASE_VIEW0_3_3,
++	0U				/* Zero Termination */
++};
++
+ const mmap_region_t *tftf_platform_get_mmap(void)
+ {
+ 	return mmap;
+@@ -34,5 +54,5 @@ void tftf_platform_setup(void)
+ void plat_arm_gic_init(void)
+ {
+ 	/* GICC is not supported as GICv3 does not require it*/
+-	arm_gic_init(0x0, GICD_BASE, GICR_BASE);
++	arm_gic_init(0x0, GICD_BASE, (uintptr_t)rdaspen_gicr_base_addrs);
+ }
+-- 
+2.34.1
+
