@@ -143,6 +143,10 @@ repos:
         repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0030-arm-systemready-Update-openSUSE-version-to-16.0.patch"
+      0031-arm-systemready-Increase-login-timeout-for-Linux-dis.patch:
+        repo: arm-zena-css
+        path: "yocto/kas/patches/meta-arm/\
+          0031-arm-systemready-Increase-login-timeout-for-Linux-dis.patch"
 
   meta-openembedded:
     layers:

@@ -1,0 +1,30 @@
+From 384eb585ecd8da87272267917ef9d4f28538516b Mon Sep 17 00:00:00 2001
+From: Shoraya Jain <shoraya.jain@arm.com>
+Date: Thu, 18 Dec 2025 10:45:26 +0000
+Subject: [PATCH] arm-systemready: Increase login timeout for Linux distros
+
+Increase the login timeout to 60 seconds as the latest openSUSE
+version 16.0 takes almost 30 seconds to login.
+
+Upstream-Status: Pending
+Signed-off-by: Shoraya Jain <shoraya.jain@arm.com>
+---
+ meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py b/meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py
+index 20969080..6fa06006 100644
+--- a/meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py
++++ b/meta-arm-systemready/lib/oeqa/utils/linux_sniff_utils.py
+@@ -28,7 +28,7 @@ class LinuxSniffUtils:
+         self.target.sendline(self.console, 'user')
+         self.target.expect(self.console, 'Password:', timeout=30)
+         self.target.sendline(self.console, 'unsafe')
+-        self.target.expect(self.console, self.prompt, timeout=30)
++        self.target.expect(self.console, self.prompt, timeout=60)
+ 
+         self._run_cmd('mkdir -p ~/os-logs', False, timeout=30)
+ 
+-- 
+2.34.1
+
