@@ -1,0 +1,29 @@
+From 0319d72d62a654aea3d60b06e4be1d5f3948e18c Mon Sep 17 00:00:00 2001
+From: Maximilian Berndt <maximilian.berndt@arm.com>
+Date: Thu, 6 Nov 2025 17:49:44 +0000
+Subject: [PATCH] arm/trusted-firmware-m: Remove MCUboot from patch src
+
+Removing MCUboot from patch. Since we use tfm branch of MCUboot, there
+are not MCUboot patches to apply anymore.
+
+Upstream-Status: Pending
+
+Signed-off-by: Maximilian Berndt <maximilian.berndt@arm.com>
+---
+ .../trusted-firmware-m/trusted-firmware-m-2.1.1-src.inc          | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/meta-arm/recipes-bsp/trusted-firmware-m/trusted-firmware-m-2.1.1-src.inc b/meta-arm/recipes-bsp/trusted-firmware-m/trusted-firmware-m-2.1.1-src.inc
+index 96e7e5b1..9092b545 100644
+--- a/meta-arm/recipes-bsp/trusted-firmware-m/trusted-firmware-m-2.1.1-src.inc
++++ b/meta-arm/recipes-bsp/trusted-firmware-m/trusted-firmware-m-2.1.1-src.inc
+@@ -63,6 +63,5 @@ LOCAL_SRC_PATCHES_INPUT_DIR = "N/A"
+ do_apply_local_src_patches() {
+     apply_local_src_patches ${S}/lib/ext/qcbor ${WORKDIR}/git/qcbor
+     apply_local_src_patches ${S}/lib/ext/mbedcrypto ${WORKDIR}/git/mbedtls
+-    apply_local_src_patches ${S}/lib/ext/mcuboot ${WORKDIR}/git/mcuboot
+     apply_local_src_patches ${S}/lib/ext/tf-m-tests ${WORKDIR}/git/tf-m-tests
+ }
+-- 
+2.43.0
+

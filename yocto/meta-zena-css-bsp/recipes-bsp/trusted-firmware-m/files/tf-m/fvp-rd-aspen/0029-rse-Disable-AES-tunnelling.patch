@@ -1,0 +1,49 @@
+From 7435dab1f74b9a96a210d32c5c9b80b02d90504a Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Sun, 31 Aug 2025 17:26:34 +0100
+Subject: [PATCH] rse: Disable AES tunnelling
+
+The current TF-M design assumes the AO module is always defined
+in the CC3XX, but the module is optional and it is not defined
+for CSS-Aspen, hence the AES tunnelling needs to be disabled in
+order to perform CCM operations.
+
+It had been previously disabled for BL1 but it also needs to
+be disabled BL2 and RSE runtime.
+
+Upstream-Status: Inappropriate [workaround until proper design in place]
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ platform/ext/target/arm/rse/common/bl2/cc3xx/cc3xx_config.h     | 2 +-
+ platform/ext/target/arm/rse/common/runtime/cc3xx/cc3xx_config.h | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/platform/ext/target/arm/rse/common/bl2/cc3xx/cc3xx_config.h b/platform/ext/target/arm/rse/common/bl2/cc3xx/cc3xx_config.h
+index c2ebc5e32..f5568f687 100644
+--- a/platform/ext/target/arm/rse/common/bl2/cc3xx/cc3xx_config.h
++++ b/platform/ext/target/arm/rse/common/bl2/cc3xx/cc3xx_config.h
+@@ -47,7 +47,7 @@
+ /* Whether the AES tunnelling support is enabled. Without this, running CCM mode
+  * AES will instead only run the CBC_MAC operation with the CCM IVs, with the
+  * CTR decryption having to be done separately. */
+-#define CC3XX_CONFIG_AES_TUNNELLING_ENABLE
++/* #define CC3XX_CONFIG_AES_TUNNELLING_ENABLE */
+ 
+ /* Whether an external key-loader should be invoked instead of the standard AES
+  * hardware key loading mechanism
+diff --git a/platform/ext/target/arm/rse/common/runtime/cc3xx/cc3xx_config.h b/platform/ext/target/arm/rse/common/runtime/cc3xx/cc3xx_config.h
+index b68ff0f58..63c3c32a9 100644
+--- a/platform/ext/target/arm/rse/common/runtime/cc3xx/cc3xx_config.h
++++ b/platform/ext/target/arm/rse/common/runtime/cc3xx/cc3xx_config.h
+@@ -47,7 +47,7 @@
+ /* Whether the AES tunnelling support is enabled. Without this, running CCM mode
+  * AES will instead only run the CBC_MAC operation with the CCM IVs, with the
+  * CTR decryption having to be done separately. */
+-#define CC3XX_CONFIG_AES_TUNNELLING_ENABLE
++/* #define CC3XX_CONFIG_AES_TUNNELLING_ENABLE */
+ 
+ /* Whether an external key-loader should be invoked instead of the standard AES
+  * hardware key loading mechanism
+-- 
+2.34.1
+

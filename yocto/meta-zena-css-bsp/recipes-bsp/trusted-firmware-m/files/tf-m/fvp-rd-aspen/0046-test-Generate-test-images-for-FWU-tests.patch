@@ -1,0 +1,282 @@
+From 89410c199963630a4c6dbb4449abce3b95407853 Mon Sep 17 00:00:00 2001
+From: David Hu <david.hu2@arm.com>
+Date: Tue, 11 Nov 2025 14:37:00 +0000
+Subject: [PATCH] test: Generate test images for FWU tests
+
+Firmware Update (FWU) tests usually require to verify FWU implementation
+with new images with increased image versions and optional increased
+security counters. On the other hand, it is difficult to bump image
+versions or security counters in TF-M images in the projects integrating
+TF-M as a component.
+
+Enable TF-M to generate test images for FWU tests in TF-M builds,
+together with normal images in one go.
+Introduce config CONFIG_TFM_FWU_GEN_TEST_IMAGES to control whether test
+images are generated.
+
+So far generate 2 additional images for FWU tests.
+ - A TF-M secure image with an increased image version
+ - A TF-M BL2 image with an increased image version.
+
+Security counters of test images can also be increased by setting config
+CONFIG_TFM_FWU_INC_TEST_SEC_CNT.
+
+Upstream-Status: Pending
+
+Signed-off-by: David Hu <david.hu2@arm.com>
+---
+ bl1/bl1_2/CMakeLists.txt       | 88 ++++++++++++++++++++++++++--------
+ bl2/ext/mcuboot/CMakeLists.txt | 64 ++++++++++++++++++++-----
+ config/check_config.cmake      |  2 +
+ config/tfm_fwu_config.cmake    |  5 ++
+ 4 files changed, 126 insertions(+), 33 deletions(-)
+
+diff --git a/bl1/bl1_2/CMakeLists.txt b/bl1/bl1_2/CMakeLists.txt
+index 5734f5052..56440273b 100644
+--- a/bl1/bl1_2/CMakeLists.txt
++++ b/bl1/bl1_2/CMakeLists.txt
+@@ -155,38 +155,84 @@ endforeach()
+ 
+ get_target_property(bin_dir bl2 RUNTIME_OUTPUT_DIRECTORY)
+ 
+-add_custom_target(bl2_signed_bin
+-    ALL
+-    SOURCES bl2_signed.bin
+-    SOURCES ${bin_dir}/bl2_signed.bin
++set(bl2_signed_bin_src
++    bl2_signed.bin
++    ${bin_dir}/bl2_signed.bin
+ )
+ 
+-add_custom_command(OUTPUT bl2_signed.bin
+-    OUTPUT ${bin_dir}/bl2_signed.bin
++set(signing_args
++    --bl2_image_config ${CMAKE_CURRENT_BINARY_DIR}/config/bl2_image_config.pickle
++    --bl2_bin ${bin_dir}/bl2.bin
++    --signer_0:sign_alg ${TFM_BL1_2_CM_SIGNING_ALG}
++    --signer_0:sign_key ${TFM_BL1_2_CM_SIGNING_KEY_PATH}
++    --signer_0:sign_hash_alg ${TFM_BL1_2_MEASUREMENT_HASH_ALG}
++    $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--signer_1:sign_alg=${TFM_BL1_2_DM_SIGNING_ALG}>
++    $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--signer_1:sign_key=${TFM_BL1_2_DM_SIGNING_KEY_PATH}>
++    $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--signer_1:sign_hash_alg=${TFM_BL1_2_MEASUREMENT_HASH_ALG}>
++    $<$<BOOL:${TFM_BL1_2_IMAGE_ENCRYPTION}>:--encrypt_key=${TFM_BL2_ENCRYPTION_KEY_PATH}>
++    $<$<BOOL:${TFM_BL1_2_IMAGE_ENCRYPTION}>:--encrypt_alg=AES_CTR>
++    $<$<BOOL:${TFM_BL1_2_IMAGE_ENCRYPTION}>:--kdf_alg=$<IF:$<BOOL:${TFM_BL1_SOFTWARE_CRYPTO}>,hkdf,sp800-108_cmac>>
++)
++
++set(signing_depends
+     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_bl2_img.py
+     DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/config/bl2_image_config.pickle
+     DEPENDS $<$<BOOL:${TFM_GENERATE_BL1_2_CM_SIGNING_KEY}>:bl1_generated_cm_signing_key>
+     DEPENDS $<$<AND:$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>,$<BOOL:${TFM_GENERATE_BL1_2_DM_SIGNING_KEY}>>:bl1_generated_dm_signing_key>
+-    DEPENDS ${bin_dir}/bl2.bin bl2_bin
++    DEPENDS bl2_bin
++)
++
++add_custom_command(OUTPUT bl2_signed.bin
++    OUTPUT ${bin_dir}/bl2_signed.bin
++    ${signing_depends}
++
+     COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${CMAKE_SOURCE_DIR}/tools/modules
+             ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_bl2_img.py
+-                    --bl2_image_config ${CMAKE_CURRENT_BINARY_DIR}/config/bl2_image_config.pickle
+-                    --bl2_bin ${bin_dir}/bl2.bin
+-                    --image_output_file bl2_signed.bin
+-                    --signer_0:sign_alg ${TFM_BL1_2_CM_SIGNING_ALG}
+-                    --signer_0:sign_key ${TFM_BL1_2_CM_SIGNING_KEY_PATH}
+-                    --signer_0:sign_hash_alg ${TFM_BL1_2_MEASUREMENT_HASH_ALG}
+-                    $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--signer_1:sign_alg=${TFM_BL1_2_DM_SIGNING_ALG}>
+-                    $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--signer_1:sign_key=${TFM_BL1_2_DM_SIGNING_KEY_PATH}>
+-                    $<$<EQUAL:${TFM_BL1_2_SIGNER_AMOUNT},2>:--signer_1:sign_hash_alg=${TFM_BL1_2_MEASUREMENT_HASH_ALG}>
+-                    --image_version ${TFM_BL1_IMAGE_VERSION_BL2}
+-                    --image_security_counter ${TFM_BL1_IMAGE_SECURITY_COUNTER_BL2}
+-                    $<$<BOOL:${TFM_BL1_2_IMAGE_ENCRYPTION}>:--encrypt_key=${TFM_BL2_ENCRYPTION_KEY_PATH}>
+-                    $<$<BOOL:${TFM_BL1_2_IMAGE_ENCRYPTION}>:--encrypt_alg=AES_CTR>
+-                    $<$<BOOL:${TFM_BL1_2_IMAGE_ENCRYPTION}>:--kdf_alg=$<IF:$<BOOL:${TFM_BL1_SOFTWARE_CRYPTO}>,hkdf,sp800-108_cmac>>
++                                  ${signing_args}
++                                  --image_output_file bl2_signed.bin
++                                  --image_version ${TFM_BL1_IMAGE_VERSION_BL2}
++                                  --image_security_counter ${TFM_BL1_IMAGE_SECURITY_COUNTER_BL2}
+     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/bl2_signed.bin ${bin_dir}
+ )
+ 
++# Generate test image for Firmware Update (FWU) test purpose
++if (CONFIG_TFM_FWU_GEN_TEST_IMAGES)
++    list(APPEND bl2_signed_bin_src ${bin_dir}/${CONFIG_TFM_FWU_TEST_IMAGE_PREFIX}_bl2_signed.bin)
++
++    # Bump the image version of the test image
++    string(REGEX MATCH "^([0-9]+)\\.([0-9]+)(\\.[0-9]+)?(\\+.*)?$" _
++               "${TFM_BL1_IMAGE_VERSION_BL2}")
++    math(EXPR _NEW_MINOR "${CMAKE_MATCH_2} + 1")
++    set(FAKE_NEW_IMAGE_VERSION
++        "${CMAKE_MATCH_1}.${_NEW_MINOR}${CMAKE_MATCH_3}${CMAKE_MATCH_4}")
++
++    if (CONFIG_TFM_FWU_INC_TEST_SEC_CNT)
++        # Increase the security counter of the test image
++        math(EXPR FAKE_SECURITY_COUNTER "${TFM_BL1_IMAGE_SECURITY_COUNTER_BL2} + 1")
++    else()
++        set(FAKE_SECURITY_COUNTER ${TFM_BL1_IMAGE_SECURITY_COUNTER_BL2})
++    endif()
++
++    add_custom_command(OUTPUT ${CONFIG_TFM_FWU_TEST_IMAGE_PREFIX}_bl2_signed.bin
++        OUTPUT ${bin_dir}/${CONFIG_TFM_FWU_TEST_IMAGE_PREFIX}_bl2_signed.bin
++        ${signing_depends}
++
++        COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${CMAKE_SOURCE_DIR}/tools/modules
++                ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/create_bl2_img.py
++                                      ${signing_args}
++                                      --image_output_file ${CONFIG_TFM_FWU_TEST_IMAGE_PREFIX}_bl2_signed.bin
++                                      --image_version ${FAKE_NEW_IMAGE_VERSION}
++                                      --image_security_counter ${FAKE_SECURITY_COUNTER}
++        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/${CONFIG_TFM_FWU_TEST_IMAGE_PREFIX}_bl2_signed.bin
++                                         ${bin_dir}
++    )
++endif()
++
++add_custom_target(bl2_signed_bin
++    ALL
++        SOURCES ${bl2_signed_bin_src}
++)
++
+ add_convert_to_offset_hex_target(bl2_signed
+         INPUT_FILE          ${bin_dir}/bl2_signed.bin
+         OFFSET_MACRO_NAME   BL2_IMAGE_LOAD_ADDRESS
+diff --git a/bl2/ext/mcuboot/CMakeLists.txt b/bl2/ext/mcuboot/CMakeLists.txt
+index 45a7f49bf..e6f97f5b1 100644
+--- a/bl2/ext/mcuboot/CMakeLists.txt
++++ b/bl2/ext/mcuboot/CMakeLists.txt
+@@ -230,8 +230,12 @@ if (PLATFORM_DEFAULT_IMAGE_SIGNING)
+         SOURCES tfm_s_signed.bin
+     )
+ 
++    add_custom_target(signed_images
++        ALL
++            DEPENDS tfm_s_signed_bin
++    )
++
+     set(wrapper_args
+-        -v ${MCUBOOT_IMAGE_VERSION_S}
+         --layout $<TARGET_OBJECTS:signing_layout_s>
+         -k ${MCUBOOT_KEY_S}
+         --public-key-format $<IF:$<BOOL:${MCUBOOT_HW_KEY}>,full,hash>
+@@ -239,7 +243,6 @@ if (PLATFORM_DEFAULT_IMAGE_SIGNING)
+         --pad
+         --pad-header
+         -H ${BL2_HEADER_SIZE}
+-        -s ${MCUBOOT_SECURITY_COUNTER_S}
+         -L ${MCUBOOT_ENC_KEY_LEN}
+         -d \"\(1,${MCUBOOT_NS_IMAGE_MIN_VER}\)\"
+         $<$<STREQUAL:${MCUBOOT_UPGRADE_STRATEGY},OVERWRITE_ONLY>:--overwrite-only>
+@@ -247,7 +250,13 @@ if (PLATFORM_DEFAULT_IMAGE_SIGNING)
+         $<$<BOOL:${MCUBOOT_ENC_IMAGES}>:-E${MCUBOOT_KEY_ENC}>
+         $<$<BOOL:${MCUBOOT_MEASURED_BOOT}>:--measured-boot-record>
+         $<TARGET_FILE_DIR:tfm_s>/tfm_s.bin
+-        ${CMAKE_CURRENT_BINARY_DIR}/tfm_s_signed.bin
++    )
++
++    set(wrapper_depends
++        DEPENDS tfm_s_bin signing_layout_s
++        DEPENDS $<IF:$<BOOL:${MCUBOOT_GENERATE_SIGNING_KEYPAIR}>,generated_private_key,>
++        DEPENDS $<$<BOOL:${MCUBOOT_ENC_IMAGES}>:${MCUBOOT_KEY_ENC_NS}>
++        WORKING_DIRECTORY ${MCUBOOT_PATH}/scripts
+     )
+ 
+     if(MCUBOOT_BUILTIN_KEY)
+@@ -265,16 +274,52 @@ if (PLATFORM_DEFAULT_IMAGE_SIGNING)
+ 
+     add_custom_command(OUTPUT tfm_s_signed.bin
+         OUTPUT ${bin_dir}/tfm_s_signed.bin
+-        DEPENDS ${bin_dir}/tfm_s.bin tfm_s_bin signing_layout_s
+-        DEPENDS $<IF:$<BOOL:${MCUBOOT_GENERATE_SIGNING_KEYPAIR}>,generated_private_key,>
+-        DEPENDS $<$<BOOL:${MCUBOOT_ENC_IMAGES}>:${MCUBOOT_KEY_ENC_NS}>
+-        WORKING_DIRECTORY ${MCUBOOT_PATH}/scripts
++        ${wrapper_depends}
+ 
+         #Sign secure binary image with provided secret key
+         COMMAND  mcuboot_imagesign_wrapper ${wrapper_args}
++                                           ${CMAKE_CURRENT_BINARY_DIR}/tfm_s_signed.bin
++                                           -v ${MCUBOOT_IMAGE_VERSION_S}
++                                           -s ${MCUBOOT_SECURITY_COUNTER_S}
+         COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/tfm_s_signed.bin ${bin_dir}
+     )
+ 
++    # Generate test image for Firmware Update (FWU) test purpose
++    if (CONFIG_TFM_FWU_GEN_TEST_IMAGES)
++        add_custom_target(${CONFIG_TFM_FWU_TEST_IMAGE_PREFIX}_tfm_s_signed_bin
++            SOURCES ${CONFIG_TFM_FWU_TEST_IMAGE_PREFIX}_tfm_s_signed.bin
++        )
++
++        add_dependencies(signed_images ${CONFIG_TFM_FWU_TEST_IMAGE_PREFIX}_tfm_s_signed_bin)
++
++        # Bump the image version of the test image
++        string(REGEX MATCH "^([0-9]+)\\.([0-9]+)(\\.[0-9]+)?(\\+.*)?$" _
++               "${MCUBOOT_IMAGE_VERSION_S}")
++        math(EXPR _NEW_MINOR "${CMAKE_MATCH_2} + 1")
++        set(FAKE_NEW_IMAGE_VERSION
++            "${CMAKE_MATCH_1}.${_NEW_MINOR}${CMAKE_MATCH_3}${CMAKE_MATCH_4}")
++
++        if (CONFIG_TFM_FWU_INC_TEST_SEC_CNT)
++            # Increase the security counter of the test image
++            math(EXPR FAKE_SECURITY_COUNTER "${MCUBOOT_SECURITY_COUNTER_S} + 1")
++        else()
++            set(FAKE_SECURITY_COUNTER ${MCUBOOT_SECURITY_COUNTER_S})
++        endif()
++
++        add_custom_command(OUTPUT ${CONFIG_TFM_FWU_TEST_IMAGE_PREFIX}_tfm_s_signed.bin
++            OUTPUT ${bin_dir}/${CONFIG_TFM_FWU_TEST_IMAGE_PREFIX}_tfm_s_signed.bin
++            ${wrapper_depends}
++
++            #Sign secure binary image with provided secret key
++            COMMAND  mcuboot_imagesign_wrapper ${wrapper_args}
++                                               ${CMAKE_CURRENT_BINARY_DIR}/${CONFIG_TFM_FWU_TEST_IMAGE_PREFIX}_tfm_s_signed.bin
++                                               -v ${FAKE_NEW_IMAGE_VERSION}
++                                               -s ${FAKE_SECURITY_COUNTER}
++            COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/${CONFIG_TFM_FWU_TEST_IMAGE_PREFIX}_tfm_s_signed.bin
++                                             ${bin_dir}
++        )
++    endif()
++
+     set(IMAGE_TYPE "NS_IMAGE")
+     set(FLASH_AREA_NUM ${MCUBOOT_NS_IMAGE_FLASH_AREA_NUM})
+     configure_file(signing_layout.c.in signing_layout_ns.c @ONLY)
+@@ -298,11 +343,6 @@ if (PLATFORM_DEFAULT_IMAGE_SIGNING)
+             platform_bl2
+     )
+ 
+-    add_custom_target(signed_images
+-        ALL
+-        DEPENDS tfm_s_signed_bin
+-    )
+-
+     add_convert_to_offset_hex_target(tfm_s_signed
+         INPUT_FILE          ${bin_dir}/tfm_s_signed.bin
+         OFFSET_MACRO_NAME   S_CODE_START
+diff --git a/config/check_config.cmake b/config/check_config.cmake
+index 4a72f5997..3bdb31a8c 100644
+--- a/config/check_config.cmake
++++ b/config/check_config.cmake
+@@ -73,6 +73,8 @@ tfm_invalid_config(NOT PLATFORM_HAS_FIRMWARE_UPDATE_SUPPORT AND TFM_PARTITION_FI
+ tfm_invalid_config(TFM_PARTITION_FIRMWARE_UPDATE AND NOT TFM_PARTITION_PLATFORM)
+ tfm_invalid_config((MCUBOOT_UPGRADE_STRATEGY STREQUAL "DIRECT_XIP" OR MCUBOOT_UPGRADE_STRATEGY STREQUAL "RAM_LOAD") AND TFM_PARTITION_FIRMWARE_UPDATE AND TFM_FWU_BOOTLOADER_LIB STREQUAL "mcuboot")
+ tfm_invalid_config(TFM_PARTITION_FIRMWARE_UPDATE AND NOT MCUBOOT_DATA_SHARING)
++tfm_invalid_config(NOT TFM_PARTITION_FIRMWARE_UPDATE AND CONFIG_TFM_FWU_GEN_TEST_IMAGES)
++tfm_invalid_config(NOT CONFIG_TFM_FWU_GEN_TEST_IMAGES AND CONFIG_TFM_FWU_INC_TEST_SEC_CNT)
+ 
+ ####################### Internal Trusted Storage Partition ########################
+ 
+diff --git a/config/tfm_fwu_config.cmake b/config/tfm_fwu_config.cmake
+index 6d80ea847..5840bf941 100644
+--- a/config/tfm_fwu_config.cmake
++++ b/config/tfm_fwu_config.cmake
+@@ -24,3 +24,8 @@ if (DEFINED MCUBOOT_UPGRADE_STRATEGY)
+ else()
+     set(FWU_SUPPORT_TRIAL_STATE OFF CACHE BOOL "Device support TRIAL component state.")
+ endif()
++
++# Generate test images to support Firmware Update tests
++set(CONFIG_TFM_FWU_GEN_TEST_IMAGES        OFF         CACHE BOOL      "Generate test images for Firmware Update tests. Image versions are bumped in test images as new images.")
++set(CONFIG_TFM_FWU_INC_TEST_SEC_CNT       OFF         CACHE BOOL      "Increase the security counters in test images generated for Firmware Update tests.")
++set(CONFIG_TFM_FWU_TEST_IMAGE_PREFIX      "fwu_test"  CACHE STRING    "Prefix of test image filenames.")
+-- 
+2.34.1
+

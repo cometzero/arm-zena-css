@@ -1,0 +1,49 @@
+From 29dc8cb4ba6a5fea4f997ada791e6829ddff8e06 Mon Sep 17 00:00:00 2001
+From: boxshy01 <Shishir.Boxey@arm.com>
+Date: Mon, 17 Feb 2025 18:31:40 +0000
+Subject: [PATCH] rse:css-aspen: Add ATU config for SCMI
+
+Add ATU config to access shared memory
+present in SI memory space through RSE.
+
+Signed-off-by: Shishir Boxey <Shishir.Boxey@arm.com>
+
+Upstream-Status: Pending
+---
+ .../automotive_rd/css-aspen/host_atu_base_address.h  | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_atu_base_address.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_atu_base_address.h
+index 4efa26332..3140c5096 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_atu_base_address.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_atu_base_address.h
+@@ -42,6 +42,8 @@ enum rse_atu_ids {
+     RSE_ATU_SI_ATU_ID,
+     /* ATU region ID for programming AP ATU */
+     RSE_ATU_AP_ATU_ID,
++    /* ATU region ID for accessing shared memory SRAM bank group 0 in SI */
++    RSE_ATU_SI_SSRAM_ID,
+ };
+ 
+ /*
+@@ -206,8 +208,16 @@ enum rse_atu_ids {
+ #define HOST_RSE_SI_MHU_ATU_PHYS_BASE  0x400003c000000ULL
+ #define HOST_RSE_SI_MHU_ATU_SIZE       ALIGN_UP(0x1000000, RSE_ATU_PAGE_SIZE)
+ 
++/* ATU region mapping to access shared memory SRAM bank group 0 in SI */
++#define HOST_RSE_SI_SSRAM_ATU_BASE_S     (HOST_RSE_SI_MHU_ATU_BASE_S +         \
++                                          HOST_RSE_SI_MHU_ATU_SIZE)
++#define HOST_RSE_SI_SSRAM_ATU_PHYS_BASE  0x4000040000000ULL
++#define HOST_RSE_SI_SSRAM_ATU_SIZE       ALIGN_UP(0x800000, RSE_ATU_PAGE_SIZE)
++#define HOST_RSE_SI_SSRAM_ATU_ID         RSE_ATU_SI_SSRAM_ID
++
+ /* ATU region mapping to access SI's ATU from RSE */
+-#define HOST_SI_ATU_BASE_S         (HOST_RSE_SI_MHU_ATU_BASE_S + HOST_RSE_SI_MHU_ATU_SIZE)
++#define HOST_SI_ATU_BASE_S         (HOST_RSE_SI_SSRAM_ATU_BASE_S +             \
++                                    HOST_RSE_SI_SSRAM_ATU_SIZE)
+ #define HOST_SI_ATU_PHYS_BASE      0x4000031000000ULL
+ #define HOST_SI_ATU_GPV_SIZE       ALIGN_UP(0x10000, RSE_ATU_PAGE_SIZE)
+ #define HOST_SI_ATU_ID             RSE_ATU_SI_ATU_ID
+-- 
+2.34.1
+

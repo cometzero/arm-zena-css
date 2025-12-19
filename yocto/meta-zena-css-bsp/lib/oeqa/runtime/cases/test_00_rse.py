@@ -61,41 +61,49 @@ class RseTest(OERuntimeTestCase):
     @OETestDepends(['test_00_rse.RseTest.test_normal_boot'])
     def test_measured_boot(self):
         self.target.expect(self.rse_console,
-                           r'Measured Boot : measurement extended '
-                           r'successfully for sw_type BL1_2',
+                           r'MeasuredBoot: Extending measurement '
+                           r'for sw_type: BL1_2',
                            timeout=60)
         self.target.expect(self.rse_console,
-                           r'Measured Boot : measurement extended '
-                           r'successfully for sw_type BL2.',
+                           r'MeasuredBoot: Extending measurement '
+                           r'for sw_type: BL2',
                            timeout=60)
         if self.td.get('RD_ASPEN_VARIANT', 'cfg1') == "cfg2":
             self.target.expect(self.rse_console,
-                               r'Measured Boot : measurement extended '
-                               r'successfully for sw_type SI_CL1.',
+                               r'MeasuredBoot: Extending measurement '
+                               r'for sw_type: SI_CL1',
                                timeout=60)
         self.target.expect(self.rse_console,
-                           r'Measured Boot : measurement extended '
-                           r'successfully for sw_type SI_CL0.',
+                           r'MeasuredBoot: Extending measurement '
+                           r'for sw_type: SI_CL0',
                            timeout=60)
         self.target.expect(self.rse_console,
-                           r'Measured Boot : measurement extended '
-                           r'successfully for sw_type AP_BL2.',
+                           r'MeasuredBoot: Extending measurement '
+                           r'for sw_type: AP_BL2',
                            timeout=60)
         self.target.expect(self.rse_console,
-                           r'Measured Boot : measurement extended '
-                           r'successfully for sw_type RT_0.',
+                           r'MeasuredBoot: Extending measurement '
+                           r'for sw_type: RT_0',
                            timeout=60)
         self.target.expect(self.rse_console,
-                           r'Measured Boot : measurement extended '
-                           r'successfully for sw_type SECURE_RT_EL3.',
+                           r'MeasuredBoot: Extending measurement '
+                           r'for sw_type: FW_CONFIG',
                            timeout=60)
         self.target.expect(self.rse_console,
-                           r'Measured Boot : measurement extended '
-                           r'successfully for sw_type SECURE_RT_EL1_SPMD.',
+                           r'MeasuredBoot: Extending measurement '
+                           r'for sw_type: SECURE_RT_EL3',
                            timeout=60)
         self.target.expect(self.rse_console,
-                           r'Measured Boot : measurement extended '
-                           r'successfully for sw_type BL_33.',
+                           r'MeasuredBoot: Extending measurement '
+                           r'for sw_type: HW_CONFIG',
+                           timeout=60)
+        self.target.expect(self.rse_console,
+                           r'MeasuredBoot: Extending measurement '
+                           r'for sw_type: SECURE_RT_EL1_SPMD',
+                           timeout=60)
+        self.target.expect(self.rse_console,
+                           r'MeasuredBoot: Extending measurement '
+                           r'for sw_type: BL_33',
                            timeout=60)
         self.assertNotIn(b'[ERR]', self.target.before(self.rse_console))
 

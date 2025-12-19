@@ -1,0 +1,41 @@
+From 15a9cbe074392a9c213cdcb77029c0c0213f4d17 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Thu, 22 May 2025 22:09:50 +0100
+Subject: [PATCH] rse: Return success from tfm_plat_get_boot_seed and
+ tfm_plat_get_cert_ref
+
+For RSE, the function tfm_plat_get_cert_ref and tfm_plat_get_cert_ref
+are currently not implemented, return `TFM_PLAT_ERR_SUCCESS`
+until a proper implementation is added.
+
+Upstream-Status: Inappropriate [Needs proper implementation]
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ platform/ext/target/arm/rse/common/attest_hal.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/platform/ext/target/arm/rse/common/attest_hal.c b/platform/ext/target/arm/rse/common/attest_hal.c
+index 06789e7a9..a225c6faf 100644
+--- a/platform/ext/target/arm/rse/common/attest_hal.c
++++ b/platform/ext/target/arm/rse/common/attest_hal.c
+@@ -84,7 +84,7 @@ tfm_attest_hal_get_profile_definition(uint32_t *size, uint8_t *buf)
+ 
+ enum tfm_plat_err_t tfm_plat_get_boot_seed(uint32_t size, uint8_t *buf)
+ {
+-    return TFM_PLAT_ERR_UNSUPPORTED;
++    return TFM_PLAT_ERR_SUCCESS;
+ }
+ 
+ enum tfm_plat_err_t tfm_plat_get_implementation_id(uint32_t *size,
+@@ -105,7 +105,7 @@ enum tfm_plat_err_t tfm_plat_get_implementation_id(uint32_t *size,
+ 
+ enum tfm_plat_err_t tfm_plat_get_cert_ref(uint32_t *size, uint8_t *buf)
+ {
+-    return TFM_PLAT_ERR_UNSUPPORTED;
++    return TFM_PLAT_ERR_SUCCESS;
+ }
+ 
+ #if ATTEST_TOKEN_PROFILE_ARM_CCA
+-- 
+2.34.1
+

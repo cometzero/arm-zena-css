@@ -1,0 +1,79 @@
+From 3f068ddd138f8548db818aa6aff76b9f2363b5fe Mon Sep 17 00:00:00 2001
+From: Sadashiv Magadum <Sadashiv.Magadum@arm.com>
+Date: Fri, 31 Oct 2025 12:03:53 +0530
+Subject: [PATCH] rse: css-aspen: Enable MCUBoot custom boot data handoff to
+ RSE runtime
+
+This commit resolves an issue where BL1_2 and BL2 boot measurement
+records were not preserved when TFM_PARTITION_FIRMWARE_UPDATE was
+enabled, by enabling MCUBOOT_CUSTOM_DATA_SHARING_FUNCTION config.
+
+1. Extend boot_add_data_to_shared_area() API support for
+   TFM_PARTITION_FIRMWARE_UPDATE
+2. Enable MCUBOOT_CUSTOM_DATA_SHARING_FUNCTION CMake config
+
+Signed-off-by: Sadashiv Magadum <Sadashiv.Magadum@arm.com>
+Upstream-Status: Pending
+---
+ .../rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c  | 13 ++++++++-----
+ .../rse/automotive_rd/css-aspen/check_config.cmake  |  2 ++
+ .../arm/rse/automotive_rd/css-aspen/config.cmake    |  1 +
+ 3 files changed, 11 insertions(+), 5 deletions(-)
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+index 2e40dc06a..8d959ecb0 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+@@ -77,12 +77,12 @@ static int32_t fill_secure_flash_map_with_data(void)
+     return 0;
+ }
+ 
+-#ifdef TFM_MEASURED_BOOT_API
++#if defined(TFM_MEASURED_BOOT_API) || defined(TFM_PARTITION_FIRMWARE_UPDATE)
+ 
+-static int boot_add_data_to_shared_area(uint8_t        major_type,
+-                                        uint16_t       minor_type,
+-                                        size_t         size,
+-                                        const uint8_t *data)
++int boot_add_data_to_shared_area(uint8_t major_type,
++                                 uint16_t minor_type,
++                                 size_t size,
++                                 const uint8_t *data)
+ {
+     struct shared_data_tlv_entry tlv_entry = {0};
+     struct tfm_boot_data *boot_data;
+@@ -145,6 +145,9 @@ static int boot_add_data_to_shared_area(uint8_t        major_type,
+     return 0;
+ }
+ 
++#endif /* TFM_MEASURED_BOOT_API || TFM_PARTITION_FIRMWARE_UPDATE */
++
++#ifdef TFM_MEASURED_BOOT_API
+ /*
+  * Store a boot measurement in shared memory.
+  *
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/check_config.cmake b/platform/ext/target/arm/rse/automotive_rd/css-aspen/check_config.cmake
+index e14270b99..556e347cf 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/check_config.cmake
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/check_config.cmake
+@@ -4,3 +4,5 @@
+ #-------------------------------------------------------------------------------
+ 
+ include(${CMAKE_CURRENT_LIST_DIR}/../../common/check_config.cmake)
++
++tfm_invalid_config(MCUBOOT_CUSTOM_DATA_SHARING_FUNCTION AND NOT TFM_PARTITION_MEASURED_BOOT AND NOT TFM_PARTITION_FIRMWARE_UPDATE)
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/config.cmake b/platform/ext/target/arm/rse/automotive_rd/css-aspen/config.cmake
+index 313bfe28d..5b5cd8bda 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/config.cmake
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/config.cmake
+@@ -46,6 +46,7 @@ set(NR_OF_FW_BANKS                      2        CACHE STRING  "Number of firmwa
+ set(NR_OF_IMAGES_IN_FW_BANK             4        CACHE STRING  "Number of images per firmware bank")
+ set(FWU_SUPPORT_TRIAL_STATE             ON       CACHE BOOL    "Device support TRIAL component state.")
+ set(TFM_CONFIG_FWU_MAX_WRITE_SIZE       4096     CACHE STRING  "The maximum permitted size for block in psa_fwu_write, in bytes.")
++set(MCUBOOT_CUSTOM_DATA_SHARING_FUNCTION   ON    CACHE BOOL    "Enable platform-defined data sharing function between the bootloader and runtime firmware")
+ 
+ # Once all cache options are set, set common options as fallback
+ include(${CMAKE_CURRENT_LIST_DIR}/../../common/config.cmake)
+-- 
+2.34.1
+

@@ -1,0 +1,298 @@
+From f7a68c57a82abffa5ba3756b2e445b0ae9e2e444 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Wed, 3 Sep 2025 17:58:44 +0100
+Subject: [PATCH] fix(rdaspen): Update AP->SI CL0 MHUv3 base addr handling
+
+The MHUv3 AP->SI CL0 base address was previously hard-coded, which led to
+inconsistent behavior across platforms. This update makes the base
+address selection conditional on TrustZone Extension support, ensuring
+the correct offset is applied depending on whether the extension is
+enabled.
+
+This also adds PLAT_MHU flag to platform make inorder to use MHUv3
+as that is needed to set the MHU wrapper to v3 in RSE comms driver.
+
+Reformat code as per clang-format rules.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Signed-off-by: Smeet Raj <smeet.raj@arm.com>
+Signed-off-by: Ahmed Azeem <ahmed.azeem@arm.com>
+---
+ drivers/arm/mhu/mhu_v3_x.c                    | 31 +++++++++-
+ drivers/arm/mhu/mhu_v3_x.h                    | 14 ++++-
+ drivers/arm/mhu/mhu_wrapper_v3_x.c            | 58 ++++++++++++++++++-
+ include/drivers/arm/mhu.h                     | 13 +++++
+ .../platform/rdaspen/platform.mk              |  7 ++-
+ .../platform/rdaspen/rdaspen_bl31_setup.c     | 22 ++++++-
+ 6 files changed, 138 insertions(+), 7 deletions(-)
+
+diff --git a/drivers/arm/mhu/mhu_v3_x.c b/drivers/arm/mhu/mhu_v3_x.c
+index ddeb1e693..42f67d3fd 100644
+--- a/drivers/arm/mhu/mhu_v3_x.c
++++ b/drivers/arm/mhu/mhu_v3_x.c
+@@ -1,5 +1,5 @@
+ /*
+- * Copyright (c) 2024, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2024-2025, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -473,3 +473,32 @@ enum mhu_v3_x_error_t mhu_v3_x_channel_interrupt_clear(
+ 
+ 	return MHU_V_3_X_ERR_NONE;
+ }
++
++enum mhu_v3_x_error_t
++mhu_v3_x_read_feat_support(const struct mhu_v3_x_dev_t *dev,
++			   uint32_t *feat_spt0)
++{
++	enum mhu_v3_x_error_t status;
++	union _mhu_v3_x_frame_t *mhu;
++
++	status = get_dev_base(dev, &mhu);
++	if (status != MHU_V_3_X_ERR_NONE) {
++		return status;
++	}
++
++	if (dev->frame == MHU_V3_X_PBX_FRAME) {
++		*feat_spt0 = ((struct _mhu_v3_x_pbx_ctrl_reg_t *)&(
++				      mhu->pbx_frame.pbx_ctrl_page))
++				     ->pbx_feat_spt0;
++
++		return MHU_V_3_X_ERR_NONE;
++	} else if (dev->frame == MHU_V3_X_MBX_FRAME) {
++		*feat_spt0 = ((struct _mhu_v3_x_mbx_ctrl_reg_t *)&(
++				      mhu->mbx_frame.mbx_ctrl_page))
++				     ->mbx_feat_spt0;
++
++		return MHU_V_3_X_ERR_NONE;
++	}
++
++	return MHU_V_3_X_ERR_UNSUPPORTED;
++}
+diff --git a/drivers/arm/mhu/mhu_v3_x.h b/drivers/arm/mhu/mhu_v3_x.h
+index a3a19503b..d0de51adf 100644
+--- a/drivers/arm/mhu/mhu_v3_x.h
++++ b/drivers/arm/mhu/mhu_v3_x.h
+@@ -1,5 +1,5 @@
+ /*
+- * Copyright (c) 2024, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2024-2025, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -223,4 +223,16 @@ enum mhu_v3_x_error_t mhu_v3_x_channel_interrupt_clear(
+ 	 const struct mhu_v3_x_dev_t *dev, const uint32_t channel,
+ 	 enum mhu_v3_x_channel_type_t ch_type);
+ 
++/**
++ * Read FEAT_SPT0 register value
++ *
++ * dev			MHU device struct mhu_v3_x_dev_t
++ * feat_spt0		feature support 0 register value
++ *
++ * Returns mhu_v3_x_error_t error code
++ */
++enum mhu_v3_x_error_t
++mhu_v3_x_read_feat_support(const struct mhu_v3_x_dev_t *dev,
++			   uint32_t *feat_spt0);
++
+ #endif /* MHU_V3_X_H */
+diff --git a/drivers/arm/mhu/mhu_wrapper_v3_x.c b/drivers/arm/mhu/mhu_wrapper_v3_x.c
+index 3efd7017c..7b2c5d542 100644
+--- a/drivers/arm/mhu/mhu_wrapper_v3_x.c
++++ b/drivers/arm/mhu/mhu_wrapper_v3_x.c
+@@ -1,5 +1,5 @@
+ /*
+- * Copyright (c) 2024, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2024-2025, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -24,6 +24,14 @@
+  */
+ #define IS_ALIGNED(val, align)	(val == ALIGN_UP(val, align))
+ 
++/*
++ * MHUv3 Trustzone Extension Support macros
++ */
++#define MHU_PBX_FEAT_TZE_SPT_SHIFT 12
++#define MHU_PBX_FEAT_TZE_SPT_MASK GENMASK_32(15, 12)
++#define MHU_PBX_FEAT_TZE_SPT_VAL(val) \
++	(((val) & MHU_PBX_FEAT_TZE_SPT_MASK) >> MHU_PBX_FEAT_TZE_SPT_SHIFT)
++
+ /*
+  * MHU devices for host:
+  * HSE: Host to Secure Enclave (sender device)
+@@ -460,3 +468,51 @@ size_t mhu_get_max_message_size(void)
+ 	 */
+ 	return (num_channels - 1) * sizeof(uint32_t);
+ }
++
++/* Check Postbox trustzone extension support */
++bool mhu_v3_x_is_postbox_tz_ext_support_enabled(void)
++{
++	uint32_t reg_val;
++	enum mhu_v3_x_error_t mhu_v3_err;
++	struct mhu_v3_x_dev_t *dev;
++
++	dev = (struct mhu_v3_x_dev_t *)&mhu_hse_dev;
++	if ((dev == NULL) || (dev->base == 0)) {
++		return false;
++	}
++
++	mhu_v3_err = mhu_v3_x_read_feat_support(dev, &reg_val);
++	if (mhu_v3_err != MHU_V_3_X_ERR_NONE) {
++		return false;
++	}
++
++	if (MHU_PBX_FEAT_TZE_SPT_VAL(reg_val) != 0x1) {
++		return false;
++	}
++
++	return true;
++}
++
++/* Check Mailbox trustzone extension support */
++bool mhu_v3_x_is_mailbox_tz_ext_support_enabled(void)
++{
++	uint32_t reg_val;
++	enum mhu_v3_x_error_t mhu_v3_err;
++	struct mhu_v3_x_dev_t *dev;
++
++	dev = (struct mhu_v3_x_dev_t *)&mhu_seh_dev;
++	if ((dev == NULL) || (dev->base == 0)) {
++		return false;
++	}
++
++	mhu_v3_err = mhu_v3_x_read_feat_support(dev, &reg_val);
++	if (mhu_v3_err != MHU_V_3_X_ERR_NONE) {
++		return false;
++	}
++
++	if (MHU_PBX_FEAT_TZE_SPT_VAL(reg_val) != 0x1) {
++		return false;
++	}
++
++	return true;
++}
+diff --git a/include/drivers/arm/mhu.h b/include/drivers/arm/mhu.h
+index cc74e27d7..0ddb2acc9 100644
+--- a/include/drivers/arm/mhu.h
++++ b/include/drivers/arm/mhu.h
+@@ -8,9 +8,12 @@
+ #ifndef MHU_H
+ #define MHU_H
+ 
++#include <stdbool.h>
+ #include <stddef.h>
+ #include <stdint.h>
+ 
++#define MHU_SECURITY_CONTROL_BLOCK_OFFSET UL(0x10000)
++
+ /**
+  * Generic MHU error enumeration types.
+  */
+@@ -92,4 +95,14 @@ enum mhu_error_t mhu_receive_data(uint8_t *receive_buffer, size_t *size);
+  */
+ size_t mhu_get_max_message_size(void);
+ 
++/**
++ * Returns true if Postbox trustzone extension support is enabled.
++ */
++bool mhu_v3_x_is_postbox_tz_ext_support_enabled(void);
++
++/**
++ * Returns true if Mailbox trustzone extension support is enabled.
++ */
++bool mhu_v3_x_is_mailbox_tz_ext_support_enabled(void);
++
+ #endif /* MHU_H */
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+index f94c8f23c..bc9e7266d 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+@@ -50,6 +50,7 @@ RESET_TO_BL2					:=	1
+ SVE_VECTOR_LEN					:=	128
+ USE_GIC_DRIVER					:=	3
+ USE_COHERENT_MEM				:=	0
++PLAT_MHU 				:= 	MHUv3
+ 
+ # Enable the DSU driver and save DSU PMU registers on cluster off
+ # and restore them on cluster on
+@@ -71,6 +72,9 @@ endif
+ # ERRATA
+ ERRATA_A720_AE_3699562			:=	1
+ 
++include drivers/arm/gic/v3/gicv3.mk
++include drivers/arm/rse/rse_comms.mk
++
+ PLAT_BL_COMMON_SOURCES	+=	${RDASPEN_BASE}/rdaspen_plat.c	\
+ 				${RDASPEN_BASE}/include/rdaspen_helpers.S
+ 
+@@ -90,7 +94,8 @@ BL31_SOURCES	+=	${RDASPEN_CPU_SOURCES}	\
+ 			drivers/delay_timer/generic_delay_timer.c  \
+ 			lib/utils/mem_region.c	\
+ 			plat/arm/common/arm_nor_psci_mem_protect.c \
+-			drivers/arm/dsu/dsu.c
++			drivers/arm/dsu/dsu.c \
++			${RSE_COMMS_SOURCES}
+ 
+ ifeq (${TRUSTED_BOARD_BOOT}, 1)
+ BL2_SOURCES	+=	${RDASPEN_BASE}/rdaspen_trusted_board_boot.c
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
+index a71b66a02..04e076dd6 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
+@@ -5,14 +5,17 @@
+  */
+ 
+ #include <assert.h>
++
++#include <plat/arm/common/plat_arm.h>
++#include <plat/common/platform.h>
++
+ #include <drivers/arm/css/css_mhu_doorbell.h>
+ #include <drivers/arm/css/css_scp.h>
+-#include <drivers/generic_delay_timer.h>
+ #include <drivers/arm/css/scmi.h>
+ #include <drivers/arm/dsu.h>
++#include <drivers/arm/mhu.h>
+ #include <drivers/arm/pfdi_mod.h>
+-#include <plat/arm/common/plat_arm.h>
+-#include <plat/common/platform.h>
++#include <drivers/generic_delay_timer.h>
+ #include <rdaspen_ras.h>
+ 
+ #define SCMI_PFDI_MONITOR_CHANNEL_BASE	1U
+@@ -61,6 +64,13 @@ static scmi_channel_plat_info_t plat_rd_scmi_pfdi_monitor_info[] = {
+ scmi_channel_plat_info_t *plat_css_get_scmi_info(unsigned int channel_id)
+ {
+ 	assert(channel_id == 0U);
++
++	/* If TZ Extension support enabled, update PLAT_CSS_MHU_BASE offset */
++	if (mhu_v3_x_is_postbox_tz_ext_support_enabled()) {
++		plat_rd_scmi_info[channel_id].db_reg_addr +=
++			MHU_SECURITY_CONTROL_BLOCK_OFFSET;
++	}
++
+ 	return &plat_rd_scmi_info[channel_id];
+ }
+ 
+@@ -125,6 +135,12 @@ int plat_spmd_handle_group0_interrupt(uint32_t intid)
+ scmi_channel_plat_info_t *plat_css_get_scmi_pfdi_monitor_info(unsigned int channel_id)
+ {
+ 	assert(channel_id < PLAT_ARM_SCMI_PFDI_MONITOR_CHANNEL_COUNT);
++
++	if (mhu_v3_x_is_postbox_tz_ext_support_enabled()) {
++		plat_rd_scmi_pfdi_monitor_info[channel_id].db_reg_addr +=
++			MHU_SECURITY_CONTROL_BLOCK_OFFSET;
++	}
++
+ 	return &plat_rd_scmi_pfdi_monitor_info[channel_id];
+ }
+ #endif
+-- 
+2.34.1
+

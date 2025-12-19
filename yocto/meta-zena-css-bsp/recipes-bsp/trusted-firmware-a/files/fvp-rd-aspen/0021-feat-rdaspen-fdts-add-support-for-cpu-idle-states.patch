@@ -1,0 +1,67 @@
+From c5325bbfae12ea3e767474d58f773176163eb970 Mon Sep 17 00:00:00 2001
+From: Archish Venkatesh <Archish.Venkatesh@arm.com>
+Date: Wed, 20 Aug 2025 19:44:51 +0530
+Subject: [PATCH] feat(rdaspen) fdts: add support for cpu-idle-states
+
+Enable idle states for both cpu and cluster sleep parameters.
+
+Upstream-Status: Pending
+Signed-off-by: Archish Venkatesh <archish.venkatesh@arm.com>
+---
+ fdts/rdaspen-defs.dtsi |  1 +
+ fdts/rdaspen.dts       | 27 +++++++++++++++++++++++++++
+ 2 files changed, 28 insertions(+)
+
+diff --git a/fdts/rdaspen-defs.dtsi b/fdts/rdaspen-defs.dtsi
+index 7ccbd8bc8..018c8886c 100644
+--- a/fdts/rdaspen-defs.dtsi
++++ b/fdts/rdaspen-defs.dtsi
+@@ -21,6 +21,7 @@
+ 		d-cache-size = <0x10000>;					\
+ 		d-cache-line-size = <0x40>;					\
+ 		d-cache-sets = <0x100>;						\
++		cpu-idle-states = <&CPU_SLEEP &CLUSTER_SLEEP>;			\
+ 		next-level-cache = <&CL##cluster_num##_L2_##cluster_core_num>;	\
+ 		CL##cluster_num##_L2_##cluster_core_num: l2-cache##cpu_num {	\
+ 			compatible = "cache";					\
+diff --git a/fdts/rdaspen.dts b/fdts/rdaspen.dts
+index 74da0aed2..eee8b18ae 100644
+--- a/fdts/rdaspen.dts
++++ b/fdts/rdaspen.dts
+@@ -24,6 +24,33 @@
+ 		#address-cells = <2>;
+ 		#size-cells = <0>;
+ 
++		/*
++		 * The latency and residency numbers below are for illustrative
++		 * purpose only and may vary on actual silicon. These values are
++		 * considered just to demonstrate that the cpuidle governor
++		 * logic works.
++		 */
++		idle-states {
++			entry-method = "psci";
++
++			CPU_SLEEP: cpu-sleep {
++				compatible = "arm,idle-state";
++				arm,psci-suspend-param = <0x0010000>;
++				local-timer-stop;
++				entry-latency-us = <800>;
++				exit-latency-us = <3200>;
++				min-residency-us = <4200>;
++			};
++			CLUSTER_SLEEP: cluster-sleep {
++				compatible = "arm,idle-state";
++				arm,psci-suspend-param = <0x1010000>;
++				local-timer-stop;
++				entry-latency-us = <1000>;
++				exit-latency-us = <3200>;
++				min-residency-us = <4500>;
++			};
++		};
++
+ 		/* Up to 4 clusters with up to 4 CPU cores in each cluster */
+ 		CPU_MAP
+ 		CPUS
+-- 
+2.34.1
+

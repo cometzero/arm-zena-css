@@ -173,6 +173,7 @@ PCCPUS
 periph
 PFDI
 pipefail
+pkcs
 PLTFM
 Posix
 postfuncs

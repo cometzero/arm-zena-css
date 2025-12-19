@@ -1,0 +1,108 @@
+From 0b30086ba3a367eb550f551f7cd308d218118d9a Mon Sep 17 00:00:00 2001
+From: Sadashiv Magadum <Sadashiv.Magadum@arm.com>
+Date: Fri, 26 Sep 2025 15:15:06 +0530
+Subject: [PATCH] rse:css-aspen: Enable firmware update partition
+
+- Enable FWU configurations in platform specific CSS-Aspen config.cmake.
+- Update tfm_manifest_list.yaml with firmware update
+  tfm_firmware_update.yaml file.
+- Permit FWU calls in RSE-COMMS.
+
+Upstream-Status: Pending
+
+Signed-off-by: Sadashiv Magadum <Sadashiv.Magadum@arm.com>
+Signed-off-by: David Hu <david.hu2@arm.com>
+---
+ .../rse/automotive_rd/css-aspen/config.cmake  | 10 +++++++++
+ .../css-aspen/manifest/tfm_manifest_list.yaml | 14 ++++++++++++
+ .../css-aspen/sfcp/sfcp_permissions_hal.c     | 22 +++++++++++++++++++
+ 3 files changed, 46 insertions(+)
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/config.cmake b/platform/ext/target/arm/rse/automotive_rd/css-aspen/config.cmake
+index d2130010e..313bfe28d 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/config.cmake
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/config.cmake
+@@ -36,6 +36,16 @@ set(TFM_PARTITION_PROTECTED_STORAGE     ON       CACHE BOOL    "Enable Protected
+ set(TFM_PARTITION_SCMI_COMMS            ON       CACHE BOOL    "Enable SCMI Comms partition")
+ set(SFCP_ATU_REGION_SIZE                0x20000  CACHE STRING  "The size of the carveout region")
+ set(SFCP_NUMBER_NODES                   3        CACHE STRING  "Amount of nodes in the SFCP system, by default equal to number of RSEs")
++set(RSE_COMMS_ATU_REGION_SIZE           0x20000  CACHE STRING  "The size of the carveout region")
++set(RSE_COMMS_NUMBER_NODES              3        CACHE STRING  "Amount of nodes in the RSE comms system, by default equal to number of RSEs")
++set(PLATFORM_HAS_FIRMWARE_UPDATE_SUPPORT   ON    CACHE BOOL    "Whether the platform has firmware update support")
++set(TFM_PARTITION_FIRMWARE_UPDATE       ON       CACHE BOOL    "Enable firmware update partition")
++set(TFM_FWU_BOOTLOADER_LIB              "${CMAKE_SOURCE_DIR}/platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu"   CACHE STRING    "Bootloader configure file for Firmware Update partition")
++set(FWU_DEVICE_CONFIG_FILE              "${CMAKE_BINARY_DIR}/generated/interface/include/psa/fwu_config.h"              CACHE STRING    "The device configuration file for Firmware Update partition")
++set(NR_OF_FW_BANKS                      2        CACHE STRING  "Number of firmware banks")
++set(NR_OF_IMAGES_IN_FW_BANK             4        CACHE STRING  "Number of images per firmware bank")
++set(FWU_SUPPORT_TRIAL_STATE             ON       CACHE BOOL    "Device support TRIAL component state.")
++set(TFM_CONFIG_FWU_MAX_WRITE_SIZE       4096     CACHE STRING  "The maximum permitted size for block in psa_fwu_write, in bytes.")
+ 
+ # Once all cache options are set, set common options as fallback
+ include(${CMAKE_CURRENT_LIST_DIR}/../../common/config.cmake)
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/manifest/tfm_manifest_list.yaml b/platform/ext/target/arm/rse/automotive_rd/css-aspen/manifest/tfm_manifest_list.yaml
+index 30eafa3b7..f512f61dd 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/manifest/tfm_manifest_list.yaml
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/manifest/tfm_manifest_list.yaml
+@@ -105,5 +105,19 @@
+          ]
+       }
+     },
++    {
++      "description": "TFM Firmware Update Partition",
++      "manifest": "secure_fw/partitions/firmware_update/tfm_firmware_update.yaml",
++      "output_path": "secure_fw/partitions/firmware_update",
++      "conditional": "TFM_PARTITION_FIRMWARE_UPDATE",
++      "version_major": 0,
++      "version_minor": 1,
++      "pid": 263,
++      "linker_pattern": {
++        "library_list": [
++           "*tfm_*partition_fwu.*"
++         ]
++      }
++    },
+   ]
+ }
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/sfcp/sfcp_permissions_hal.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/sfcp/sfcp_permissions_hal.c
+index da6b9ace2..1377dff5d 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/sfcp/sfcp_permissions_hal.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/sfcp/sfcp_permissions_hal.c
+@@ -34,6 +34,10 @@
+ #include "tfm_attest_defs.h"
+ #endif /* TFM_PARTITION_INITIAL_ATTESTATION */
+ 
++#ifdef TFM_PARTITION_FIRMWARE_UPDATE
++#include "tfm_fwu_defs.h"
++#endif /* TFM_PARTITION_FIRMWARE_UPDATE */
++
+ #define INVALID_REGION_COUNTER_MAX  128
+ #define INVALID_SERVICE_COUNTER_MAX 64
+ 
+@@ -168,6 +172,24 @@ enum tfm_plat_err_t comms_permissions_service_check(psa_handle_t handle, const p
+             goto out_err;
+         }
+ #endif /* TFM_PARTITION_INITIAL_ATTESTATION */
++#ifdef TFM_PARTITION_FIRMWARE_UPDATE
++    case TFM_FIRMWARE_UPDATE_SERVICE_HANDLE:
++        switch(type) {
++        case TFM_FWU_START:
++        case TFM_FWU_WRITE:
++        case TFM_FWU_FINISH:
++        case TFM_FWU_CANCEL:
++        case TFM_FWU_INSTALL:
++        case TFM_FWU_CLEAN:
++        case TFM_FWU_REJECT:
++        case TFM_FWU_REQUEST_REBOOT:
++        case TFM_FWU_ACCEPT:
++        case TFM_FWU_QUERY:
++            return TFM_PLAT_ERR_SUCCESS;
++        default:
++            goto out_err;
++        }
++#endif /* TFM_PARTITION_FIRMWARE_UPDATE */
+     default:
+         goto out_err;
+     }
+-- 
+2.34.1
+

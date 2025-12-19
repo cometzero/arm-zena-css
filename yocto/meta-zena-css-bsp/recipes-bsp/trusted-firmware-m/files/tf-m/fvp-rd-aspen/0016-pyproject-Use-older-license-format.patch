@@ -1,0 +1,34 @@
+From 64ef3df9c331f493cef3f4124af5496c4e334b75 Mon Sep 17 00:00:00 2001
+From: Ambroise Vincent <ambroise.vincent@arm.com>
+Date: Tue, 19 Aug 2025 09:45:05 +0100
+Subject: [PATCH] pyproject: Use older license format
+
+The pyproject.toml license format matches the PEP 639 specification.
+However, the Yocto setuptools recipe don't support it.
+
+Have this as a temporary workaround for now to allow the TF-M Python
+packages to be installed as part of bitbake recipes.
+
+Upstream-Status: Inappropriate
+
+Signed-off-by: Ambroise Vincent <ambroise.vincent@arm.com>
+---
+ pyproject.toml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/pyproject.toml b/pyproject.toml
+index a67565acd..0bdf55738 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -2,7 +2,7 @@
+ name = "trusted-firmware-m"
+ description = "Trusted Firmware-M (TF-M) Python dependencies."
+ authors = [{ name = "Arm Ltd." }]
+-license = "BSD-3-Clause"
++license = {text = "BSD-3-Clause"}
+ readme = "readme.rst"
+ version = "2.2.0"
+ 
+-- 
+2.34.1
+

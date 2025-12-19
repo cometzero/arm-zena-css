@@ -1,0 +1,30 @@
+From 0463170267d4cea5d75874d6b202fa0d875a9149 Mon Sep 17 00:00:00 2001
+From: Sadashiv Magadum <Sadashiv.Magadum@arm.com>
+Date: Fri, 31 Oct 2025 10:52:47 +0530
+Subject: [PATCH] bl2: Add CMake option for MCUBoot custom data sharing support
+
+Enable the `MCUBOOT_CUSTOM_DATA_SHARING_FUNCTION` CMake option.
+This allows platform-specific boot data sharing when Measured Boot or
+Firmware Update partitions are enabled.
+
+Signed-off-by: Sadashiv Magadum <Sadashiv.Magadum@arm.com>
+Upstream-Status: Pending
+---
+ bl2/ext/mcuboot/include/mcuboot_config/mcuboot_config.h.in | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/bl2/ext/mcuboot/include/mcuboot_config/mcuboot_config.h.in b/bl2/ext/mcuboot/include/mcuboot_config/mcuboot_config.h.in
+index 3aca4d5e0..3483d50af 100644
+--- a/bl2/ext/mcuboot/include/mcuboot_config/mcuboot_config.h.in
++++ b/bl2/ext/mcuboot/include/mcuboot_config/mcuboot_config.h.in
+@@ -43,6 +43,7 @@ extern "C" {
+ #cmakedefine MCUBOOT_HW_ROLLBACK_PROT
+ #cmakedefine MCUBOOT_MEASURED_BOOT
+ #cmakedefine MCUBOOT_DATA_SHARING
++#cmakedefine MCUBOOT_CUSTOM_DATA_SHARING_FUNCTION
+ 
+ #cmakedefine MCUBOOT_BOOTSTRAP
+ /*
+-- 
+2.34.1
+

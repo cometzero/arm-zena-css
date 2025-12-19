@@ -1,0 +1,64 @@
+From 1d577c0ef540a98d6df304e186a1095c72759dfe Mon Sep 17 00:00:00 2001
+From: Meet Patel <meet.patel2@arm.com>
+Date: Mon, 16 Jun 2025 14:31:55 +0100
+Subject: [PATCH] rse: css-aspen: Fix link time error for TF-M's Release build
+
+Dynamic memory allocation is not supported for TF-M's Release
+build. Hence, using printf() is not possible. Doing so causes
+linker error because "end" symbol is not provided by linker
+script unless ENABLE_HEAP is defined. SCMI_LOG_SYS macro uses
+printf() which causes build failure when TF-M is build as Release.
+Introduced SCMI_LOG_NOT to replace it, which uses TF-M's logging
+functions instead of printf().
+
+Upstream-Status: Pending
+
+Signed-off-by: Meet Patel <meet.patel2@arm.com>
+---
+ .../target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.c    | 4 ++--
+ .../target/arm/rse/automotive_rd/css-aspen/scmi/scmi_log.h    | 3 ++-
+ 2 files changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.c
+index 978c7016a..38922ddac 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_hal.c
+@@ -289,14 +289,14 @@ int32_t scmi_hal_sys_power_state(uint32_t agent_id, uint32_t flags,
+      * as an unsupported command in RSE runtime. */
+     switch (system_state) {
+     case SCMI_SYS_POWER_STATE_SHUTDOWN:
+-        SCMI_LOG_SYS("System shutdown complete");
++        SCMI_LOG_NOT("System shutdown complete");
+         while (1) {
+             __WFI();
+         }
+         break;
+     case SCMI_SYS_POWER_STATE_COLD_RESET:
+     case SCMI_SYS_POWER_STATE_WARM_RESET:
+-        SCMI_LOG_SYS("Resetting system");
++        SCMI_LOG_NOT("Resetting system");
+         tfm_hal_system_reset(TFM_PLAT_SWSYN_DEFAULT);
+         break;
+     case SCMI_SYS_POWER_STATE_POWER_UP:
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_log.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_log.h
+index a66229093..e1a7f0503 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_log.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/scmi/scmi_log.h
+@@ -25,12 +25,13 @@
+ #define INF_LOG_PREFIX "[INF][SCMI] "
+ #define DBG_LOG_PREFIX "[DBG][SCMI] "
+ #define ERR_LOG_PREFIX "[ERR][SCMI] "
++#define NOT_LOG_PREFIX "[NOT][SCMI] "
+ #define NEWLINE_SUFFIX "\r\n"
+ 
+-#define SCMI_LOG_SYS(fmt, ...) printf(SYS_LOG_PREFIX fmt NEWLINE_SUFFIX, ##__VA_ARGS__)
+ #define SCMI_LOG_INF(fmt, ...) INFO_UNPRIV_RAW(INF_LOG_PREFIX fmt NEWLINE_SUFFIX, ##__VA_ARGS__)
+ #define SCMI_LOG_DBG(fmt, ...) VERBOSE_UNPRIV_RAW(DBG_LOG_PREFIX fmt NEWLINE_SUFFIX, ##__VA_ARGS__)
+ #define SCMI_LOG_ERR(fmt, ...) ERROR_UNPRIV_RAW(ERR_LOG_PREFIX fmt NEWLINE_SUFFIX, ##__VA_ARGS__)
++#define SCMI_LOG_NOT(fmt, ...) NOTICE_UNPRIV_RAW(NOT_LOG_PREFIX fmt NEWLINE_SUFFIX, ##__VA_ARGS__)
+ 
+ #endif
+ 
+-- 
+2.34.1
+

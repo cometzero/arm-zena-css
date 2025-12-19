@@ -1,0 +1,364 @@
+From 90b8e568e736a8c492fc56a36c4b569454617f41 Mon Sep 17 00:00:00 2001
+From: Sadashiv Magadum <Sadashiv.Magadum@arm.com>
+Date: Fri, 26 Sep 2025 15:00:18 +0530
+Subject: [PATCH] rse:css-aspen: Adapt TF-M bootloaders to support FWU
+
+- Implement BL1_2 platform functions bl1_2_select_image() and
+  bl1_2_rollback_image() as per CSS-Aspen FWU flow.
+- MCUBoot always unconditionally selects the bank with a higher version
+  value, even if the bank could be invalid.
+  Feed TF-M BL2 with bank addresses both pointing to the same valid
+  image address to workaround MCUBoot bank selection issue.
+
+Upstream-Status: Pending
+
+Signed-off-by: Sadashiv Magadum <Sadashiv.Magadum@arm.com>
+Signed-off-by: David Hu <david.hu2@arm.com>
+---
+ .../automotive_rd/css-aspen/CMakeLists.txt    |  12 ++
+ .../css-aspen/bl2/boot_hal_bl2.c              |  37 ++++--
+ .../css-aspen/fwu/fwu_hal_bl1_2.c             |  61 ++++++++++
+ .../automotive_rd/css-aspen/fwu/fwu_hal_bl2.c | 105 ++++++++++++++++++
+ .../automotive_rd/css-aspen/fwu/fwu_hal_bl2.h |  35 ++++++
+ 5 files changed, 240 insertions(+), 10 deletions(-)
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu/fwu_hal_bl1_2.c
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu/fwu_hal_bl2.c
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu/fwu_hal_bl2.h
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt b/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
+index d22305aea..bf299726f 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
+@@ -41,6 +41,8 @@ target_include_directories(platform_bl1_1_interface
+ #========================= Platform BL1_2 =====================================#
+ 
+ target_include_directories(platform_bl1_2
++    PRIVATE
++        $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu>
+     PUBLIC
+         cmsis_drivers
+         device
+@@ -50,6 +52,12 @@ target_include_directories(platform_bl1_2
+         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011>
+ )
+ 
++target_sources(platform_bl1_2
++    PUBLIC
++        $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_hal_bl1_2.c>
++        $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_private_metadata.c>
++)
++
+ #========================= Platform BL2 =======================================#
+ 
+ target_sources(platform_bl2
+@@ -70,9 +78,13 @@ target_sources(platform_bl2
+         ${PLATFORM_DIR}/ext/target/arm/rse/common/fip_parser/fip_parser.c
+         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c>
+         $<$<BOOL:${RSE_USE_HOST_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_pl011.c>
++        $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_hal_bl2.c>
++        $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_private_metadata.c>
+ )
+ 
+ target_include_directories(platform_bl2
++    PRIVATE
++        ${CMAKE_CURRENT_SOURCE_DIR}/fwu
+     PUBLIC
+         bl2
+         cmsis_drivers
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+index bbfa7712b..2e40dc06a 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+@@ -13,6 +13,7 @@
+ #include "device_definition.h"
+ #include "fih.h"
+ #include "fip_parser.h"
++#include "fwu_hal_bl2.h"
+ #include "flash_layout.h"
+ #include "flash_map/flash_map.h"
+ #include "host_base_address.h"
+@@ -36,26 +37,40 @@ extern ARM_DRIVER_FLASH AP_FLASH_DEV_NAME;
+ 
+ static int32_t fill_secure_flash_map_with_data(void)
+ {
+-    uint64_t tfa_offset = 0;
+-    size_t tfa_size = 0;
++    uint64_t ap_bl2_offset = 0;
++    size_t ap_bl2_size = 0;
+     enum tfm_plat_err_t result;
+-    uint8_t i, id, flash_id;
++    uint8_t i, id, primary_flash_id, secondary_flash_id;
++    uint32_t ap_image_offset;
++    uint8_t boot_index;
++
++    boot_index = get_active_boot_index();
++
++    if (boot_index == FWU_BANK_0) {
++        /* Set flash_map[] of AP BL2 both slot offsets to Primary Slot offset */
++        ap_image_offset = AP_FLASH_AREA_0_OFFSET;
++    } else {
++        /* Set flash_map[] of AP BL2 both slot offsets to Secondary Slot offset */
++        ap_image_offset = AP_FLASH_AREA_1_OFFSET;
++    }
+ 
+     result = fip_get_entry_by_uuid(&AP_FLASH_DEV_NAME,
+-                AP_FLASH_FIP_OFFSET, AP_FLASH_FIP_SIZE,
+-                UUID_TRUSTED_BOOT_FIRMWARE_BL2, &tfa_offset, &tfa_size);
++                                   ap_image_offset, AP_FLASH_FIP_SIZE,
++                                   UUID_TRUSTED_BOOT_FIRMWARE_BL2,
++                                   &ap_bl2_offset, &ap_bl2_size);
+     if (result != TFM_PLAT_ERR_SUCCESS) {
+         return 1;
+     }
+ 
+-    flash_id = FLASH_AREA_IMAGE_PRIMARY(RSE_FIRMWARE_AP_BL2_ID);
++    primary_flash_id = FLASH_AREA_IMAGE_PRIMARY(RSE_FIRMWARE_AP_BL2_ID);
++    secondary_flash_id = FLASH_AREA_IMAGE_SECONDARY(RSE_FIRMWARE_AP_BL2_ID);
+ 
+     for (i = 0; i < flash_map_entry_num; i++) {
+         id = flash_map[i].fa_id;
+ 
+-        if (id == flash_id) {
+-            flash_map[i].fa_off = AP_FLASH_FIP_OFFSET + tfa_offset;
+-            flash_map[i].fa_size = tfa_size;
++        if ((id == primary_flash_id) || (id == secondary_flash_id)) {
++            flash_map[i].fa_off = ap_image_offset + ap_bl2_offset;
++            flash_map[i].fa_size = ap_bl2_size;
+         }
+     }
+ 
+@@ -197,9 +212,11 @@ int32_t boot_platform_post_init(void)
+         return 1;
+     }
+ 
++    result = fwu_hal_bl2_update_state_and_flashmap();
++
+     (void)fih_delay_init();
+ 
+-    return 0;
++    return result;
+ }
+ 
+ /*
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu/fwu_hal_bl1_2.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu/fwu_hal_bl1_2.c
+new file mode 100644
+index 000000000..8cd13ded3
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu/fwu_hal_bl1_2.c
+@@ -0,0 +1,61 @@
++/*
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ */
++
++#include "fih.h"
++#include "flash_layout.h"
++#include "fwu_private_metadata.h"
++#include "psa/error.h"
++#include "psa/update.h"
++
++#include <stdint.h>
++
++#define IMAGE_ID_INVALID    (0xFFFF)
++
++uint32_t bl1_2_select_image(void)
++{
++    struct fwu_private_metadata private_metadata = {0};
++    psa_status_t status;
++
++    status = fwu_private_metadata_read(&private_metadata);
++    if (status != PSA_SUCCESS) {
++        FIH_PANIC;
++    }
++
++    /*
++     * Transition TF-M BL2 to PSA_FWU_TRIAL
++     * only if the current state is PSA_FWU_STAGED
++     */
++    if (private_metadata.fwu_image_state[FWU_COMPONENT_INDEX_BL2] == PSA_FWU_STAGED) {
++        private_metadata.fwu_image_state[FWU_COMPONENT_INDEX_BL2] = PSA_FWU_TRIAL;
++        status = fwu_private_metadata_write(&private_metadata);
++        if (status != PSA_SUCCESS) {
++            FIH_PANIC;
++        }
++    }
++
++    return private_metadata.boot_index;
++}
++
++uint32_t bl1_2_rollback_image(void)
++{
++    struct fwu_private_metadata private_metadata = {0};
++    psa_status_t status;
++
++    status = fwu_private_metadata_read(&private_metadata);
++    if (status != PSA_SUCCESS) {
++        FIH_PANIC;
++    }
++
++    /* Roll back only if TF-M BL2 is in PSA_FWU_READY state */
++    private_metadata.boot_index ^= 1;
++    status = fwu_private_metadata_write(&private_metadata);
++    if (status != PSA_SUCCESS) {
++        FIH_PANIC;
++    }
++
++    return private_metadata.boot_index;
++}
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu/fwu_hal_bl2.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu/fwu_hal_bl2.c
+new file mode 100644
+index 000000000..7fbde3aa7
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu/fwu_hal_bl2.c
+@@ -0,0 +1,105 @@
++/*
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ */
++
++#include "bl2_image_id.h"
++#include "Driver_Flash.h"
++#include "fih.h"
++#include "flash_layout.h"
++#include "flash_map/flash_map.h"
++#include "fwu_flash.h"
++#include "fwu_private_metadata.h"
++#include "fwu_hal_bl2.h"
++#include "psa/error.h"
++#include "psa/update.h"
++
++#include <stdint.h>
++
++extern struct flash_area flash_map[];
++extern const int flash_map_entry_num;
++
++int32_t fwu_hal_bl2_update_state_and_flashmap(void)
++{
++    struct fwu_private_metadata private_metadata = {0};
++    uint32_t secure_image_offset;
++    uint32_t secure_image_size;
++    uint32_t scp_image_offset;
++    uint32_t scp_image_size;
++    bool transition = false;
++
++    if (fwu_private_metadata_read(&private_metadata) != PSA_SUCCESS) {
++        return 1;
++    }
++
++    for (psa_fwu_component_t component = FWU_COMPONENT_INDEX_RSE_RUNTIME;
++         component < FWU_COMPONENT_NUMBER; component++) {
++        if (private_metadata.fwu_image_state[component] == PSA_FWU_STAGED) {
++            /*
++             * Transition to PSA_FWU_TRIAL state
++             * only if current state is PSA_FWU_STAGED
++             */
++            private_metadata.fwu_image_state[component] = PSA_FWU_TRIAL;
++            transition = true;
++        }
++    }
++
++    if (transition &&
++        (fwu_private_metadata_write(&private_metadata) != PSA_SUCCESS)) {
++        return 1;
++    }
++
++    if (private_metadata.boot_index == FWU_BANK_0) {
++        /* For TF-M Runtime and SCP Firmware, set flash_map[] both
++         * slot offsets to Primary Slot offset
++         */
++        secure_image_offset = FLASH_AREA_2_OFFSET;
++        secure_image_size = FLASH_AREA_2_SIZE;
++        scp_image_offset = FLASH_AREA_4_OFFSET;
++        scp_image_size = FLASH_AREA_4_SIZE;
++    } else {
++        /* For TF-M Runtime and SCP Firmware, set flash_map[]
++         * both slot offsets to Secondary Slot offset
++         */
++        secure_image_offset = FLASH_AREA_3_OFFSET;
++        secure_image_size = FLASH_AREA_3_SIZE;
++        scp_image_offset = FLASH_AREA_5_OFFSET;
++        scp_image_size = FLASH_AREA_5_SIZE;
++    }
++
++    /*
++     * Workaround MCUboot image slots loading
++     * Note: MCUboot doesn't export an interface to platform port to select
++     * the active bank. Instead, MCUboot always reads both Primary slot and
++     * Secondary slot and selects the newer image
++     */
++    for (uint8_t idx = 0; idx < flash_map_entry_num; idx++) {
++        switch (flash_map[idx].fa_id) {
++            case FLASH_AREA_IMAGE_PRIMARY(RSE_FIRMWARE_SECURE_ID):
++            case FLASH_AREA_IMAGE_SECONDARY(RSE_FIRMWARE_SECURE_ID):
++                flash_map[idx].fa_off = secure_image_offset;
++                flash_map[idx].fa_size = secure_image_size;
++                break;
++            case FLASH_AREA_IMAGE_PRIMARY(RSE_FIRMWARE_SI_CL0_ID):
++            case FLASH_AREA_IMAGE_SECONDARY(RSE_FIRMWARE_SI_CL0_ID):
++                flash_map[idx].fa_off = scp_image_offset;
++                flash_map[idx].fa_size = scp_image_size;
++                break;
++        }
++    }
++
++    return 0;
++}
++
++uint8_t get_active_boot_index(void)
++{
++    struct fwu_private_metadata private_metadata = {0};
++
++    if (fwu_private_metadata_read(&private_metadata) != PSA_SUCCESS) {
++        FIH_PANIC;
++    }
++
++    return private_metadata.boot_index;
++}
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu/fwu_hal_bl2.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu/fwu_hal_bl2.h
+new file mode 100644
+index 000000000..e2432333f
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu/fwu_hal_bl2.h
+@@ -0,0 +1,35 @@
++/*
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ */
++
++#ifndef __FWU_HAL_BL2_H_
++#define __FWU_HAL_BL2_H_
++
++#include "flash_layout.h"
++
++#include <stdint.h>
++
++#ifdef TFM_PARTITION_FIRMWARE_UPDATE
++
++/* Handles the Firmware update state transitions for TF-Runtime, SCP firmware
++ * AP BL2 and handles MCUBoot image slots as per FWU
++ */
++int32_t fwu_hal_bl2_update_state_and_flashmap(void);
++
++/* Returns the active boot index from private metadata */
++uint8_t get_active_boot_index(void);
++#else /* TFM_PARTITION_FIRMWARE_UPDATE */
++static int32_t fwu_hal_bl2_update_state_and_flashmap(void)
++{
++    return 0;
++}
++
++static uint8_t get_active_boot_index(void)
++{
++    return FWU_BANK_0;
++}
++#endif /* TFM_PARTITION_FIRMWARE_UPDATE */
++#endif /* __FWU_HAL_BL2_H_ */
+-- 
+2.34.1
+

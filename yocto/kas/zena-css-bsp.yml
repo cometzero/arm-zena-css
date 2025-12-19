@@ -151,6 +151,10 @@ repos:
         repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0032-arm-systemready-Split-ACS-stages.patch"
+      0033-arm-trusted-firmware-m-Remove-MCUboot-from-patch-src.patch:
+        repo: arm-zena-css
+        path: "yocto/kas/patches/meta-arm/\
+          0033-arm-trusted-firmware-m-Remove-MCUboot-from-patch-src.patch"
 
   meta-openembedded:
     layers:

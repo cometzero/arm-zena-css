@@ -1,0 +1,86 @@
+From 005c798775548c5ceadf66aff31a9481ed4c6a48 Mon Sep 17 00:00:00 2001
+From: David Hu <david.hu2@arm.com>
+Date: Mon, 17 Nov 2025 15:58:39 +0000
+Subject: [PATCH] plat:css-aspen: Increase resource sizes for ACS tests
+
+Increase resource sizes to enable SystemReady Devicetree ACS Capsule
+Update tests, in which both the number and the sizes of assets grow.
+
+  - Increase PS_MAX_ASSET_SIZE.
+  - Increase Crypto service IOVEC region to support much larger
+    PS_MAX_ASSET_SIZE.
+  - Increase PS_NUM_ASSETS to 30 to support more assets to be installed.
+  - Increase PS storage region size to support more and larger assets.
+    Decrease ITS storage region size to keep the total size of RSE Flash
+    consumption similar to the current layout. ITS doesn't need the same
+    Flash size as PS needs.
+  - Increase OTP security counter lengths of PS to support more times of
+    writes in PS.
+
+Upstream-Status: Pending
+
+Signed-off-by: David Hu <david.hu2@arm.com>
+---
+ .../rse/automotive_rd/css-aspen/config_tfm_target.h    |  4 ++--
+ .../arm/rse/automotive_rd/css-aspen/rse_memory_sizes.h | 10 +++++-----
+ .../rse_nv_counter_config.h                            |  2 +-
+ 3 files changed, 8 insertions(+), 8 deletions(-)
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/config_tfm_target.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/config_tfm_target.h
+index 8cdb4268e..38a2a379c 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/config_tfm_target.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/config_tfm_target.h
+@@ -42,10 +42,10 @@
+ #define ITS_NUM_ASSETS 20
+ 
+ /* The maximum asset size to be stored in the Protected Storage */
+-#define PS_MAX_ASSET_SIZE 4096
++#define PS_MAX_ASSET_SIZE                      6144
+ 
+ /* The maximum number of assets to be stored in the Protected Storage area. */
+-#define PS_NUM_ASSETS 20
++#define PS_NUM_ASSETS                          30
+ 
+ /* This is needed to be able to process the EFI variables during PS writes. */
+ #undef CRYPTO_ENGINE_BUF_SIZE
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/rse_memory_sizes.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/rse_memory_sizes.h
+index c5087e02a..a1bb0a242 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/rse_memory_sizes.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/rse_memory_sizes.h
+@@ -33,15 +33,15 @@
+ /*
+  * ┌─────────────────────┬──────────────────────┬──────────────────────────┐
+  * │    Signed Images    │  Protected Storage   │ Internal Trusted Storage │
+- * │     (48MB)          │       (64KB)         │           (1MB)          │
++ * │     (48MB)          │       (1MB)          │           (256KB)        │
+  * └─────────────────────┴──────────────────────┴──────────────────────────┘
+  */
+ /* This part is for signed images. 48MB */
+ #define RSE_FLASH_IMG_SIZE          0x3000000UL
+-/* This part is for Protected Storage. 64KB */
+-#define RSE_FLASH_PS_SIZE           0x10000UL
+-/* This part is for Internal Trusted Storage. 1MB */
+-#define RSE_FLASH_ITS_SIZE          0x100000UL
++/* This part is for Protected Storage. 1MB */
++#define RSE_FLASH_PS_SIZE           0x100000UL
++/* This part is for Internal Trusted Storage. 256KB */
++#define RSE_FLASH_ITS_SIZE          0x40000UL
+ 
+ #include "rse_memory_sizes_common.h"
+ 
+diff --git a/platform/ext/target/arm/rse/common/subplatform_pal_default_config/rse_nv_counter_config.h b/platform/ext/target/arm/rse/common/subplatform_pal_default_config/rse_nv_counter_config.h
+index 7a20013c9..d2eae775f 100644
+--- a/platform/ext/target/arm/rse/common/subplatform_pal_default_config/rse_nv_counter_config.h
++++ b/platform/ext/target/arm/rse/common/subplatform_pal_default_config/rse_nv_counter_config.h
+@@ -18,7 +18,7 @@
+  * PS NV counters are longer to support more writes.
+  * Each PS NV counter occupies multiple NV counter slots.
+  */
+-#define RSE_NV_COUNTER_PS_LENGTH_MULTIPLIER    2
++#define RSE_NV_COUNTER_PS_LENGTH_MULTIPLIER    3
+ #else
+ #define RSE_NV_COUNTER_PS_AMOUNT 0
+ #define RSE_NV_COUNTER_PS_LENGTH_MULTIPLIER    1
+-- 
+2.34.1
+

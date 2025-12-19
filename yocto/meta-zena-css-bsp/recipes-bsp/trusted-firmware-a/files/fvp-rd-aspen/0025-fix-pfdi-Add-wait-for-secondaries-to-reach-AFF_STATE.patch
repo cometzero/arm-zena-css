@@ -1,0 +1,109 @@
+From a58c4fd3725a9d66a46ff2fe6cd14fa363a70909 Mon Sep 17 00:00:00 2001
+From: Divin Raj <divin.raj@arm.com>
+Date: Wed, 1 Oct 2025 17:36:07 +0100
+Subject: [PATCH] fix(pfdi): Add wait for secondaries to reach AFF_STATE_OFF
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+During OoR testing, the primary powered on each secondary and waited
+for that core’s OoR result, but it did not also wait for the
+secondary’s psci_cpu_off() to finish. On some boots, the power-down
+path lagged, so the primary advanced to later init (e.g., SPMD)
+while a secondary was still transitioning to OFF. When the delayed
+CPU_OFF arrived, SPMD could still have the CPU marked SPMC_STATE_OFF,
+tripping an assert.
+
+This change adds a wait_cpu_off() step after each secondary’s OoR
+result is observed, ensuring the PE is fully powered down before
+moving to the next core or later init stages.
+
+Config options
+- PFDI_CPU_OFF_RETRY (default: 0U) — number of polls; 0 means wait
+  indefinitely.
+- PFDI_OFF_RETRY_US (default: 10U) — poll interval in microseconds.
+
+Upstream-Status: Pending
+Signed-off-by: Divin Raj <divin.raj@arm.com>
+---
+ drivers/arm/pfdi/pfdi_mod.c | 46 +++++++++++++++++++++++++++++++++++++
+ 1 file changed, 46 insertions(+)
+
+diff --git a/drivers/arm/pfdi/pfdi_mod.c b/drivers/arm/pfdi/pfdi_mod.c
+index 1e4907078..7ad35de98 100644
+--- a/drivers/arm/pfdi/pfdi_mod.c
++++ b/drivers/arm/pfdi/pfdi_mod.c
+@@ -6,10 +6,19 @@
+ 
+ #include <assert.h>
+ #include <drivers/arm/pfdi_mod.h>
++#include <drivers/delay_timer.h>
+ #include <plat/arm/common/plat_arm.h>
+ #include <plat/common/platform.h>
+ #include <services/pfdi_svc.h>
+ 
++#ifndef PFDI_CPU_OFF_RETRY
++/* 0 = wait forever; >0 = retry count (retries * PFDI_OFF_RETRY_US µs) */
++#define PFDI_CPU_OFF_RETRY   0U
++#endif
++#ifndef PFDI_OFF_RETRY_US
++#define PFDI_OFF_RETRY_US    10U
++#endif
++
+ /**
+  * PFDI Force error records
+  */
+@@ -21,6 +30,40 @@ typedef struct {
+ 
+ static force_err_inject_t error_state[PLATFORM_CORE_COUNT];
+ 
++/*
++ * Wait until the CPU is OFF.
++ * Policy: return only on OFF; panic on PSCI error or bounded-timeout.
++ */
++static void wait_cpu_off(u_register_t mpidr, int cpu_num)
++{
++	unsigned int retries = PFDI_CPU_OFF_RETRY;
++	int state = AFF_STATE_ON;
++
++	for (;;) {
++		state = psci_affinity_info(mpidr, MPIDR_AFFLVL0);
++
++		if (state == AFF_STATE_OFF) {
++			return;
++		}
++		if (state < 0) {
++			ERROR("PFDI: CPU %d (mpidr=0x%lx) PSCI error)\n",
++				cpu_num, mpidr, state);
++			panic();
++		}
++
++		/* Optional timeout: only counts down if nonzero, Platform can
++		 * set PFDI_CPU_OFF_RETRY == 0 for infinite wait
++		 */
++		if (retries && --retries == 0) {
++			ERROR("PFDI: timeout waiting for Core %d (mpidr=0x%lx) to go OFF (state=%d)\n",
++				cpu_num, mpidr, state);
++			panic();
++		}
++
++		udelay(PFDI_OFF_RETRY_US);
++	}
++}
++
+ void plat_pfdi_pe_init(void)
+ {
+ 	pfdi_status_t pfdi_status;
+@@ -84,6 +127,9 @@ void plat_pfdi_pe_init(void)
+ 			} else {
+ 				INFO("PFDI: OoR tests on core %d succeeded.\n", cpu_num);
+ 			}
++
++			/* proceed only if  PE is fully powered down (AFF_STATE_OFF) */
++			wait_cpu_off(mpidr, cpu_num);
+ 		}
+ 	}
+ }
+-- 
+2.34.1
+

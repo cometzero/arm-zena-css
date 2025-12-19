@@ -36,7 +36,6 @@ FILESEXTRAPATHS:prepend := "${THISDIR}/files/tf-m-extras:"
 # cSpell:disable
 SRC_URI:append = " \
   file://0001-TEMP-SCMI-Comms-Refactor-SCMI-Comms-to-abstract-func.patch;patchdir=${WORKDIR}/git/tfm-extras \
-  file://0002-MeasuredBoot-Change-measured-boot-log-level-for-exte.patch;patchdir=${WORKDIR}/git/tfm-extras \
 "
 # cSpell:enable
 
@@ -46,7 +45,6 @@ LOCAL_SRC_PATCHES_INPUT_DIR = "N/A"
 do_apply_local_src_patches() {
     apply_local_src_patches ${S}/lib/ext/qcbor ${WORKDIR}/git/qcbor
     apply_local_src_patches ${S}/lib/ext/mbedcrypto ${WORKDIR}/git/mbedtls
-    apply_local_src_patches ${S}/lib/ext/mcuboot ${WORKDIR}/git/mcuboot
     apply_local_src_patches ${S}/lib/ext/t_cose ${WORKDIR}/git/t_cose
 }
 
@@ -77,4 +75,5 @@ DEPENDS += "clang-native \
             python3-pyelftools-native \
             python3-rich-native \
             trusted-firmware-m-python-native \
+            python3-pkcs11-native \
 "

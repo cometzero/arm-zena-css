@@ -1,4 +1,4 @@
-From 50b83340a061a0a2edbe38f37ff83e010ea33684 Mon Sep 17 00:00:00 2001
+From cdb21ba5b33bae298455902a57cfcf28827dd0d0 Mon Sep 17 00:00:00 2001
 From: Mubashar Ahmad <mubashar.ahmad@arm.com>
 Date: Tue, 1 Apr 2025 16:49:36 +0100
 Subject: [PATCH] TEMP: SCMI Comms: Refactor SCMI Comms to abstract functions
@@ -139,5 +139,5 @@ index 120be46..57979cf 100644
   * \brief Handle a system power state change.
   *
 -- 
-2.34.1
+2.43.0
 
