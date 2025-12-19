@@ -55,21 +55,21 @@ do_configure:prepend() {
 # certificate, is passed to u-boot which is use to authenticate the capsule.
 DEPENDS:append = " openssl-native efitools-native"
 
-# CAPSULE_KEY_FILE: By default, this points to a capsule_dev_priv_key.pem
+# CAPSULE_PRIV_KEY_FILE: By default, this points to a capsule_dev_priv_key.pem
 # capsule_dev_priv_key.pem is only used for development and test purposes
-# and must not be used in production. Users can set CAPSULE_KEY_FILE to
+# and must not be used in production. Users can set CAPSULE_PRIV_KEY_FILE to
 # their own key to replace the capsule_dev_priv_key.pem
-CAPSULE_KEY_FILE ?= "${WORKDIR}/sources-unpack/capsule_dev_priv_key.pem"
+CAPSULE_PRIV_KEY_FILE ?= "${WORKDIR}/sources-unpack/capsule_dev_priv_key.pem"
 
 do_compile:prepend() {
     # Use fixed capsule_dev_priv_key.pem key by default, or user-supplied
     # key if assigned
-    if [ ! -f "${CAPSULE_KEY_FILE}" ]; then
-        bbfatal "CAPSULE_KEY_FILE '${CAPSULE_KEY_FILE}' not found. Please check your key path."
+    if [ ! -f "${CAPSULE_PRIV_KEY_FILE}" ]; then
+        bbfatal "CAPSULE_PRIV_KEY_FILE '${CAPSULE_PRIV_KEY_FILE}' not found. Please check your key path."
     fi
 
-    bbnote "Using key file: ${CAPSULE_KEY_FILE}"
-    cp ${CAPSULE_KEY_FILE} ${B}/CRT.key
+    bbnote "Using key file: ${CAPSULE_PRIV_KEY_FILE}"
+    cp ${CAPSULE_PRIV_KEY_FILE} ${B}/CRT.key
 
     # Generate self-signed cert from the fixed key
     openssl req -new -x509 -key ${B}/CRT.key -out ${B}/CRT.crt -days 365 -subj "/CN=CRT/"

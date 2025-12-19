@@ -191,6 +191,8 @@ env:
   XAUTHORITY:
   PFDI_SUPPORT:
   ASPEN_FVP_PATH:
+  CAPSULE_EXTRA_ARGS:
+  CAPSULE_PRIV_KEY_FILE:
 
 local_conf_header:
   base: |
