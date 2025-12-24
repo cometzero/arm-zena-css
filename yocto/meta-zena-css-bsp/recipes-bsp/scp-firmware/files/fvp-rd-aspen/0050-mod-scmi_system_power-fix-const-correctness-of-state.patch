@@ -1,0 +1,66 @@
+From d0ea0db85b9f1fd324948dc82a999f463159812f Mon Sep 17 00:00:00 2001
+From: Athul P Satheesan <athul.ps@arm.com>
+Date: Tue, 23 Dec 2025 18:22:16 +0530
+Subject: [PATCH] mod/scmi_system_power: fix const-correctness of state
+ parameter
+
+The parameter is not modified by the policy hook and is treated as read-only
+
+Upstream-Status: Pending
+Signed-off-by: Athul P Satheesan <athul.ps@arm.com>
+---
+ module/scmi_system_power/include/mod_scmi_system_power.h      | 4 ++--
+ module/scmi_system_power/src/mod_scmi_system_power.c          | 2 +-
+ .../rdaspen/si0_ramfw/config_scmi_system_power.c              | 2 +-
+ 3 files changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/module/scmi_system_power/include/mod_scmi_system_power.h b/module/scmi_system_power/include/mod_scmi_system_power.h
+index 691bb8015..81481acc4 100644
+--- a/module/scmi_system_power/include/mod_scmi_system_power.h
++++ b/module/scmi_system_power/include/mod_scmi_system_power.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2015-2024, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2015-2025, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -135,7 +135,7 @@ enum mod_scmi_sys_power_policy_status {
+  */
+ int scmi_sys_power_state_set_policy(
+     enum mod_scmi_sys_power_policy_status *policy_status,
+-    uint32_t *state,
++    const uint32_t *state,
+     fwk_id_t service_id,
+     bool graceful);
+ 
+diff --git a/module/scmi_system_power/src/mod_scmi_system_power.c b/module/scmi_system_power/src/mod_scmi_system_power.c
+index 7b327be5f..da3376e7d 100644
+--- a/module/scmi_system_power/src/mod_scmi_system_power.c
++++ b/module/scmi_system_power/src/mod_scmi_system_power.c
+@@ -629,7 +629,7 @@ exit:
+  */
+ FWK_WEAK int scmi_sys_power_state_set_policy(
+     enum mod_scmi_sys_power_policy_status *policy_status,
+-    uint32_t *state,
++    const uint32_t *state,
+     fwk_id_t service_id,
+     bool graceful)
+ {
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_system_power.c b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_system_power.c
+index 239b95cfa..4f7ba75aa 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_system_power.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_system_power.c
+@@ -36,7 +36,7 @@ const struct fwk_module_config config_scmi_system_power = {
+ 
+ int scmi_sys_power_state_set_policy(
+     enum mod_scmi_sys_power_policy_status *policy_status,
+-    uint32_t *state,
++    const uint32_t *state,
+     fwk_id_t service_id,
+     bool graceful)
+ {
+-- 
+2.34.1
+

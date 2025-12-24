@@ -1,0 +1,46 @@
+From 0755c66ce87772cb690bcdf7a58e28e4ad9f9272 Mon Sep 17 00:00:00 2001
+From: Athul P Satheesan <athul.ps@arm.com>
+Date: Wed, 17 Dec 2025 13:38:05 +0530
+Subject: [PATCH] mod/scmi-perf: Limit fast channel process events to avoid
+ duplicate_event overflow
+
+Allow only a single pending fast-channel process event, as fast-channel
+polling does not require multiple queued events.
+
+Upstream-Status: Pending
+Signed-off-by: Athul P Satheesan <athul.ps@arm.com>
+---
+ module/scmi_perf/src/scmi_perf_fastchannels.c | 16 +++++++++++-----
+ 1 file changed, 11 insertions(+), 5 deletions(-)
+
+diff --git a/module/scmi_perf/src/scmi_perf_fastchannels.c b/module/scmi_perf/src/scmi_perf_fastchannels.c
+index f31722d5d..1480075f4 100644
+--- a/module/scmi_perf/src/scmi_perf_fastchannels.c
++++ b/module/scmi_perf/src/scmi_perf_fastchannels.c
+@@ -391,12 +391,18 @@ static void fast_channel_callback(uintptr_t param)
+ #ifdef BUILD_HAS_DEBUGGER
+     if (false == is_cli_running()) {
+ #endif
+-        status = fwk_put_event(&event);
+-        if (status != FWK_SUCCESS) {
+-            FWK_LOG_DEBUG("[SCMI-PERF] Error creating FC process event.");
+-            return;
++        /*
++         * Fast channels are polling-based.
++         * If a process event is already pending, do NOT queue another one.
++         */
++        if (perf_fch_ctx.pending_req_count == 0) {
++            status = fwk_put_event(&event);
++            if (status != FWK_SUCCESS) {
++                FWK_LOG_ERR("[SCMI-PERF] Error creating FC process event.");
++                return;
++            }
++            log_and_increment_pending_req_count();
+         }
+-        log_and_increment_pending_req_count();
+ #ifdef BUILD_HAS_DEBUGGER
+     }
+ #endif
+-- 
+2.34.1
+

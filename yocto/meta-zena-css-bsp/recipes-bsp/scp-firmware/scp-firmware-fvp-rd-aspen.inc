@@ -61,6 +61,11 @@ SRC_URI:append = " \
     file://0043-prod-automoive-rd-GIC-multiview-module-improvements.patch \
     file://0044-prod-rd-aspen-Add-the-AP-GIC-multiview-configuration.patch \
     file://0045-prod-rdaspen-Align-NI-710AE-System-Control-node-inde.patch \
+    file://0046-prod-rdaspen-Add-AP-standalone-reset-support.patch \
+    file://0047-prod-rdaspen-Add-RSE-SCP-handshake-for-AP-standalone.patch \
+    file://0048-prod-rdaspen-Add-unit-tests-for-AP-standalore-reset.patch \
+    file://0049-mod-scmi-perf-Limit-fast-channel-process-events-to-a.patch \
+    file://0050-mod-scmi_system_power-fix-const-correctness-of-state.patch \
 "
 # cSpell:enable
 

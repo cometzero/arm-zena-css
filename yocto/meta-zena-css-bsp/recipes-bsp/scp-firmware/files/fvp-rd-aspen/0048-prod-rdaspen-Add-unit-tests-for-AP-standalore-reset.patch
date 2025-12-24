@@ -1,0 +1,351 @@
+From e265a9f9a4a0653fe3d6c8c7667c43087d0fb41e Mon Sep 17 00:00:00 2001
+From: Archish Venkatesh <Archish.Venkatesh@arm.com>
+Date: Fri, 19 Dec 2025 14:07:04 +0530
+Subject: [PATCH] prod/rdaspen: Add unit tests for AP standalore reset
+
+Add basic unit tests for AP standalore reset.
+
+Upstream-Status: Pending
+
+Signed-off-by: Archish Venkatesh <archish.venkatesh@arm.com>
+---
+ .../module/si0_platform/test/CMakeLists.txt   |  9 ++-
+ .../module/si0_platform/test/fwk_module_idx.h |  1 +
+ .../test/mod_si0_platform_unit_test.c         | 57 +++++++++++++++-
+ .../module/si0_platform/test/platform_core.h  | 46 +++++++++++++
+ .../si0_platform/test/si0_cfgd_power_domain.h | 29 ++++++++
+ .../module/si0_platform/test/si0_cfgd_scmi.h  | 66 ++++++++++++++++++-
+ 6 files changed, 203 insertions(+), 5 deletions(-)
+ create mode 100644 product/automotive-rd/rdaspen/module/si0_platform/test/platform_core.h
+ create mode 100644 product/automotive-rd/rdaspen/module/si0_platform/test/si0_cfgd_power_domain.h
+
+diff --git a/product/automotive-rd/rdaspen/module/si0_platform/test/CMakeLists.txt b/product/automotive-rd/rdaspen/module/si0_platform/test/CMakeLists.txt
+index 988f981c6..9c4682ba9 100644
+--- a/product/automotive-rd/rdaspen/module/si0_platform/test/CMakeLists.txt
++++ b/product/automotive-rd/rdaspen/module/si0_platform/test/CMakeLists.txt
+@@ -23,6 +23,12 @@ list(APPEND MOCK_REPLACEMENTS fwk_id)
+ list(APPEND MOCK_REPLACEMENTS fwk_module)
+ list(APPEND MOCK_REPLACEMENTS fwk_notification)
+ 
++list(APPEND OTHER_MODULE_INC ${MODULE_ROOT}/power_domain/include)
++list(APPEND OTHER_MODULE_INC ${MODULE_ROOT}/ppu_v1/include)
++list(APPEND OTHER_MODULE_INC ${MODULE_ROOT}/system_power/include)
++list(APPEND OTHER_MODULE_INC ${MODULE_ROOT}/scmi/include)
++list(APPEND OTHER_MODULE_INC ${MODULE_ROOT}/transport/include)
++
+ include(${SCP_ROOT}/unit_test/module_common.cmake)
+ 
+ target_compile_definitions(${UNIT_TEST_TARGET} PUBLIC
+@@ -42,9 +48,6 @@ set(UNIT_TEST_TARGET mod_si0_platform_platform_power_mgmt_unit_test)
+ 
+ set(MODULE_SRC ${PRODUCT_ROOT}/${TEST_MODULE}/src)
+ set(MODULE_INC ${PRODUCT_ROOT}/${TEST_MODULE}/include)
+-list(APPEND OTHER_MODULE_INC ${MODULE_ROOT}/power_domain/include)
+-list(APPEND OTHER_MODULE_INC ${MODULE_ROOT}/system_power/include)
+-list(APPEND OTHER_MODULE_INC ${MODULE_ROOT}/scmi/include)
+ 
+ set(MODULE_UT_SRC ${CMAKE_CURRENT_LIST_DIR})
+ set(MODULE_UT_INC ${CMAKE_CURRENT_LIST_DIR})
+diff --git a/product/automotive-rd/rdaspen/module/si0_platform/test/fwk_module_idx.h b/product/automotive-rd/rdaspen/module/si0_platform/test/fwk_module_idx.h
+index 646d678d2..7fdb81c56 100644
+--- a/product/automotive-rd/rdaspen/module/si0_platform/test/fwk_module_idx.h
++++ b/product/automotive-rd/rdaspen/module/si0_platform/test/fwk_module_idx.h
+@@ -12,6 +12,7 @@ enum fwk_module_idx {
+     FWK_MODULE_IDX_SI0_PLATFORM,
+     FWK_MODULE_IDX_TRANSPORT,
+     FWK_MODULE_IDX_TIMER,
++    FWK_MODULE_IDX_PPU_V1,
+     FWK_MODULE_IDX_POWER_DOMAIN,
+     FWK_MODULE_IDX_SCMI,
+     FWK_MODULE_IDX_COUNT,
+diff --git a/product/automotive-rd/rdaspen/module/si0_platform/test/mod_si0_platform_unit_test.c b/product/automotive-rd/rdaspen/module/si0_platform/test/mod_si0_platform_unit_test.c
+index eb6ec6180..42e9de768 100644
+--- a/product/automotive-rd/rdaspen/module/si0_platform/test/mod_si0_platform_unit_test.c
++++ b/product/automotive-rd/rdaspen/module/si0_platform/test/mod_si0_platform_unit_test.c
+@@ -5,13 +5,17 @@
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+ 
++#include "si0_cfgd_scmi.h"
+ #include "unity.h"
+ 
+ #include <Mockfwk_id.h>
+ #include <Mockfwk_module.h>
+ #include <Mockfwk_notification.h>
+ 
++#include <mod_power_domain.h>
++#include <mod_ppu_v1.h>
+ #include <mod_si0_platform.h>
++#include <mod_transport.h>
+ 
+ #include <fwk_module_idx.h>
+ 
+@@ -30,6 +34,28 @@ void tearDown(void)
+     /* Do Nothing */
+ }
+ 
++struct mod_si0_platform_config system_config = {
++    .primary_cpu_mpid = 0,
++    .timer_id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TIMER, 0),
++};
++
++const struct mod_transport_firmware_signal_api
++    platform_rse_transport_signal_api = { 0 };
++
++const void *get_rse_platform_transport_signal_api(void)
++{
++    return &platform_rse_transport_signal_api;
++}
++
++int platform_rse_bind(const struct mod_si0_platform_config *config)
++{
++    return FWK_SUCCESS;
++}
++
++int notify_rse_and_wait_for_response(void)
++{
++    return FWK_SUCCESS;
++}
+ /*!
+  * \brief SI0 Platform unit test: si0_platform_mod_init(),
+  *
+@@ -39,7 +65,10 @@ void test_si0_platform_mod_init_success(void)
+ {
+     int status;
+ 
+-    status = si0_platform_mod_init(fwk_module_id_si0_platform, 0, 0);
++    fwk_id_type_is_valid_ExpectAndReturn(system_config.timer_id, true);
++    fwk_id_type_is_valid_ExpectAndReturn(system_config.transport_id, true);
++    status =
++        si0_platform_mod_init(fwk_module_id_si0_platform, 0, &system_config);
+ 
+     TEST_ASSERT_EQUAL(status, FWK_SUCCESS);
+ }
+@@ -54,6 +83,7 @@ void test_si0_platform_bind_success(void)
+     int status;
+ 
+     platform_power_mgmt_bind_ExpectAndReturn(FWK_SUCCESS);
++    fwk_module_bind_IgnoreAndReturn(FWK_SUCCESS);
+ 
+     status = si0_platform_bind(fwk_module_id_si0_platform, 0);
+ 
+@@ -70,6 +100,7 @@ void test_si0_platform_bind_fail(void)
+     int status;
+ 
+     platform_power_mgmt_bind_ExpectAndReturn(FWK_E_DATA);
++    fwk_module_bind_IgnoreAndReturn(FWK_E_DATA);
+ 
+     status = si0_platform_bind(fwk_module_id_si0_platform, 0);
+ 
+@@ -91,6 +122,18 @@ void test_si0_platform_mod_start_success(void)
+ 
+     fwk_notification_notify_ExpectAndReturn(&event, &count, FWK_SUCCESS);
+ 
++    fwk_id_get_element_idx_IgnoreAndReturn(0);
++    fwk_module_get_element_name_IgnoreAndReturn("Test");
++
++    fwk_id_t mod_pd_notification_id_pre_warmreset = FWK_ID_NOTIFICATION_INIT(
++        FWK_MODULE_IDX_POWER_DOMAIN, MOD_PD_NOTIFICATION_IDX_PRE_WARM_RESET);
++
++    fwk_notification_subscribe_ExpectAndReturn(
++        mod_pd_notification_id_pre_warmreset,
++        FWK_ID_MODULE(FWK_MODULE_IDX_POWER_DOMAIN),
++        fwk_module_id_si0_platform,
++        FWK_SUCCESS);
++
+     status = si0_platform_start(fwk_module_id_si0_platform);
+     TEST_ASSERT_EQUAL(status, FWK_SUCCESS);
+ }
+@@ -110,6 +153,18 @@ void test_si0_platform_mod_start_fail_notification(void)
+ 
+     fwk_notification_notify_ExpectAndReturn(&event, &count, FWK_E_DATA);
+ 
++    fwk_id_get_element_idx_IgnoreAndReturn(0);
++    fwk_module_get_element_name_IgnoreAndReturn("Test");
++
++    fwk_id_t mod_pd_notification_id_pre_warmreset = FWK_ID_NOTIFICATION_INIT(
++        FWK_MODULE_IDX_POWER_DOMAIN, MOD_PD_NOTIFICATION_IDX_PRE_WARM_RESET);
++
++    fwk_notification_subscribe_ExpectAndReturn(
++        mod_pd_notification_id_pre_warmreset,
++        FWK_ID_MODULE(FWK_MODULE_IDX_POWER_DOMAIN),
++        fwk_module_id_si0_platform,
++        FWK_E_DATA);
++
+     status = si0_platform_start(fwk_module_id_si0_platform);
+     TEST_ASSERT_EQUAL(status, FWK_E_PANIC);
+ }
+diff --git a/product/automotive-rd/rdaspen/module/si0_platform/test/platform_core.h b/product/automotive-rd/rdaspen/module/si0_platform/test/platform_core.h
+new file mode 100644
+index 000000000..09b076535
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/si0_platform/test/platform_core.h
+@@ -0,0 +1,46 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Platform generic definitions.
++ */
++
++#ifndef PLATFORM_CORE_H
++#define PLATFORM_CORE_H
++
++#include <fwk_assert.h>
++
++#define CORES_PER_CLUSTER  4
++#define NUMBER_OF_CLUSTERS 4
++
++/* Safety Island Cluster1 info */
++
++#define SI_CL1_ID          0U
++#define SI1_CORE_COUNT     4U
++#define SI1_CLUSTER_COUNT  1U
++#define SI1_TOTAL_ELEMENTS (SI1_CORE_COUNT + SI1_CLUSTER_COUNT)
++#define SI_CL1_CORE_OFS    1U
++
++static inline unsigned int platform_get_cluster_count(void)
++{
++    return NUMBER_OF_CLUSTERS;
++}
++
++static inline unsigned int platform_get_core_per_cluster_count(
++    unsigned int cluster)
++{
++    fwk_assert(cluster < platform_get_cluster_count());
++
++    return CORES_PER_CLUSTER;
++}
++
++static inline unsigned int platform_get_core_count(void)
++{
++    return platform_get_core_per_cluster_count(0) *
++        platform_get_cluster_count();
++}
++
++#endif /* PLATFORM_CORE_H */
+diff --git a/product/automotive-rd/rdaspen/module/si0_platform/test/si0_cfgd_power_domain.h b/product/automotive-rd/rdaspen/module/si0_platform/test/si0_cfgd_power_domain.h
+new file mode 100644
+index 000000000..dff000f62
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/si0_platform/test/si0_cfgd_power_domain.h
+@@ -0,0 +1,29 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Definitions for power domain module configuration data in SCP-firmware.
++ */
++
++#ifndef SCP_CFGD_POWER_DOMAIN_H
++#define SCP_CFGD_POWER_DOMAIN_H
++
++#include <stdint.h>
++
++/*
++ * Power domain indices for the statically defined domains used for:
++ * - Indexing the domains in the platform_power_domain_static_element_table
++ * - Indexing the SYSTOP children in the power domain tree
++ *
++ * When calculating a power domain element index, use the formula:
++ * core_count + cluster_count + pd_static_dev_idx
++ */
++enum pd_static_dev_idx {
++    PD_STATIC_DEV_IDX_SYSTOP,
++    PD_STATIC_DEV_IDX_NONE = UINT32_MAX
++};
++
++#endif /* SCP_CFGD_POWER_DOMAIN_H */
+diff --git a/product/automotive-rd/rdaspen/module/si0_platform/test/si0_cfgd_scmi.h b/product/automotive-rd/rdaspen/module/si0_platform/test/si0_cfgd_scmi.h
+index a01205836..2b8e29fd3 100644
+--- a/product/automotive-rd/rdaspen/module/si0_platform/test/si0_cfgd_scmi.h
++++ b/product/automotive-rd/rdaspen/module/si0_platform/test/si0_cfgd_scmi.h
+@@ -14,14 +14,78 @@
+ /* SCMI agent identifier indexes in the SCMI agent table */
+ enum si0_scmi_agent_idx {
+     /* 0 is reserved for the platform */
+-    SI0_SCMI_AGENT_IDX_PSCI = 1,
++    SI0_SCMI_AGENT_IDX_RSE = 1,
++    SI0_SCMI_AGENT_IDX_PSCI = 2,
++    SI0_SCMI_AGENT_IDX_PFDI_MONITOR = 3,
++    SI0_SCMI_AGENT_IDX_OSPM = 4,
+     SI0_SCMI_AGENT_IDX_COUNT,
+ };
+ 
++/* AP-facing SCMI agents (reset on AP warm reboot)
++ * NOTE: Any new AP-related SCMI agent must be added to this list for warm
++ * reset to work correctly.
++ */
++static const enum si0_scmi_agent_idx si0_ap_facing_scmi_agents[] = {
++    SI0_SCMI_AGENT_IDX_PSCI,
++    SI0_SCMI_AGENT_IDX_PFDI_MONITOR,
++    SI0_SCMI_AGENT_IDX_OSPM,
++};
++
++#define SI0_AP_FACING_SCMI_AGENT_COUNT \
++    (sizeof(si0_ap_facing_scmi_agents) / sizeof(si0_ap_facing_scmi_agents[0]))
++
+ /* Module 'scmi' element indexes (SCMI services supported) */
+ enum si0_cfgd_mod_scmi_element_idx {
++    SI0_CFGD_MOD_SCMI_EIDX_RSE,
+     SI0_CFGD_MOD_SCMI_EIDX_PSCI,
++#ifdef BUILD_HAS_SCMI_NOTIFICATIONS
++    SI0_CFGD_MOD_SCMI_EIDX_RSE_P2A, /* SCP to RSE notification */
++#endif
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_0,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_1,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_2,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_3,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_0,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_1,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_2,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_3,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_0,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_1,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_2,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_3,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_0,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_1,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_2,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_3,
++    SI0_CFGD_MOD_SCMI_IDX_OSPM_A2P,
++#ifdef BUILD_HAS_SCMI_NOTIFICATIONS
++    SI0_CFGD_MOD_SCMI_IDX_OSPM_P2A,
++#endif
+     SI0_CFGD_MOD_SCMI_EIDX_COUNT,
+ };
+ 
++/* SCP<->AP Fast channels indexes */
++enum rdaspen_plat_fch_idx {
++    RDASPEN_PLAT_FCH_CLUSTER0_PERF_LEVEL_SET,
++    RDASPEN_PLAT_FCH_CLUSTER0_PERF_LIMIT_SET,
++    RDASPEN_PLAT_FCH_CLUSTER0_PERF_LEVEL_GET,
++    RDASPEN_PLAT_FCH_CLUSTER0_PERF_LIMIT_GET,
++
++    RDASPEN_PLAT_FCH_CLUSTER1_PERF_LEVEL_SET,
++    RDASPEN_PLAT_FCH_CLUSTER1_PERF_LIMIT_SET,
++    RDASPEN_PLAT_FCH_CLUSTER1_PERF_LEVEL_GET,
++    RDASPEN_PLAT_FCH_CLUSTER1_PERF_LIMIT_GET,
++
++    RDASPEN_PLAT_FCH_CLUSTER2_PERF_LEVEL_SET,
++    RDASPEN_PLAT_FCH_CLUSTER2_PERF_LIMIT_SET,
++    RDASPEN_PLAT_FCH_CLUSTER2_PERF_LEVEL_GET,
++    RDASPEN_PLAT_FCH_CLUSTER2_PERF_LIMIT_GET,
++
++    RDASPEN_PLAT_FCH_CLUSTER3_PERF_LEVEL_SET,
++    RDASPEN_PLAT_FCH_CLUSTER3_PERF_LIMIT_SET,
++    RDASPEN_PLAT_FCH_CLUSTER3_PERF_LEVEL_GET,
++    RDASPEN_PLAT_FCH_CLUSTER3_PERF_LIMIT_GET,
++
++    RDASPEN_PLAT_FCH_COUNT,
++};
+ #endif /* SI0_CFGD_SCMI_H */
+-- 
+2.34.1
+

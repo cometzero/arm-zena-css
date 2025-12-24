@@ -1,0 +1,585 @@
+From a8de143cb21d5b5b8af18efc84f26b31a30c4677 Mon Sep 17 00:00:00 2001
+From: Divin Raj <divin.raj@arm.com>
+Date: Tue, 2 Dec 2025 10:48:08 +0000
+Subject: [PATCH] =?UTF-8?q?prod/rdaspen:=20Add=20RSE=E2=80=93SCP=20handsha?=
+ =?UTF-8?q?ke=20for=20AP=20standalone=20reset?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Add synchronization support between RSE and SCP firmware during
+AP standalone reset to ensure coordinated reset sequencing.
+
+Reset SCMI channels as part of the AP reset flow to avoid stale
+state after standalone resets.
+
+Upstream-Status: Pending
+Signed-off-by: Divin Raj <divin.raj@arm.com>
+Signed-off-by: Athul P Satheesan <athul.ps@arm.com>
+---
+ .../module/si0_platform/CMakeLists.txt        |   3 +-
+ .../include/internal/si0_platform.h           |  36 +++++
+ .../si0_platform/include/mod_si0_platform.h   |  21 +++
+ .../si0_platform/src/mod_si0_platform.c       | 108 ++++++++++++-
+ .../module/si0_platform/src/platform_rse.c    | 142 ++++++++++++++++++
+ .../rdaspen/si0_ramfw/config_mhu3.c           |   1 +
+ .../rdaspen/si0_ramfw/config_si0_platform.c   |   9 +-
+ .../rdaspen/si0_ramfw/config_transport.c      |  27 +++-
+ .../rdaspen/si0_ramfw/include/si0_cfgd_scmi.h |  13 ++
+ .../si0_ramfw/include/si0_cfgd_transport.h    |   1 +
+ 10 files changed, 355 insertions(+), 6 deletions(-)
+ create mode 100644 product/automotive-rd/rdaspen/module/si0_platform/src/platform_rse.c
+
+diff --git a/product/automotive-rd/rdaspen/module/si0_platform/CMakeLists.txt b/product/automotive-rd/rdaspen/module/si0_platform/CMakeLists.txt
+index 37c3f04f9..7e7838fb1 100644
+--- a/product/automotive-rd/rdaspen/module/si0_platform/CMakeLists.txt
++++ b/product/automotive-rd/rdaspen/module/si0_platform/CMakeLists.txt
+@@ -12,7 +12,8 @@ target_include_directories(${SCP_MODULE_TARGET}
+ target_sources(
+     ${SCP_MODULE_TARGET}
+     PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/mod_si0_platform.c"
+-            "${CMAKE_CURRENT_SOURCE_DIR}/src/platform_power_mgmt.c")
++            "${CMAKE_CURRENT_SOURCE_DIR}/src/platform_power_mgmt.c"
++            "${CMAKE_CURRENT_SOURCE_DIR}/src/platform_rse.c")
+ 
+ target_link_libraries(
+     ${SCP_MODULE_TARGET}
+diff --git a/product/automotive-rd/rdaspen/module/si0_platform/include/internal/si0_platform.h b/product/automotive-rd/rdaspen/module/si0_platform/include/internal/si0_platform.h
+index 5a22b5d19..31abcbe70 100644
+--- a/product/automotive-rd/rdaspen/module/si0_platform/include/internal/si0_platform.h
++++ b/product/automotive-rd/rdaspen/module/si0_platform/include/internal/si0_platform.h
+@@ -51,4 +51,40 @@ const void *get_platform_system_power_driver_api(void);
+  */
+ const void *get_platform_scmi_power_down_api(void);
+ 
++/*
++ * RSE communication interface helper functions.
++ */
++
++/*!
++ * \brief Helper function to return platform system transport signal API.
++ *
++ * \param None.
++ *
++ * \return Pointer to the scp platform transport signal API.
++ */
++const void *get_rse_platform_transport_signal_api(void);
++
++/*!
++ * \brief Helper function to notify RSE and wait for response.
++ *
++ * \details Notify RSE that SYSTOP is powered up so it can enable GPC bypass in
++ * the system control block.
++ *
++ * \param None.
++ *
++ * \retval ::FWK_SUCCESS Operation succeeded.
++ * \return One of the standard error codes for implementation-defined errors.
++ */
++int notify_rse_and_wait_for_response(void);
++
++/*!
++ * \brief Helper function to bind to transport and timer module APIs.
++ *
++ * \param config Pointer to the module config data.
++ *
++ * \retval ::FWK_SUCCESS Operation succeeded.
++ * \return One of the standard error codes for implementation-defined errors.
++ */
++int platform_rse_bind(const struct mod_si0_platform_config *config);
++
+ #endif /* SI0_PLATFORM_H */
+diff --git a/product/automotive-rd/rdaspen/module/si0_platform/include/mod_si0_platform.h b/product/automotive-rd/rdaspen/module/si0_platform/include/mod_si0_platform.h
+index 63386cfbd..34598e0a8 100644
+--- a/product/automotive-rd/rdaspen/module/si0_platform/include/mod_si0_platform.h
++++ b/product/automotive-rd/rdaspen/module/si0_platform/include/mod_si0_platform.h
+@@ -18,6 +18,11 @@
+ 
+ #define WARM_RESET_MAX_RETRIES 10
+ 
++/* Bit0 is typically used as "channel free" in SCMI shmem layouts.
++ * TF-A css/scmi side is expecting that bit to be set when the channel is free.
++ */
++#define SCMI_SHMEM_CHAN_STAT_FREE (1U << 0)
++
+ /*!
+  * \addtogroup GroupPLATFORMModule PLATFORM Product Modules
+  * @{
+@@ -37,6 +42,10 @@ enum mod_si0_platform_api_idx {
+     /*! API index for the driver interface of the SYSTEM POWER module */
+     MOD_SI0_PLATFORM_API_IDX_SYSTEM_POWER_DRIVER,
+     /*! Number of exposed interfaces */
++
++    /*! Interface for Transport module */
++    MOD_SCP_PLATFORM_API_IDX_TRANSPORT_SIGNAL,
++
+     MOD_SI0_PLATFORM_API_COUNT
+ };
+ 
+@@ -106,6 +115,18 @@ struct mod_si0_platform_config {
+ 
+     /*! List of isolated CPUs MPID. */
+     struct mod_si0_platform_isolated_cpu_info isolated_cpu_info;
++
++    /*! Timer identifier */
++    fwk_id_t timer_id;
++
++    /*!
++     * Maximum amount of time, in microseconds, to wait for the RSE handshake
++     * event.
++     */
++    uint32_t rse_sync_wait_us;
++
++    /*! Transport channel identifier */
++    fwk_id_t transport_id;
+ };
+ 
+ /*!
+diff --git a/product/automotive-rd/rdaspen/module/si0_platform/src/mod_si0_platform.c b/product/automotive-rd/rdaspen/module/si0_platform/src/mod_si0_platform.c
+index a9f1487d2..0eb12abf0 100644
+--- a/product/automotive-rd/rdaspen/module/si0_platform/src/mod_si0_platform.c
++++ b/product/automotive-rd/rdaspen/module/si0_platform/src/mod_si0_platform.c
+@@ -11,10 +11,13 @@
+ #include "internal/si0_platform.h"
+ #include "platform_core.h"
+ #include "si0_cfgd_power_domain.h"
++#include "si0_cfgd_scmi.h"
+ 
+ #include <mod_power_domain.h>
+ #include <mod_ppu_v1.h>
++#include <mod_scmi.h>
+ #include <mod_si0_platform.h>
++#include <mod_transport.h>
+ 
+ #include <fwk_core.h>
+ #include <fwk_id.h>
+@@ -24,6 +27,13 @@
+ #include <fwk_notification.h>
+ #include <fwk_status.h>
+ 
++#ifdef BUILD_HAS_NOTIFICATION
++static const fwk_id_t mod_pd_notification_id_pre_warmreset =
++    FWK_ID_NOTIFICATION_INIT(
++        FWK_MODULE_IDX_POWER_DOMAIN,
++        MOD_PD_NOTIFICATION_IDX_PRE_WARM_RESET);
++#endif /* BUILD_HAS_NOTIFICATION */
++
+ /* Module context */
+ struct si0_platform_ctx {
+     /* Pointer to the Interrupt Service Routine API of the PPU_V1 module */
+@@ -94,6 +104,12 @@ static int si0_platform_mod_init(
+         FWK_LOG_ERR("[SI0 PLATFORM] NULL config in mod_init");
+         return FWK_E_PARAM;
+     }
++
++    if (!fwk_id_type_is_valid(config->timer_id) ||
++        !fwk_id_type_is_valid(config->transport_id)) {
++        return FWK_E_DATA;
++    }
++
+     status = validate_config_data(config);
+     if (status != FWK_SUCCESS) {
+         FWK_LOG_ERR("[SI0 PLATFORM] Configuration data is invalid");
+@@ -113,6 +129,12 @@ static int si0_platform_bind(fwk_id_t id, unsigned int round)
+         return FWK_SUCCESS;
+     }
+ 
++    /* Bind to modules required for handshaking with RSE */
++    status = platform_rse_bind(si0_platform_ctx.config);
++    if (status != FWK_SUCCESS) {
++        return status;
++    }
++
+     /* Bind to modules required for power management */
+     status = platform_power_mgmt_bind();
+     if (status != FWK_SUCCESS) {
+@@ -159,6 +181,11 @@ static int si0_platform_process_bind_request(
+         status = FWK_SUCCESS;
+         break;
+ 
++    case MOD_SCP_PLATFORM_API_IDX_TRANSPORT_SIGNAL:
++        *api = get_rse_platform_transport_signal_api();
++        status = FWK_SUCCESS;
++        break;
++
+     default:
+         status = FWK_E_PARAM;
+     }
+@@ -185,7 +212,7 @@ static int si0_platform_start(fwk_id_t id)
+ #ifdef BUILD_HAS_NOTIFICATION
+     /* Subscribe to warm reset notifications */
+     status = fwk_notification_subscribe(
+-        mod_pd_notification_id_pre_warm_reset,
++        mod_pd_notification_id_pre_warmreset,
+         FWK_ID_MODULE(FWK_MODULE_IDX_POWER_DOMAIN),
+         id);
+     if (status != FWK_SUCCESS) {
+@@ -267,6 +294,73 @@ static int check_power_off_all_cores(void)
+     }
+     return status;
+ }
++
++static bool scmi_service_is_ap_facing(const struct mod_scmi_service_config *cfg)
++{
++    /* Reset only services whose remote agent is on the AP side */
++    for (size_t i = 0; i < SI0_AP_FACING_SCMI_AGENT_COUNT; i++) {
++        if (cfg->scmi_agent_id == si0_ap_facing_scmi_agents[i]) {
++            return true;
++        }
++    }
++    return false;
++}
++
++static void reset_scmi_service_mailbox(
++    const struct mod_scmi_service_config *svc_cfg)
++{
++    const struct mod_transport_channel_config *chan_cfg =
++        fwk_module_get_data(svc_cfg->transport_id);
++    if (chan_cfg == NULL) {
++        FWK_LOG_ERR("[SI0_PLATFORM] transport channel cfg is NULL");
++        return;
++    }
++
++    if (chan_cfg->out_band_mailbox_address == 0U) {
++        /* Not an out-of-band mailbox service; nothing to reset */
++        return;
++    }
++
++    struct mod_transport_buffer *mbx =
++        (struct mod_transport_buffer *)chan_cfg->out_band_mailbox_address;
++
++    /*
++     * AP is rebooting; force mailbox state to FREE so AP won't observe BUSY
++     * on boot.
++     */
++    mbx->reserved0 = 0;
++    mbx->status = SCMI_SHMEM_CHAN_STAT_FREE;
++    mbx->reserved1 = 0;
++    mbx->flags = 0;
++    mbx->length = 0;
++    mbx->message_header = 0;
++}
++
++static void reset_scmi_mailboxes(void)
++{
++    size_t scmi_service_count;
++    fwk_id_t scmi_module_id = FWK_ID_MODULE(FWK_MODULE_IDX_SCMI);
++
++    fwk_module_get_element_count(scmi_module_id, &scmi_service_count);
++
++    for (unsigned int i = 0; i < scmi_service_count; i++) {
++        fwk_id_t scmi_eid = FWK_ID_ELEMENT(FWK_MODULE_IDX_SCMI, i);
++        const struct mod_scmi_service_config *svc_cfg =
++            fwk_module_get_data(scmi_eid);
++        if (svc_cfg == NULL) {
++            continue;
++        }
++
++        if (!scmi_service_is_ap_facing(svc_cfg)) {
++            continue;
++        }
++        reset_scmi_service_mailbox(svc_cfg);
++    }
++
++    FWK_LOG_INFO(
++        "[SI0_PLATFORM] AP-facing SCMI mailboxes reset for warm reboot");
++}
++
+ static void boot_primary_core(void)
+ {
+     int status;
+@@ -335,6 +429,15 @@ static int si0_platform_process_event(
+             }
+             fwk_assert(status == FWK_SUCCESS);
+         } else {
++            /* Handshake with RSE via dedicated channel (DBCH[2]/FLAG 3) */
++            status = notify_rse_and_wait_for_response();
++            if (status != FWK_SUCCESS) {
++                FWK_LOG_ERR(MOD_NAME "Error! SCP-RSE handshake failed");
++                return FWK_E_PANIC;
++            }
++
++            reset_scmi_mailboxes();
++
+             /*
+              * All the CPU power domain are powered off. Start the process to
+              * power on the first application core to complete the AP reboot
+@@ -342,7 +445,6 @@ static int si0_platform_process_event(
+              */
+             boot_primary_core();
+         }
+-
+         break; /* MOD_SI0_PLATFORM_CHECK_PD_OFF */
+     default:
+         FWK_LOG_WARN(
+@@ -367,7 +469,7 @@ int si0_platform_process_notification(
+     };
+ 
+     fwk_assert(fwk_id_is_type(event->target_id, FWK_ID_TYPE_MODULE));
+-    if (fwk_id_is_equal(event->id, mod_pd_notification_id_pre_warm_reset)) {
++    if (fwk_id_is_equal(event->id, mod_pd_notification_id_pre_warmreset)) {
+         /* Requesting power off of all cores */
+         power_off_all_cores();
+ 
+diff --git a/product/automotive-rd/rdaspen/module/si0_platform/src/platform_rse.c b/product/automotive-rd/rdaspen/module/si0_platform/src/platform_rse.c
+new file mode 100644
+index 000000000..1f7309741
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/si0_platform/src/platform_rse.c
+@@ -0,0 +1,142 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     SCP Platform Support - implements support for communication with RSE.
++ */
++
++#include <internal/si0_platform.h>
++
++#include <mod_si0_platform.h>
++#include <mod_timer.h>
++#include <mod_transport.h>
++
++#include <fwk_id.h>
++#include <fwk_log.h>
++#include <fwk_module.h>
++#include <fwk_status.h>
++
++#include <stdbool.h>
++
++/* Platform RSE context */
++struct platform_rse_ctx {
++    /* Pointer to the module config data */
++    const struct mod_si0_platform_config *config;
++
++    /* Transport API to send/respond to a message */
++    const struct mod_transport_firmware_api *transport_api;
++
++    /* Timer API */
++    const struct mod_timer_api *timer_api;
++
++    /* Flag to indicate that the RSE doorbell has been received */
++    volatile bool rse_doorbell_received;
++};
++
++static struct platform_rse_ctx ctx;
++
++/* Utility function to check if SCP platform has received doorbell from RSE */
++static bool is_rse_doorbell_received(void *unused)
++{
++    (void)unused;
++
++    return ctx.rse_doorbell_received;
++}
++
++/*
++ * Module 'transport' signal interface implementation.
++ */
++static int signal_error(fwk_id_t unused)
++{
++    (void)unused;
++
++    FWK_LOG_ERR(MOD_NAME "Error! Invalid response received from RSE");
++
++    ctx.transport_api->release_transport_channel_lock(ctx.config->transport_id);
++
++    return FWK_SUCCESS;
++}
++
++static int signal_message(fwk_id_t unused)
++{
++    (void)unused;
++
++    FWK_LOG_INFO(MOD_NAME "Received doorbell event from RSE");
++
++    ctx.transport_api->release_transport_channel_lock(ctx.config->transport_id);
++
++    /* Set the flag to indicate that the RSE initialization is complete */
++    ctx.rse_doorbell_received = true;
++
++    return FWK_SUCCESS;
++}
++
++const struct mod_transport_firmware_signal_api
++    platform_rse_transport_signal_api = {
++        .signal_error = signal_error,
++        .signal_message = signal_message,
++    };
++
++/*
++ * Helper function to retrieve the 'transport' module signal API.
++ */
++const void *get_rse_platform_transport_signal_api(void)
++{
++    return &platform_rse_transport_signal_api;
++}
++
++/*
++ * RSE has to be notified that SYSTOP is powered up and so it can enable GPC
++ * bypass in the system control block.
++ */
++int notify_rse_and_wait_for_response(void)
++{
++    int status;
++
++    ctx.rse_doorbell_received = false;
++
++    FWK_LOG_INFO("[SI0 PLATFORM] Notifying RSE and waiting for image load...");
++
++    status = ctx.timer_api->wait(
++        ctx.config->timer_id,
++        ctx.config->rse_sync_wait_us,
++        is_rse_doorbell_received,
++        NULL);
++    if (status != FWK_SUCCESS) {
++        FWK_LOG_ERR(
++            "[SI0 PLATFORM] Error! No response from RSE within %u us",
++            ctx.config->rse_sync_wait_us);
++        return status;
++    }
++
++    FWK_LOG_INFO(
++        "[SI0 PLATFORM] RSE doorbell received, proceeding with warm reset");
++
++    return FWK_SUCCESS;
++}
++
++/*
++ * Bind to timer and transport module to communicate with RSE.
++ */
++int platform_rse_bind(const struct mod_si0_platform_config *config)
++{
++    int status;
++    fwk_id_t timer_api_id;
++    fwk_id_t transport_api_id;
++
++    ctx.config = config;
++
++    timer_api_id = FWK_ID_API(FWK_MODULE_IDX_TIMER, MOD_TIMER_API_IDX_TIMER);
++    status = fwk_module_bind(config->timer_id, timer_api_id, &ctx.timer_api);
++    if (status != FWK_SUCCESS) {
++        return status;
++    }
++
++    transport_api_id =
++        FWK_ID_API(FWK_MODULE_IDX_TRANSPORT, MOD_TRANSPORT_API_IDX_FIRMWARE);
++    return fwk_module_bind(
++        config->transport_id, transport_api_id, &ctx.transport_api);
++}
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c b/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
+index 53559df3f..5e763972d 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
+@@ -33,6 +33,7 @@ struct mod_mhu3_channel_config si02rse_s_dbch_config[] = {
+     /* PBX CH 0, FLAG 2, MBX CH 0, FLAG 2 for SCP P2A RSE */
+     [1] = MOD_MHU3_INIT_DBCH(0, 2, 0, 2),
+ #endif
++    [2] = MOD_MHU3_INIT_DBCH(0, 3, 0, 3),
+ };
+ 
+ /* SI0<->AP Secure MHUv3 doorbell channel configuration */
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_si0_platform.c b/product/automotive-rd/rdaspen/si0_ramfw/config_si0_platform.c
+index ffee6671a..96b2c379c 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_si0_platform.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_si0_platform.c
+@@ -16,10 +16,17 @@
+ #include <fwk_module.h>
+ #include <fwk_module_idx.h>
+ 
++#define RSE_SYNC_WAIT_TIMEOUT_US (800 * 1000)
++
+ struct mod_si0_platform_config system_config = {
+     .primary_cpu_mpid = 0,
+     .isolated_cpu_info = { .isolated_cpu_mpid_list = NULL,
+-                           .isolated_cpu_count = 0 }
++                           .isolated_cpu_count = 0 },
++    .timer_id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TIMER, 0),
++    .rse_sync_wait_us = RSE_SYNC_WAIT_TIMEOUT_US,
++    .transport_id = FWK_ID_ELEMENT_INIT(
++        FWK_MODULE_IDX_TRANSPORT,
++        SI0_CFGD_MOD_TRANSPORT_EIDX_RSE_WARM_SYNC),
+ };
+ 
+ struct fwk_module_config config_si0_platform = {
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c b/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
+index 6d6fbfa8e..0dbe2d3d3 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
+@@ -453,9 +453,34 @@ static const struct fwk_element element_table[]  = {
+                 MOD_FCH_POLLED_API_IDX_TRANSPORT),
+         }),
+     },
+-
+ #endif
+ 
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_RSE_WARM_SYNC] = {
++        .name = "SI0_RSE_WARM_SYNC",
++        .data = &((
++            struct mod_transport_channel_config) {
++                .transport_type = MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_NONE,
++                .policies = MOD_TRANSPORT_POLICY_NONE,
++                .channel_type = MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER,
++
++                /* Use DBCH index 2: PBX FLAG 3 / MBX FLAG 3 */
++                .driver_id =
++                    FWK_ID_SUB_ELEMENT_INIT(
++                        FWK_MODULE_IDX_MHU3,
++                        SI0_CFGD_MOD_MHU3_EIDX_SI0_RSE,
++                        2),
++                .driver_api_id =
++                    FWK_ID_API_INIT(
++                        FWK_MODULE_IDX_MHU3,
++                        MOD_MHU3_API_IDX_TRANSPORT_DRIVER),
++
++                .signal_api_id =
++                    FWK_ID_API_INIT(
++                        FWK_MODULE_IDX_SI0_PLATFORM,
++                        MOD_SCP_PLATFORM_API_IDX_TRANSPORT_SIGNAL),
++        }),
++    },
++
+     [SI0_CFGD_MOD_TRANSPORT_EIDX_COUNT] = { 0 },
+ };
+ 
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h
+index 0d04071e5..2b8e29fd3 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h
+@@ -21,6 +21,19 @@ enum si0_scmi_agent_idx {
+     SI0_SCMI_AGENT_IDX_COUNT,
+ };
+ 
++/* AP-facing SCMI agents (reset on AP warm reboot)
++ * NOTE: Any new AP-related SCMI agent must be added to this list for warm
++ * reset to work correctly.
++ */
++static const enum si0_scmi_agent_idx si0_ap_facing_scmi_agents[] = {
++    SI0_SCMI_AGENT_IDX_PSCI,
++    SI0_SCMI_AGENT_IDX_PFDI_MONITOR,
++    SI0_SCMI_AGENT_IDX_OSPM,
++};
++
++#define SI0_AP_FACING_SCMI_AGENT_COUNT \
++    (sizeof(si0_ap_facing_scmi_agents) / sizeof(si0_ap_facing_scmi_agents[0]))
++
+ /* Module 'scmi' element indexes (SCMI services supported) */
+ enum si0_cfgd_mod_scmi_element_idx {
+     SI0_CFGD_MOD_SCMI_EIDX_RSE,
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h
+index 94558e3b4..c8f4da533 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h
+@@ -60,6 +60,7 @@ enum scp_cfgd_mod_transport_element_idx {
+     SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER3_LEVEL_GET,
+     SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_PERF_FCH_CLUSTER3_LIMIT_GET,
+ #endif
++    SI0_CFGD_MOD_TRANSPORT_EIDX_RSE_WARM_SYNC,
+     SI0_CFGD_MOD_TRANSPORT_EIDX_COUNT,
+ };
+ 
+-- 
+2.34.1
+
