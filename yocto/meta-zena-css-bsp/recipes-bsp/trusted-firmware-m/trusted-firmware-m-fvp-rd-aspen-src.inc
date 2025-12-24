@@ -112,6 +112,8 @@ SRC_URI:append = " \
     file://0051-test-Generate-test-images-for-FWU-tests.patch \
     file://0052-plat-css-aspen-Workaround-ESRT-construction.patch \
     file://0053-plat-css-aspen-Increase-resource-sizes-for-ACS-tests.patch \
+    file://0054-rse-css-aspen-Add-changes-for-runtime-loading-of-AP-.patch \
+    file://0055-rse-css-aspen-Add-changes-to-inform-SCP-that-AP-BL2-.patch \
 "
 
 # cSpell:enable
