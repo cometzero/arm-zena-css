@@ -70,6 +70,8 @@ SRC_URI:append = " \
     file://0037-fix-rdaspen-workaround-data-write-issue-with-mmu-cac.patch \
     file://0038-refac-rdaspen-ras-remove-mhu-sync.patch \
     file://0039-feat-rdaspen-add-support-for-AP-GIC-multiview.patch \
+    file://0040-feat-rdaspen-Add-AP-standalone-reset-support.patch \
+    file://0041-fix-psci-Fix-GIC-bring-up-order-for-graceful-reset.patch \
 "
 # cSpell:enable
 
