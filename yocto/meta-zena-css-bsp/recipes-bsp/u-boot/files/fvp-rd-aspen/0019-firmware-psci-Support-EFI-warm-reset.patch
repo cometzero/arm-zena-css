@@ -1,0 +1,33 @@
+From 6f21e33d7fa41be44ad548c991d7dfff48f489d2 Mon Sep 17 00:00:00 2001
+From: Athul P Satheesan <athul.ps@arm.com>
+Date: Tue, 12 Aug 2025 14:52:27 +0530
+Subject: [PATCH] firmware: psci: Support EFI warm reset
+
+Use the reset2_supported data variable to perform a warm reset inside
+efi_reset_system, so long as RESET2 is supported (as detected during
+probe).
+
+Upstream-Status: Pending
+Signed-off-by: Athul P Satheesan <athul.ps@arm.com>
+---
+ drivers/firmware/psci.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/firmware/psci.c b/drivers/firmware/psci.c
+index f9aa423ddfd..617b0bfa7c1 100644
+--- a/drivers/firmware/psci.c
++++ b/drivers/firmware/psci.c
+@@ -261,7 +261,9 @@ void __efi_runtime EFIAPI efi_reset_system(enum efi_reset_type reset_type,
+ 					   unsigned long data_size,
+ 					   void *reset_data)
+ {
+-	if (reset_type == EFI_RESET_COLD ||
++	if (reset_type == EFI_RESET_WARM && reset2_supported) {
++		invoke_psci_fn(PSCI_FN_NATIVE(1_1, SYSTEM_RESET2), 0, 0, 0);
++	} else if (reset_type == EFI_RESET_COLD ||
+ 	    reset_type == EFI_RESET_WARM ||
+ 	    reset_type == EFI_RESET_PLATFORM_SPECIFIC) {
+ 		invoke_psci_fn(PSCI_0_2_FN_SYSTEM_RESET, 0, 0, 0);
+-- 
+2.34.1
+

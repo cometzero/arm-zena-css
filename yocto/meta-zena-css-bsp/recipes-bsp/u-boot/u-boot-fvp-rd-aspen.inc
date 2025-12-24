@@ -29,6 +29,8 @@ SRC_URI:append:fvp-rd-aspen = " \
         file://0015-fwu_arm_psa-Add-ESRT-support.patch \
         file://0016-arm-virtio_rng-Workaround-extra-random-bytes.patch \
         file://0017-arm-rd-aspen-Enable-Safety-Island-CL1-support-in-FWU.patch \
+        file://0018-firmware-psci-Move-RESET2-detection-to-probe.patch \
+        file://0019-firmware-psci-Support-EFI-warm-reset.patch \
         file://boot.cmd \
         file://rd-aspen.cfg \
         file://rd-aspen-${RD_ASPEN_VARIANT}-extra.cfg \
