@@ -15,10 +15,10 @@ class APDSUClusterTest(OERuntimeTestCase):
         self.console_name = self.target.DEFAULT_CONSOLE
         self.hostname = r'[\w\-]+'  # Generalized hostname pattern
         self.max_cluster_count = int(
-            self.td.get('RD_ASPEN_PC_CLUSTER_COUNT_MAX'))
+            self.td.get('PC_CLUSTER_COUNT_MAX'))
         self.max_cpus_per_cluster = int(self.td.get(
-            'RD_ASPEN_PC_CPUS_PER_CLUSTER_MAX'))
-        self.pc_cpus_count = int(self.td.get('RD_ASPEN_PC_CPUS_COUNT'))
+            'PC_CPUS_PER_CLUSTER_MAX'))
+        self.pc_cpus_count = int(self.td.get('PC_CPUS_COUNT'))
         self.num_dsu_cluster = int((self.pc_cpus_count +
                                    self.max_cpus_per_cluster - 1) /
                                    self.max_cpus_per_cluster)

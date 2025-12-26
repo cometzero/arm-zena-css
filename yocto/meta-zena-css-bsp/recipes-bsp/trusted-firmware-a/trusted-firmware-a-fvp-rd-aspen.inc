@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2024-2026 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2024-2025 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -91,7 +91,7 @@ TFA_EINJ                    ?= "1"
 TFA_LOG_LEVEL               ?= "40"
 
 EXTRA_OEMAKE:append = " \
-    PLATFORM_CORE_COUNT=${RD_ASPEN_PC_CPUS_COUNT} \
+    PLATFORM_CORE_COUNT=${PC_CPUS_COUNT} \
     BL32=${RECIPE_SYSROOT}/${nonarch_base_libdir}/firmware/tee-pager_v2.bin \
     MEASURED_BOOT=1 \
     TRUSTED_BOARD_BOOT=1 \

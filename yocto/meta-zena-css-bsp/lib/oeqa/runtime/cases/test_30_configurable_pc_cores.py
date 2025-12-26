@@ -15,7 +15,7 @@ class ConfiguredPCCPUSTest(OERuntimeTestCase):
         self.timeout = int(self.td.get('TEST_FVP_LINUX_BOOT_TIMEOUT') or 900)
         self.console_name = self.target.DEFAULT_CONSOLE
         self.hostname = r'[\w\-]+'  # Generalized hostname pattern
-        self.pc_cpus_count = int(self.td.get('RD_ASPEN_PC_CPUS_COUNT'))
+        self.pc_cpus_count = int(self.td.get('PC_CPUS_COUNT'))
 
     def test_configured_pc_cpus_in_tf_a(self):
         self.target.expect(

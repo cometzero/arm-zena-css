@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2024-2026 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2024-2025 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -90,6 +90,6 @@ DEPENDS += "gcc-aarch64-none-elf-native"
 EXTRA_OECMAKE += " \
     -D SCP_ENABLE_DEBUGGER=1 \
     -D SCP_ENABLE_SCMI_PFDI_MONITOR="${PFDI_SUPPORT}" \
-    -D SCP_PC_CONFIGURED_CORES_COUNT=${RD_ASPEN_PC_CPUS_COUNT} \
+    -D SCP_PC_CONFIGURED_CORES_COUNT=${PC_CPUS_COUNT} \
     -D SCP_PFDI_ONLINE_TIMEOUT_US=100000UL \
 "

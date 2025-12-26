@@ -10,7 +10,7 @@ header:
   includes:
     - yocto/kas/secure-sign.yml
 env:
-  RD_ASPEN_PC_CPUS_COUNT:
+  PC_CPUS_COUNT:
 
 defaults:
   repos:
