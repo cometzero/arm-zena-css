@@ -194,6 +194,7 @@ ramfw
 rdaspen
 RDEPENDS
 realpath
+regs
 requireinclude
 requirenotfound
 rootfs

@@ -114,6 +114,7 @@ SRC_URI:append = " \
     file://0053-plat-css-aspen-Increase-resource-sizes-for-ACS-tests.patch \
     file://0054-rse-css-aspen-Add-changes-for-runtime-loading-of-AP-.patch \
     file://0055-rse-css-aspen-Add-changes-to-inform-SCP-that-AP-BL2-.patch \
+    file://0056-DMA-ICS-Remove-INITSVTOR0-programming-command.patch \
 "
 
 # cSpell:enable

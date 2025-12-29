@@ -10,7 +10,7 @@ LIC_FILES_CHKSUM = "file://license_terms/license_agreement.txt;md5=1a33828e132ba
                     file://license_terms/third_party_licenses/third_party_licenses.txt;md5=54d19c34236f1021eddf6c7e15d92c7f \
                     file://license_terms/third_party_licenses/arm_license_management_utilities/third_party_licenses.txt;md5=25c38921c5071644ed088288e5bd9b8e"
 
-FVP_BUILD_NUMBER ?= "0.0.10158"
+FVP_BUILD_NUMBER ?= "0.0.10165"
 PV = "${FVP_BUILD_NUMBER}"
 
 MODEL = "RD-Aspen"
@@ -29,11 +29,11 @@ ASPEN_FVP_PATH ?= ""
 # nooelint: oelint.vars.downloadfilename
 SRC_URI = "${ARTIFACTORY_URL}/${MODEL_CODE}_${PV_URL}_${FVP_ARCH}.tgz;user=${ARTIFACTORY_USER};pswd=${ARTIFACTORY_KEY};subdir=${BP};name=${BUILD_ARCH}"
 SRC_URI[aarch64.sha256sum] = "${@oe.utils.conditional('RD_ASPEN_VARIANT', 'cfg2', \
-    'cc1846b944d7891eb52f84b5f4c301770c49a8f37bd8a8294f033b711b4a21f0', \
-    'a306815efeb12201567742d35206c663e10c9884aad7931d561c96e5894c620f', d)}"
+    'ced7034fb08954dbd189ce6b1790a447d3b2be901f1d882db24d8a4c9285dae0', \
+    '2e622a82056db20944b75f2bd4f7b1cd1999a169b7bff21d4e10996854e5ed5a', d)}"
 SRC_URI[x86_64.sha256sum] = "${@oe.utils.conditional('RD_ASPEN_VARIANT', 'cfg2', \
-    '6babf24d0e90fc9425e4fa756c59ceff60b55e1cc0b9a947b571825888aa4b1e', \
-    '389e6822ef8b733e6edb54d599e31f4f855eeb87cab5bc57ea22a21ce3d97449', d)}"
+    '3f4856de77362af5635e7bf99ff225fa3c48d7495992a4bf3a42739f69cf9385', \
+    '150fb12fb480244259dd4b87370b42188e229f5eb97e1f5b22a4110434e63b27', d)}"
 
 # Mark no COMPATIBLE_HOST for the target, so that FVP related recipes can't be
 # run inside the FVP.
