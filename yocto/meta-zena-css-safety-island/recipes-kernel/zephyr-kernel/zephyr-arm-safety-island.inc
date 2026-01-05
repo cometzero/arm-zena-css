@@ -1,0 +1,23 @@
+#
+# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+
+FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
+
+# /* cSpell:disable */
+SRC_URI_ZEPHYR_EXTRA_PATCHES ?= "\
+    file://zephyr/0001-soc-fvp_aemv8r-Flash-mpu-region-can-t-be-set-in-case.patch;patchdir=zephyr \
+    "
+# /* cSpell:enable */
+
+SRC_URI += "${SRC_URI_ZEPHYR_EXTRA_PATCHES}"
+
+LIC_FILES_CHKSUM = "file://zephyr/LICENSE;md5=fa818a259cbed7ce8bc2a22d35a464fc"
+
+ZEPHYR_SAFETY_ISLAND_MODULE = "${ARM_AUTO_SOLUTIONS_REPO_DIRECTORY}/components/safety_island/zephyr/src"
+ZEPHYR_MODULES:append = "${ZEPHYR_SAFETY_ISLAND_MODULE}\;"
+do_configure[file-checksums] += "${ZEPHYR_SAFETY_ISLAND_MODULE}:True"
+
+EXTRA_OECMAKE:append = " -DBOARD_ROOT=${ZEPHYR_SAFETY_ISLAND_MODULE}"

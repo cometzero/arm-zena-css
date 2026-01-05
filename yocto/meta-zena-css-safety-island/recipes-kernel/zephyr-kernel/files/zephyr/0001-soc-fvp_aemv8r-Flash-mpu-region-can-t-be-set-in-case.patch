@@ -1,0 +1,39 @@
+From bb899cb2db34face3b5cd523142c6440889164d4 Mon Sep 17 00:00:00 2001
+From: Divin Raj <divin.raj@arm.com>
+Date: Thu, 4 Sep 2025 19:33:42 +0100
+Subject: [PATCH] soc: fvp_aemv8r: Flash mpu region can't be set in case of no
+ flash
+
+Some platforms have not flash memory. The flash mpu region cannot
+be created in case CONFIG_FLASH_SIZE is zero.
+
+Upstream-Status: Backport [main:f00aeb4b7bb4766e1c8c791907b79aafc31d858f]
+
+Signed-off-by: Yanqin Wei <yanqin.wei@arm.com>
+Signed-off-by: Divin Raj <divin.raj@arm.com>
+---
+ soc/arm/fvp_aemv8r/aarch64/arm_mpu_regions.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/soc/arm/fvp_aemv8r/aarch64/arm_mpu_regions.c b/soc/arm/fvp_aemv8r/aarch64/arm_mpu_regions.c
+index a36f53d4193..96857b2526b 100644
+--- a/soc/arm/fvp_aemv8r/aarch64/arm_mpu_regions.c
++++ b/soc/arm/fvp_aemv8r/aarch64/arm_mpu_regions.c
+@@ -11,12 +11,14 @@
+ 
+ static const struct arm_mpu_region mpu_regions[] = {
+ 	/* Region 0 */
++#if CONFIG_FLASH_SIZE
+ 	MPU_REGION_ENTRY("FLASH_0",
+ 			 CONFIG_FLASH_BASE_ADDRESS,
+ 			 CONFIG_FLASH_BASE_ADDRESS +
+ 			 KB(CONFIG_FLASH_SIZE),
+ 			 REGION_FLASH_ATTR),
+ 
++#endif
+ 	/* Region 1 zephyr text */
+ 	MPU_REGION_ENTRY("SRAM_0",
+ 			 (uintptr_t)__text_region_start,
+-- 
+2.34.1
+
