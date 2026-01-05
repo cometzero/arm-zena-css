@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2024-2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2024-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -70,6 +70,7 @@ SRC_URI:append = " \
     file://0037-feat-rdaspen-add-support-for-AP-GIC-multiview.patch \
     file://0038-feat-rdaspen-Add-AP-standalone-reset-support.patch \
     file://0039-fix-psci-Fix-GIC-bring-up-order-for-graceful-reset.patch \
+    file://0040-fix-rdaspen-Initialize-BL31-runtime-console.patch \
 "
 # cSpell:enable
 
