@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2024-2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2024-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -66,6 +66,7 @@ SRC_URI:append = " \
     file://0048-prod-rdaspen-Add-unit-tests-for-AP-standalore-reset.patch \
     file://0049-mod-scmi-perf-Limit-fast-channel-process-events-to-a.patch \
     file://0050-mod-scmi_system_power-fix-const-correctness-of-state.patch \
+    file://0051-prod-rdaspen-Assign-AP-RAS-FFH-SPI-to-GIC-view-1.patch \
 "
 # cSpell:enable
 

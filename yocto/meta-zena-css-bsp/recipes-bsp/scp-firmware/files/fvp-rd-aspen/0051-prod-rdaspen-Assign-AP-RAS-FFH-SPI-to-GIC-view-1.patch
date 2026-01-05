@@ -1,0 +1,47 @@
+From 295d744f61f3902ea2ef94eee43c56a86c09d777 Mon Sep 17 00:00:00 2001
+From: Michael Zhao <michael.zhao2@arm.com>
+Date: Mon, 5 Jan 2026 10:09:01 +0000
+Subject: [PATCH] prod/rdaspen: Assign AP RAS FFH SPI to GIC view 1
+
+On AP side, the SPI #89 is used for notifying Linux about CPU RAS event
+in the firmware first handling (FFH) mode.
+
+After enabling the GIC multiview, the SPI need to be assigned to view 1.
+
+Upstream-Status: Pending
+Signed-off-by: Michael Zhao <michael.zhao2@arm.com>
+---
+ .../automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+index ae961a676..2c449248b 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -14,6 +14,7 @@
+ #define AP_NS_TIMER_IRQ         81
+ #define AP_NS_WDOG_IRQ          82
+ #define AP_NS_UART_IRQ          84
++#define AP_RAS_FFH_NOTIFY_IRQ   89
+ #define AP_MHU3_AP2SI0_NS_IRQ   144
+ #define AP_MHU3_SI02AP_NS_IRQ   145
+ #define AP_CLUSTER0_DSU_PMU_IRQ 248
+@@ -87,6 +88,7 @@ static const struct mod_gicx00_multiview_spi_map ap_spi_map[] = {
+     { AP_NS_TIMER_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { AP_NS_WDOG_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { AP_NS_UART_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { AP_RAS_FFH_NOTIFY_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { AP_MHU3_AP2SI0_NS_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { AP_MHU3_SI02AP_NS_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { AP_CLUSTER0_DSU_PMU_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+-- 
+2.34.1
+
