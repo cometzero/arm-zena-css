@@ -1,0 +1,85 @@
+From fd6f4e04909dec5b3c54bcac2ea6e873d4e6aec5 Mon Sep 17 00:00:00 2001
+From: Ahmed Tiba <ahmed.tiba@arm.com>
+Date: Tue, 25 Nov 2025 12:18:19 +0000
+Subject: [PATCH] fix(rdaspen/ras): Mark CPER affinity level valid
+
+Raise EFI_ARM_PROC_ERROR_AFFINITY_LEVEL_VALID in CpuInfo.ValidationBit
+so the AffinityLevel field we populate in the CPER CPU record is treated
+as valid. This lets downstream RAS tooling see which affinity reported
+the error instead of discarding the value.
+
+Upstream-Status: Pending
+
+Signed-off-by: Ahmed Tiba <ahmed.tiba@arm.com>
+Signed-off-by: Meet Patel <meet.patel2@arm.com>
+---
+ .../automotive_rd/platform/common/cper.c      | 38 ++++++++++++++++---
+ 1 file changed, 33 insertions(+), 5 deletions(-)
+
+diff --git a/plat/arm/board/automotive_rd/platform/common/cper.c b/plat/arm/board/automotive_rd/platform/common/cper.c
+index 5489bbf0d..5b875d1ce 100644
+--- a/plat/arm/board/automotive_rd/platform/common/cper.c
++++ b/plat/arm/board/automotive_rd/platform/common/cper.c
+@@ -1,5 +1,5 @@
+ /*
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -14,6 +14,26 @@
+ #include <lib/extensions/ras.h>
+ #include <rdaspen_ras.h>
+ 
++static uint8_t cper_cpu_affinity_value(u_register_t mpidr)
++{
++	/*
++	 * Match plat_arm_calc_core_pos() semantics: if MT bit is clear,
++	 * treat MPIDR as if it encoded thread affinity so the returned
++	 * value maps CPUs consistently regardless of threading support.
++	 */
++	if ((mpidr & MPIDR_MT_MASK) == 0U)
++		mpidr <<= MPIDR_AFFINITY_BITS;
++
++	if (MPIDR_AFFLVL3_VAL(mpidr) != 0U)
++		return (uint8_t)MPIDR_AFFLVL3_VAL(mpidr);
++	if (MPIDR_AFFLVL2_VAL(mpidr) != 0U)
++		return (uint8_t)MPIDR_AFFLVL2_VAL(mpidr);
++	if (MPIDR_AFFLVL1_VAL(mpidr) != 0U)
++		return (uint8_t)MPIDR_AFFLVL1_VAL(mpidr);
++
++	return (uint8_t)MPIDR_AFFLVL0_VAL(mpidr);
++}
++
+ /* Convert ERXSTATUS_EL1 bits to CPER severity */
+ static inline uint32_t esb_severity_from_erx(uint64_t err_status)
+ {
+@@ -288,13 +308,21 @@ size_t cper_write_cpu_record(void *buf, size_t buf_size)
+ 	memset(sec, 0, section_size);
+ 
+ 	/*  ARM Processor Error Section */
+-	sec->CpuInfo.ValidationBit = (EFI_ARM_PROC_ERROR_MPIDR_VALID |
+-				      EFI_ARM_PROC_ERROR_RUNNING_STATE_VALID);
++	u_register_t mpidr = read_mpidr_el1();
++
++	sec->CpuInfo.ValidationBit =
++		(EFI_ARM_PROC_ERROR_MPIDR_VALID |
++		 EFI_ARM_PROC_ERROR_AFFINITY_LEVEL_VALID |
++		 EFI_ARM_PROC_ERROR_RUNNING_STATE_VALID);
+ 	sec->CpuInfo.ErrInfoNum = CPU_ERR_INFO_NUM;
+ 	sec->CpuInfo.ContextInfoNum = CPU_CONTEXT_INFO_NUM;
+ 	sec->CpuInfo.SectionLength = section_size;
+-	sec->CpuInfo.AffinityLevel = 0;
+-	sec->CpuInfo.MPIDR_EL1 = read_mpidr_el1();
++	/*
++	 * Provide the affinity value of the highest populated level so rasdaemon
++	 * can distinguish which PE reported the error and isolate that CPU.
++	 */
++	sec->CpuInfo.AffinityLevel = cper_cpu_affinity_value(mpidr);
++	sec->CpuInfo.MPIDR_EL1 = mpidr;
+ 	sec->CpuInfo.MIDR_EL1 = read_midr_el1();
+ 	sec->CpuInfo.RunState = 1;
+ 	sec->CpuInfo.PsciState = 0;
+-- 
+2.34.1
+

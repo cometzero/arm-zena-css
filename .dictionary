@@ -185,6 +185,7 @@ OPTEEMACHINE
 opteesp
 orsource
 OSINDICATIONS
+PACKAGECONFIG
 patchdir
 PCCPUS
 pclk
@@ -213,6 +214,7 @@ pyhsslms
 pyyaml
 qcbor
 ramfw
+rasdaemon
 rdaspen
 RDEPENDS
 realpath
@@ -263,6 +265,7 @@ TFTF
 THISDIR
 toctree
 TOPDIR
+tracefs
 TSTEE
 ttygif
 uart

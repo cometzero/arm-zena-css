@@ -31,6 +31,7 @@ check-layers:
           ${KAS_WORK_DIR}/layers/meta-zephyr/meta-zephyr-core \
           ${KAS_WORK_DIR}/layers/poky/meta \
           ${KAS_WORK_DIR}/layers/poky/meta-poky \
+          ${KAS_WORK_DIR}/layers/meta-openembedded/meta-perl \
         --no-auto-dependency
       "
   parallel:
