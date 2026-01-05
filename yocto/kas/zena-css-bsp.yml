@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2024-2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2024-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -15,6 +15,7 @@ repos:
   arm-zena-css:
     layers:
       yocto/meta-zena-css-bsp:
+      yocto/meta-zena-css-safety-island:
 
   meta-arm:
     url: https://git.yoctoproject.org/meta-arm
@@ -176,6 +177,13 @@ repos:
   meta-clang:
     url: https://github.com/kraj/meta-clang
     path: layers/meta-clang
+
+  meta-zephyr:
+    url: https://git.yoctoproject.org/meta-zephyr
+    path: layers/meta-zephyr
+    layers:
+      meta-zephyr-core:
+
 # cSpell:enable
 
 env:

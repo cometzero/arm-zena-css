@@ -1,10 +1,11 @@
-# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
 aarch
 addpylib
 addtask
+AEMV
 ahci
 AMBA
 APDSU
@@ -25,6 +26,7 @@ BBLAYERS
 bbnote
 BBPATH
 bbsr
+behaviour
 BINDIR
 bitbake
 Bkup
@@ -56,6 +58,7 @@ cpuidle
 CPUS
 csslintrc
 Dangerfile
+DBOARD
 defconfig
 deltask
 DEPLOYDIR
@@ -64,16 +67,19 @@ destsuffix
 devel
 Devicetree
 diskmon
+DISTROOVERRIDES
 distros
 dosfstools
 downloadfilename
 dtschema
+dtsi
 DUEFI
 EFIDEBUG
 efitools
 EINJ
 elif
 EMMC
+endchoice
 erxctlr
 esac
 ESRT
@@ -93,6 +99,8 @@ fvpboot
 fwts
 genericarm
 genimage
+GICD
+GICR
 gicv
 gitsm
 googleanalytics
@@ -100,6 +108,7 @@ GRETREG
 GUIDS
 hdimage
 headercheck
+helloworld
 heredocs
 homepageping
 hostbridge
@@ -114,6 +123,7 @@ IMGTYPE
 inappropriatemsg
 includedir
 includenotfound
+IRQS
 isdir
 isfile
 jsonschema
@@ -143,6 +153,7 @@ mbedcrypto
 MBEDTLS
 mcuboot
 MDATA
+mmio
 modsign
 mtools
 multilineident
@@ -170,6 +181,7 @@ orsource
 OSINDICATIONS
 patchdir
 PCCPUS
+pclk
 periph
 PFDI
 pipefail
@@ -219,6 +231,7 @@ setenv
 setuptools
 shellcheck
 shutil
+socs
 sourceparams
 sphinxcontrib
 SPMD
@@ -243,6 +256,7 @@ TOPDIR
 TSTEE
 ttygif
 uart
+uartclk
 UBOOT
 uefi
 unauth
@@ -256,7 +270,9 @@ virtio
 virtiorng
 visualisation
 VMADDRWIDTH
+VMPIDR
 walnascar
 XAUTHORITY
 yocto
 Zena
+zephyrcore

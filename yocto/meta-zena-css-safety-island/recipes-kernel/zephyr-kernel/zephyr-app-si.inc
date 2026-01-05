@@ -5,6 +5,7 @@
 # SPDX-License-Identifier: MIT
 
 inherit pv-tracker
+inherit features_check
 
 ZEPHYR_APP ??= "helloworld"
 
@@ -21,3 +22,6 @@ require recipes-kernel/zephyr-kernel/zephyr-${ZEPHYR_APP}.bb
 include ${ZEPHYR_INC_FILE}
 
 PACKAGES += "${PN}-${ZEPHYR_APP}"
+
+# Only allow building these recipes when zephyr is enabled in the distro
+REQUIRED_DISTRO_FEATURES = "zephyr"
