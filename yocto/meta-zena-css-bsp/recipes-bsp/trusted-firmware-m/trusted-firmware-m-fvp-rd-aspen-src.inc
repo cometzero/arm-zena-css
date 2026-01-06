@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -110,6 +110,7 @@ SRC_URI:append = " \
     file://0049-rse-css-aspen-Add-changes-for-runtime-loading-of-AP-.patch \
     file://0050-rse-css-aspen-Add-changes-to-inform-SCP-that-AP-BL2-.patch \
     file://0051-DMA-ICS-Remove-INITSVTOR0-programming-command.patch \
+    file://0052-rse-Keep-the-KMU-IAK-seed-slot-unlocked.patch \
 "
 
 # cSpell:enable

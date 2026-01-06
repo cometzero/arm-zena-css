@@ -1,0 +1,35 @@
+From 5d3ac350e9d187410e33316fda3de62a530b502f Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Tue, 6 Jan 2026 10:59:41 +0000
+Subject: [PATCH] rse: Keep the KMU IAK seed slot unlocked
+
+The ROM now locks the IAK so we can not read its bytes at runtime.
+This causes the Initial Attestation functionality to fail. Leave
+the KMU IAK seed slot unlocked until this is fixed.
+
+Upstream-Status: Inappropriate [Temporary workaround]
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ platform/ext/target/arm/rse/common/bl1/rse_kmu_keys.c | 6 ------
+ 1 file changed, 6 deletions(-)
+
+diff --git a/platform/ext/target/arm/rse/common/bl1/rse_kmu_keys.c b/platform/ext/target/arm/rse/common/bl1/rse_kmu_keys.c
+index 816c67d0a..1d7e1dadc 100644
+--- a/platform/ext/target/arm/rse/common/bl1/rse_kmu_keys.c
++++ b/platform/ext/target/arm/rse/common/bl1/rse_kmu_keys.c
+@@ -419,12 +419,6 @@ enum tfm_plat_err_t rse_setup_iak_seed(uint32_t *huk_buf, size_t huk_size)
+         return plat_err;
+     }
+ 
+-    /* TODO: Should be removed once setup_key properly locks KMU slots */
+-    kmu_err = kmu_set_key_locked(&KMU_DEV_S, RSE_KMU_SLOT_IAK_SEED);
+-    if (kmu_err != KMU_ERROR_NONE) {
+-        return (enum tfm_plat_err_t) kmu_err;
+-    }
+-
+     return TFM_PLAT_ERR_SUCCESS;
+ }
+ 
+-- 
+2.34.1
+
