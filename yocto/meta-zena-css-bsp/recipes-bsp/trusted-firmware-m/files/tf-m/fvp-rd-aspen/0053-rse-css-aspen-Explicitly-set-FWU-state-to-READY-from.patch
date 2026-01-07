@@ -1,0 +1,78 @@
+From f793d42826a15a148080ad0cd3fd7b6f7878431b Mon Sep 17 00:00:00 2001
+From: David Hu <david.hu2@arm.com>
+Date: Wed, 7 Jan 2026 17:41:35 +0000
+Subject: [PATCH] rse:css-aspen: Explicitly set FWU state to READY from UPDATED
+
+In RSE-based FWU process, Update Client in Application Processor accepts
+new images when the UEFI firmware hands over the system to OS. Update
+Client doesn't have a chance to clean UPDATE state to READY.
+
+When the system reboots, the component state stays in UPDATED. RSE
+bootloaders shall explicitly set component state to READY when the
+current state is UPDATED, which is a volatile state. Otherwise, Update
+Client will be misled that the FWU process hasn't completed yet,
+according to this UPDATED state.
+
+Update CSS-Aspen RSE BL1_2 and BL2 to switch UPDATED state to READY
+state for all components.
+
+Upstream-Status: Pending
+
+Signed-off-by: David Hu <david.hu2@arm.com>
+---
+ .../automotive_rd/css-aspen/fwu/fwu_hal_bl1_2.c  | 16 ++++++++++++----
+ .../automotive_rd/css-aspen/fwu/fwu_hal_bl2.c    |  3 +++
+ 2 files changed, 15 insertions(+), 4 deletions(-)
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu/fwu_hal_bl1_2.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu/fwu_hal_bl1_2.c
+index 8cd13ded3..02062b788 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu/fwu_hal_bl1_2.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu/fwu_hal_bl1_2.c
+@@ -19,18 +19,26 @@ uint32_t bl1_2_select_image(void)
+ {
+     struct fwu_private_metadata private_metadata = {0};
+     psa_status_t status;
++    bool is_transition = false;
+ 
+     status = fwu_private_metadata_read(&private_metadata);
+     if (status != PSA_SUCCESS) {
+         FIH_PANIC;
+     }
+ 
+-    /*
+-     * Transition TF-M BL2 to PSA_FWU_TRIAL
+-     * only if the current state is PSA_FWU_STAGED
+-     */
+     if (private_metadata.fwu_image_state[FWU_COMPONENT_INDEX_BL2] == PSA_FWU_STAGED) {
++        /*
++         * Transition TF-M BL2 to PSA_FWU_TRIAL
++         * only if the current state is PSA_FWU_STAGED
++         */
+         private_metadata.fwu_image_state[FWU_COMPONENT_INDEX_BL2] = PSA_FWU_TRIAL;
++        is_transition = true;
++    } else if (private_metadata.fwu_image_state[FWU_COMPONENT_INDEX_BL2] == PSA_FWU_UPDATED) {
++        private_metadata.fwu_image_state[FWU_COMPONENT_INDEX_BL2] = PSA_FWU_READY;
++        is_transition = true;
++    }
++
++    if (is_transition) {
+         status = fwu_private_metadata_write(&private_metadata);
+         if (status != PSA_SUCCESS) {
+             FIH_PANIC;
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu/fwu_hal_bl2.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu/fwu_hal_bl2.c
+index 0355d3e95..e1ccb3699 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu/fwu_hal_bl2.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/fwu/fwu_hal_bl2.c
+@@ -45,6 +45,9 @@ int32_t fwu_hal_bl2_update_state_and_flashmap(void)
+              */
+             private_metadata.fwu_image_state[component] = PSA_FWU_TRIAL;
+             transition = true;
++        } else if (private_metadata.fwu_image_state[component] == PSA_FWU_UPDATED) {
++            private_metadata.fwu_image_state[component] = PSA_FWU_READY;
++            transition = true;
+         }
+     }
+ 
+-- 
+2.34.1
+

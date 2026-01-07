@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -26,6 +26,7 @@ SRC_URI:append = " \
     file://0006-FWU-Enable-Trusted-Services-Proxy-for-Aspen.patch \
     file://0007-rd-aspen-Enable-ESRT-for-FWU.patch \
     file://0008-rd-aspen-Support-Safety-Island-Cluster-1-in-FWU.patch \
+    file://0009-FWU-Fix-accepted-field-in-image-directory.patch \
     "
 # cSpell:enable
 

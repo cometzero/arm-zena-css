@@ -1,4 +1,4 @@
-From e5c8ec9d6970d759985261cb88fda18482a9babf Mon Sep 17 00:00:00 2001
+From d8b481089cad7e9cba20c9c7ea83bc108c39d8e7 Mon Sep 17 00:00:00 2001
 From: Athul P Satheesan <athul.ps@arm.com>
 Date: Thu, 6 Nov 2025 11:10:54 +0530
 Subject: [PATCH] feat(rdaspen): Add AP standalone reset support
@@ -7,6 +7,7 @@ Enable css implementation of warm reset
 
 Upstream-Status: Pending
 Signed-off-by: Athul P Satheesan <athul.ps@arm.com>
+Signed-off-by: David Hu <david.hu2@arm.com>
 ---
  .../platform/rdaspen/include/platform_def.h    |  3 +++
  .../automotive_rd/platform/rdaspen/platform.mk |  2 ++
@@ -15,12 +16,12 @@ Signed-off-by: Athul P Satheesan <athul.ps@arm.com>
  4 files changed, 28 insertions(+), 5 deletions(-)
 
 diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
-index f466b3216..830e96752 100644
+index e33ff67a1..9ab70d1b0 100644
 --- a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
 +++ b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
-@@ -358,4 +358,7 @@
- #define FWU_METADATA_BL33_ADDR		0x82000000UL
- #define FWU_METADATA_BL33_SIZE		0x1000U
+@@ -355,4 +355,7 @@
+ #define RDASPEN_SCMI_PFDI_MONITOR_SIZE_MAX		\
+ 	(RDASPEN_SCMI_PFDI_MONITOR_SIZE_PER_CHANNEL * PLAT_ARM_SCMI_PFDI_MONITOR_CHANNEL_COUNT)
  
 +#define PLAT_REBOOT_PRI     GIC_HIGHEST_SEC_PRIORITY
 +#define PLAT_EHF_DESC       EHF_PRI_DESC(PLAT_PRI_BITS, PLAT_REBOOT_PRI)

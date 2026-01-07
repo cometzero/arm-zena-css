@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2024-2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2024-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -24,13 +24,12 @@ SRC_URI:append:fvp-rd-aspen = " \
         file://0010-fwu_arm_psa-Add-FWU-acceptance-mechanism.patch \
         file://0011-fwu_arm_psa-Add-ExitBootService-notification-handler.patch \
         file://0012-arm-vexpress64-Enable-RD-Aspen-FWU-support.patch \
-        file://0013-fwu-mdata-Add-fwu-mdata-volatile-mem-driver.patch \
-	file://0014-fwu-arm_psa-Use-Partition-Type-GUIDs-instead-of-Part.patch \
-        file://0015-fwu_arm_psa-Add-ESRT-support.patch \
-        file://0016-arm-virtio_rng-Workaround-extra-random-bytes.patch \
-        file://0017-arm-rd-aspen-Enable-Safety-Island-CL1-support-in-FWU.patch \
-        file://0018-firmware-psci-Move-RESET2-detection-to-probe.patch \
-        file://0019-firmware-psci-Support-EFI-warm-reset.patch \
+        file://0013-fwu_arm_psa-Add-ESRT-support.patch \
+        file://0014-arm-virtio_rng-Workaround-extra-random-bytes.patch \
+        file://0015-arm-rd-aspen-Enable-Safety-Island-CL1-support-in-FWU.patch \
+        file://0016-firmware-psci-Move-RESET2-detection-to-probe.patch \
+        file://0017-firmware-psci-Support-EFI-warm-reset.patch \
+        file://0018-fwu-Remove-FWU-metadata-from-Arm-PSA-FWU-functions.patch \
         file://boot.cmd \
         file://rd-aspen.cfg \
         file://rd-aspen-${RD_ASPEN_VARIANT}-extra.cfg \

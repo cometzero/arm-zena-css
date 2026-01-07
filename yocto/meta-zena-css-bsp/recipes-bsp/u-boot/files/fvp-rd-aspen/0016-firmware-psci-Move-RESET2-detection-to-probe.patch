@@ -1,4 +1,4 @@
-From 7aae655ba6a7201cc80b14efadfe1aeda78d6247 Mon Sep 17 00:00:00 2001
+From 3350731e20d578f449615d4e7a09099b6f859af0 Mon Sep 17 00:00:00 2001
 From: Athul P Satheesan <athul.ps@arm.com>
 Date: Tue, 12 Aug 2025 14:45:18 +0530
 Subject: [PATCH] firmware: psci: Move RESET2 detection to probe

@@ -1,4 +1,4 @@
-From d06f49a4811b3ce95ddd2c2bbe970c0682e2ccc0 Mon Sep 17 00:00:00 2001
+From 83619cc4c6cd9cf6595d3282e2f484c83ab22a6e Mon Sep 17 00:00:00 2001
 From: Michael Zhao <michael.zhao2@arm.com>
 Date: Mon, 5 Jan 2026 09:26:10 +0000
 Subject: [PATCH] fix (rdaspen): Initialize BL31 runtime console

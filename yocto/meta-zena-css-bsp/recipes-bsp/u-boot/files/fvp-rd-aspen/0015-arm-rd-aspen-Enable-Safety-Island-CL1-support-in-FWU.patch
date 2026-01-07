@@ -1,4 +1,4 @@
-From 7d859138e68b288dd568184566f59fb356e07736 Mon Sep 17 00:00:00 2001
+From 4175da582d7bf1a5f21dabe27db641eeb53b2228 Mon Sep 17 00:00:00 2001
 From: Muhammad Hamza <muhammad.hamza@arm.com>
 Date: Tue, 25 Nov 2025 11:40:01 +0000
 Subject: [PATCH] arm:rd-aspen: Enable Safety Island CL1 support in FWU

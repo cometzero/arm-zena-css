@@ -111,6 +111,7 @@ SRC_URI:append = " \
     file://0050-rse-css-aspen-Add-changes-to-inform-SCP-that-AP-BL2-.patch \
     file://0051-DMA-ICS-Remove-INITSVTOR0-programming-command.patch \
     file://0052-rse-Keep-the-KMU-IAK-seed-slot-unlocked.patch \
+    file://0053-rse-css-aspen-Explicitly-set-FWU-state-to-READY-from.patch \
 "
 
 # cSpell:enable

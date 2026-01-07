@@ -1,4 +1,4 @@
-From 1f7c629e239890d02e53c1947eddd4c99652b7e1 Mon Sep 17 00:00:00 2001
+From 220b89c4cd70b31da0c190abfc81f550bd3859a1 Mon Sep 17 00:00:00 2001
 From: Ziad Elhanafy <ziad.elhanafy@arm.com>
 Date: Thu, 9 Oct 2025 13:20:09 +0100
 Subject: [PATCH] feat(rdaspen): add support for AP GIC multiview
@@ -20,10 +20,10 @@ Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
  3 files changed, 66 insertions(+), 14 deletions(-)
 
 diff --git a/fdts/rdaspen.dts b/fdts/rdaspen.dts
-index 8b91d204a..b495e04d7 100644
+index fe7d70528..498935677 100644
 --- a/fdts/rdaspen.dts
 +++ b/fdts/rdaspen.dts
-@@ -123,10 +123,26 @@
+@@ -117,10 +117,26 @@
  			};
  		};
  
@@ -53,7 +53,7 @@ index 8b91d204a..b495e04d7 100644
  			#interrupt-cells = <3>;
  			#address-cells = <2>;
  			#size-cells = <2>;
-@@ -134,15 +150,9 @@
+@@ -128,15 +144,9 @@
  			interrupt-controller;
  			interrupts = <GIC_PPI 9 IRQ_TYPE_LEVEL_HIGH>;
  
@@ -72,7 +72,7 @@ index 8b91d204a..b495e04d7 100644
  				#msi-cells = <1>;
  			};
 diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
-index 44cc916c8..f466b3216 100644
+index 983b8f833..e33ff67a1 100644
 --- a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
 +++ b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
 @@ -133,8 +133,28 @@

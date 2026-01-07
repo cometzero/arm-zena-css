@@ -1,4 +1,4 @@
-From 6f21e33d7fa41be44ad548c991d7dfff48f489d2 Mon Sep 17 00:00:00 2001
+From c2a56b5515a0f285ef57984e1acca129908ad27a Mon Sep 17 00:00:00 2001
 From: Athul P Satheesan <athul.ps@arm.com>
 Date: Tue, 12 Aug 2025 14:52:27 +0530
 Subject: [PATCH] firmware: psci: Support EFI warm reset

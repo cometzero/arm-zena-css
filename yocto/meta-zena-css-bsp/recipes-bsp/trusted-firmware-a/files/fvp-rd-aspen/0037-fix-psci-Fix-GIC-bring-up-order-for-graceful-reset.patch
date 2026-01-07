@@ -1,4 +1,4 @@
-From 9f0f5bd4fee68184b781afff960e71420e5abf01 Mon Sep 17 00:00:00 2001
+From c0f9708f2e9f406a5875290f69541bce920d35ad Mon Sep 17 00:00:00 2001
 From: Athul P Satheesan <athul.ps@arm.com>
 Date: Sat, 20 Dec 2025 15:01:14 +0530
 Subject: [PATCH] fix(psci): Fix GIC bring-up order for graceful reset

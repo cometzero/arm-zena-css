@@ -1,4 +1,4 @@
-From cdba66cf2766291d49872327cc430f36a5352518 Mon Sep 17 00:00:00 2001
+From 8d063f0e773e890751063c967756c26d3ed10aed Mon Sep 17 00:00:00 2001
 From: Ahmed Azeem <ahmed.azeem@arm.com>
 Date: Wed, 12 Nov 2025 16:44:24 +0000
 Subject: [PATCH] refac(rdaspen) ras: remove mhu sync

@@ -64,13 +64,11 @@ SRC_URI:append = " \
     file://0031-feat-rdaspen-ras-add-buffer-in-device-tree-and-set-i.patch \
     file://0032-feat-rdaspen-ras-generate-CPER-at-TF-A-EL3.patch \
     file://0033-feat-rdaspen-ras-dump-the-CPER-buffer-contents.patch \
-    file://0034-feat-rdaspen-copy-fwu-metadata-to-bl33-dram.patch \
-    file://0035-fix-rdaspen-workaround-data-write-issue-with-mmu-cac.patch \
-    file://0036-refac-rdaspen-ras-remove-mhu-sync.patch \
-    file://0037-feat-rdaspen-add-support-for-AP-GIC-multiview.patch \
-    file://0038-feat-rdaspen-Add-AP-standalone-reset-support.patch \
-    file://0039-fix-psci-Fix-GIC-bring-up-order-for-graceful-reset.patch \
-    file://0040-fix-rdaspen-Initialize-BL31-runtime-console.patch \
+    file://0034-refac-rdaspen-ras-remove-mhu-sync.patch \
+    file://0035-feat-rdaspen-add-support-for-AP-GIC-multiview.patch \
+    file://0036-feat-rdaspen-Add-AP-standalone-reset-support.patch \
+    file://0037-fix-psci-Fix-GIC-bring-up-order-for-graceful-reset.patch \
+    file://0038-fix-rdaspen-Initialize-BL31-runtime-console.patch \
 "
 # cSpell:enable
 
