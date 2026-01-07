@@ -245,6 +245,7 @@ srcurioptions
 SSTATE
 SSUFMU
 STOPTASKS
+striplevel
 subdir
 suggestedvar
 sysconfdir
