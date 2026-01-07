@@ -1,0 +1,195 @@
+From e7a029db06bd3a55bc54a12ee35fb6c1888172f5 Mon Sep 17 00:00:00 2001
+From: Archish Venkatesh <Archish.Venkatesh@arm.com>
+Date: Wed, 7 Jan 2026 13:16:15 +0530
+Subject: [PATCH] rse: css-aspen: Add support for PPU FULL_RET power mode
+
+Modify the ppu driver to support FULL_RET power mode.
+
+Upstream-Status: Pending
+
+Signed-off-by: Archish Venkatesh <archish.venkatesh@arm.com>
+---
+ .../css-aspen/bl2/boot_hal_bl2.c              | 12 ++--
+ .../css-aspen/host_drivers/ppu_drv.c          | 72 +++++++++++++++----
+ .../css-aspen/host_drivers/ppu_drv.h          | 12 +++-
+ 3 files changed, 79 insertions(+), 17 deletions(-)
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+index 8d959ecb0..58aa2fcca 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+@@ -518,7 +518,8 @@ static int boot_platform_si_pre_load(void)
+     }
+ 
+     /* Power up SI power domain */
+-    ppu_err = ppu_driver_power_on(&HOST_SI_SYSTOP_PPU_DEV);
++    ppu_err = ppu_drv_cfg_power_policy(&HOST_SI_SYSTOP_PPU_DEV,
++                                          PPU_PWR_POLICY_ON);
+     if (ppu_err != PPU_ERR_NONE) {
+         BOOT_LOG_ERR("BL2: SI SYSTOP release failed: %d", (int)ppu_err);
+         return 1;
+@@ -587,7 +588,8 @@ static int boot_platform_pre_load_si_cl0(void)
+     }
+ 
+     /* Power up SI CL0 */
+-    ppu_err = ppu_driver_power_on(&HOST_SI_CL0_CLUS_PPU_DEV);
++    ppu_err = ppu_drv_cfg_power_policy(&HOST_SI_CL0_CLUS_PPU_DEV,
++                                          PPU_PWR_POLICY_ON);
+     if (ppu_err != PPU_ERR_NONE) {
+         BOOT_LOG_ERR("BL2: SI CL0 CLUS release failed: %d", (int)ppu_err);
+         return 1;
+@@ -657,7 +659,8 @@ static int boot_platform_post_load_si_cl0(void)
+         return 1;
+     }
+ 
+-    si_cl0_err = ppu_driver_power_on(&HOST_SI_CL0_CORE0_PPU_DEV);
++    si_cl0_err = ppu_drv_cfg_power_policy(&HOST_SI_CL0_CORE0_PPU_DEV,
++                                             PPU_PWR_POLICY_ON);
+     if (si_cl0_err != PPU_ERR_NONE) {
+         BOOT_LOG_ERR("BL2: SI CL0 CORE0 release failed: %d", (int)si_cl0_err);
+         return 1;
+@@ -706,7 +709,8 @@ static int boot_platform_pre_load_si_cl1(void)
+     }
+ 
+     /* Power up SI CL1 */
+-    ppu_err = ppu_driver_power_on(&HOST_SI_CL1_CLUS_PPU_DEV);
++    ppu_err = ppu_drv_cfg_power_policy(&HOST_SI_CL1_CLUS_PPU_DEV,
++                                          PPU_PWR_POLICY_ON);
+     if (ppu_err != PPU_ERR_NONE) {
+         BOOT_LOG_ERR("BL2: SI CL0 CLUS release failed: %d", (int)ppu_err);
+         return 1;
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/ppu_drv.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/ppu_drv.c
+index 1a6716a58..7b299bf9d 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/ppu_drv.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/ppu_drv.c
+@@ -10,10 +10,42 @@
+ 
+ #include "tfm_hal_device_header.h"
+ 
++typedef union ppu_pwpr_type{
++    struct{
++        uint32_t pwrpolicy: 4;
++        uint32_t reserved: 4;
++        uint32_t pwr_dyn_enable: 1;
++        uint32_t reserved1: 3;
++        uint32_t lock_en: 1;
++        uint32_t reserved2: 19;
++    }bits;
++    uint32_t byte;
++}ppu_pwpr_t;
++
++typedef union ppu_pmer_type{
++    struct{
++        uint32_t emu_enable: 1;
++        uint32_t reserved: 31;
++    }bits;
++    uint32_t byte;
++}ppu_pmer_t;
++
++typedef union ppu_pwsr_type{
++    struct{
++        uint32_t pwr_status: 4;
++        uint32_t reserved: 4;
++        uint32_t pwr_dyn_enable_status: 1;
++        uint32_t reserved1: 3;
++        uint32_t lock_en_status: 1;
++        uint32_t reserved2: 19;
++    }bits;
++    uint32_t byte;
++}ppu_pwsr_t;
++
+ struct _ppu {
+-    __IOM uint32_t ppu_pwpr; /* 0x0 */
+-    __IOM uint32_t ppu_pmer; /* 0x4 */
+-    __IM  uint32_t ppu_pwsr; /* 0x8 */
++    __IOM ppu_pwpr_t ppu_pwpr; /* 0x0 */
++    __IOM ppu_pmer_t ppu_pmer; /* 0x4 */
++    __IM  ppu_pwsr_t ppu_pwsr; /* 0x8 */
+     const uint8_t reserved0[0x1000 - 0xC];
+ };
+ 
+@@ -22,17 +54,18 @@ struct _cluster_safety {
+     __OM uint32_t cluster_safety_key;
+ };
+ 
+-#define PPU_PWPR_PWR_POLICY_POS      (0)
+-#define PPU_PWPR_PWR_POLICY          (0xF << PPU_PWPR_PWR_POLICY_POS)
+-#define PPU_PWPR_PWR_POLICY_ON       (0x8 << PPU_PWPR_PWR_POLICY_POS)
++#define PPU_PWPR_PWR_POLICY_ON              (0x8)
++#define PPU_PWPR_PWR_POLICY_OFF             (0x0)
++#define PPU_PWPR_PWR_POLICY_FULL_RET        (0x5)
+ 
+-#define PPU_PWSR_PWR_STATUS_POS      (0)
+-#define PPU_PWSR_PWR_STATUS          (0xF << PPU_PWSR_PWR_STATUS_POS)
+-#define PPU_PWSR_PWR_STATUS_ON       (0x8 << PPU_PWSR_PWR_STATUS_POS)
++#define PPU_PWSR_PWR_STATUS_ON              (0x8)
++#define PPU_PWSR_PWR_STATUS_OFF             (0x0)
++#define PPU_PWSR_PWR_STATUS_FULL_RET        (0x5)
+ 
+ #define CLUSTER_SAFETY_KEY_VALUE     (0x000000BA)
+ 
+-enum ppu_error_t ppu_driver_power_on(const struct ppu_dev_t *dev)
++enum ppu_error_t ppu_drv_cfg_power_policy(const struct ppu_dev_t *dev,
++                                          ppu_power_mode_policy_t pwr_policy)
+ {
+     if (dev == NULL) {
+         return PPU_ERR_INVALID_PARAM;
+@@ -46,8 +79,23 @@ enum ppu_error_t ppu_driver_power_on(const struct ppu_dev_t *dev)
+         cluster_safety->cluster_safety_key = CLUSTER_SAFETY_KEY_VALUE;
+     }
+ 
+-    ppu->ppu_pwpr = PPU_PWPR_PWR_POLICY_ON;
+-    while (ppu->ppu_pwsr != PPU_PWSR_PWR_STATUS_ON) {};
++    switch(pwr_policy){
++    case PPU_PWR_POLICY_ON:
++        ppu->ppu_pwpr.bits.pwrpolicy = PPU_PWPR_PWR_POLICY_ON;
++        while (ppu->ppu_pwsr.bits.pwr_status != PPU_PWSR_PWR_STATUS_ON) {};
++        break;
++    case PPU_PWR_POLICY_OFF:
++        ppu->ppu_pwpr.bits.pwrpolicy = PPU_PWPR_PWR_POLICY_OFF;
++        while (ppu->ppu_pwsr.bits.pwr_status != PPU_PWSR_PWR_STATUS_OFF) {};
++        break;
++    case PPU_PWR_POLICY_FULL_RET:
++        ppu->ppu_pwpr.bits.pwrpolicy = PPU_PWPR_PWR_POLICY_FULL_RET;
++        while (ppu->ppu_pwsr.bits.pwr_status !=
++               PPU_PWPR_PWR_POLICY_FULL_RET) {};
++        break;
++    default:
++        break;
++    }
+ 
+     return PPU_ERR_NONE;
+ }
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/ppu_drv.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/ppu_drv.h
+index 9de5fc38e..703069274 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/ppu_drv.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/ppu_drv.h
+@@ -23,6 +23,15 @@ enum ppu_error_t {
+     PPU_ERR_GENERAL,
+ };
+ 
++typedef enum ppu_power_mode_policy_type {
++    /* Power mode off */
++    PPU_PWR_POLICY_OFF,
++    /* Power mode FULL_RET */
++    PPU_PWR_POLICY_FULL_RET,
++    /* Power mode on */
++    PPU_PWR_POLICY_ON,
++}ppu_power_mode_policy_t;
++
+ struct ppu_dev_t {
+     /* Base address of the PPU registers */
+     const uintptr_t ppu_base;
+@@ -31,7 +40,8 @@ struct ppu_dev_t {
+     const uintptr_t cluster_safety_base;
+ };
+ 
+-enum ppu_error_t ppu_driver_power_on(const struct ppu_dev_t *dev);
++enum ppu_error_t ppu_drv_cfg_power_policy(const struct ppu_dev_t *dev,
++                                          ppu_power_mode_policy_t pwr_policy);
+ 
+ #ifdef __cplusplus
+ }
+-- 
+2.43.0
+

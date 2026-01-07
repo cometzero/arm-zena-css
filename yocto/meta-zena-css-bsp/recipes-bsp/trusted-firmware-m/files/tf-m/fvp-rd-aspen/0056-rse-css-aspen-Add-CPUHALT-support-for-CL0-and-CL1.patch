@@ -1,0 +1,340 @@
+From cc15ab37681edd1f81de7b9f3fc28df72b6fd166 Mon Sep 17 00:00:00 2001
+From: Archish Venkatesh <Archish.Venkatesh@arm.com>
+Date: Wed, 7 Jan 2026 13:22:57 +0530
+Subject: [PATCH] rse: css-aspen: Add CPUHALT support for CL0 and CL1
+
+Modify the existing SID host driver to include all the SCR registers
+and support CPUHALT interface for cluster0 and cluster1(if present)
+
+Upstream-Status: Pending
+
+Signed-off-by: Archish Venkatesh <archish.venkatesh@arm.com>
+---
+ .../automotive_rd/css-aspen/CMakeLists.txt    |  2 +-
+ .../css-aspen/bl2/boot_hal_bl2.c              | 14 ++--
+ .../css-aspen/device/host_device_definition.c |  4 +-
+ .../css-aspen/device/host_device_definition.h |  4 +-
+ .../css-aspen/host_atu_base_address.h         | 14 ++--
+ .../css-aspen/host_drivers/scr_drv.c          | 37 +++++++++
+ .../css-aspen/host_drivers/scr_drv.h          | 80 +++++++++++++++++++
+ .../css-aspen/host_drivers/sid_drv.c          | 35 --------
+ .../css-aspen/host_drivers/sid_drv.h          | 28 -------
+ 9 files changed, 136 insertions(+), 82 deletions(-)
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/scr_drv.c
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/scr_drv.h
+ delete mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/sid_drv.c
+ delete mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/sid_drv.h
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt b/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
+index d43f7bcd4..4250ae1c5 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
+@@ -70,7 +70,7 @@ target_sources(platform_bl2
+         device/rse_expansion_device_definition.c
+         device/tfm_plat_boot_measurement.c
+         $<$<BOOL:${PLATFORM_HOST_HAS_SI_CL}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/ppu_drv.c>
+-        $<$<BOOL:${PLATFORM_HOST_HAS_SI_CL}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/sid_drv.c>
++        $<$<BOOL:${PLATFORM_HOST_HAS_SI_CL}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/scr_drv.c>
+         scmi/scmi_hal.c
+         scmi/scmi_power_domain.c
+         ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi/cfi_drv.c
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+index cd6a6d7a4..9a791d8be 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+@@ -828,20 +828,20 @@ static bool check_si_cl1_is_present(void)
+     bool present = false;
+ 
+     atu_err = atu_rse_initialize_region(&ATU_DEV_S,
+-                                        HOST_SI_SID_ATU_ID,
+-                                        HOST_SI_SID_ATU_WINDOW_BASE_S,
+-                                        HOST_SI_SID_PHYS_BASE,
+-                                        HOST_SI_SID_SIZE);
++                                        HOST_SI_SCR_ATU_ID,
++                                        HOST_SI_SCR_ATU_WINDOW_BASE_S,
++                                        HOST_SI_SCR_PHYS_BASE,
++                                        HOST_SI_SCR_SIZE);
+     if (atu_err != ATU_ERR_NONE) {
+         BOOT_LOG_ERR("BL2: ATU init failed (%d) for SI SID window", (int)atu_err);
+         return false;
+     }
+ 
+-    present = sid_is_cl1_present(&HOST_SI_SID_DEV);
++    present = scr_sid_is_cl1_present(&HOST_SI_SCR_DEV);
+ 
+-    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_SI_SID_ATU_ID);
++    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_SI_SCR_ATU_ID);
+     if (atu_err != ATU_ERR_NONE) {
+-        BOOT_LOG_ERR("BL2: ATU uninit failed (%d) for SI SID window", (int)atu_err);
++        BOOT_LOG_ERR("BL2: ATU uninit failed (%d) for SI SCR window", (int)atu_err);
+         return false;
+     }
+ 
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.c
+index df75e37bf..a0076407d 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.c
+@@ -53,8 +53,8 @@ const struct ppu_dev_t HOST_SI_CL1_CLUS_PPU_DEV = {
+     .cluster_safety_base = HOST_SI_CL1_CUB_ATU_WINDOW_BASE_S + 0x80000,
+ };
+ 
+-const struct sid_dev_t HOST_SI_SID_DEV = {
+-    .sid_base = HOST_SI_SID_ATU_WINDOW_BASE_S,
++const struct scr_dev_t HOST_SI_SCR_DEV = {
++    .scr_base = HOST_SI_SCR_ATU_WINDOW_BASE_S,
+ };
+ #endif /* PLATFORM_HOST_HAS_SI_CL */
+ 
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.h
+index 08b5e6dfc..7f1a2f739 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.h
+@@ -19,12 +19,12 @@ extern struct uart_pl011_dev_t UART0_PL011_DEV_NS;
+ 
+ #ifdef PLATFORM_HOST_HAS_SI_CL
+ #include "ppu_drv.h"
+-#include "sid_drv.h"
++#include "scr_drv.h"
+ extern const struct ppu_dev_t HOST_SI_SYSTOP_PPU_DEV;
+ extern const struct ppu_dev_t HOST_SI_CL0_CLUS_PPU_DEV;
+ extern const struct ppu_dev_t HOST_SI_CL0_CORE0_PPU_DEV;
+ extern const struct ppu_dev_t HOST_SI_CL1_CLUS_PPU_DEV;
+-extern const struct sid_dev_t HOST_SI_SID_DEV;
++extern const struct scr_dev_t HOST_SI_SCR_DEV;
+ #endif /* PLATFORM_HOST_HAS_SI_CL */
+ 
+ #ifdef PLATFORM_RSE_HAS_ATU_OWNERSHIP
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_atu_base_address.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_atu_base_address.h
+index 734be80ec..2bc834f36 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_atu_base_address.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_atu_base_address.h
+@@ -283,15 +283,15 @@ enum rse_atu_ids {
+ /* SI CL1 Cluster Utility Bus ATU region id */
+ #define HOST_SI_CL1_CUB_ATU_ID            RSE_ATU_FW_INIT_ID
+ 
+-#define HOST_SI_SID_ATU_WINDOW_BASE_S (HOST_SI_CL1_CUB_ATU_WINDOW_BASE_S + \
++#define HOST_SI_SCR_ATU_WINDOW_BASE_S (HOST_SI_CL1_CUB_ATU_WINDOW_BASE_S + \
+                                        HOST_SI_CL1_CUB_SIZE)
+-/* SI CL SID Base Address */
+-#define HOST_SI_SID_PHYS_BASE         0x400002A6B0000ULL
+-/* SI CL SID ATU size */
+-#define HOST_SI_SID_SIZE              ALIGN_UP(0x10000U,         \
++/* SI CL SCR Base Address */
++#define HOST_SI_SCR_PHYS_BASE         0x400002A6B0000ULL
++/* SI CL SCR ATU size */
++#define HOST_SI_SCR_SIZE              ALIGN_UP(0x10000U,         \
+                                                RSE_ATU_PAGE_SIZE)
+-/* SI CL SID ATU region id */
+-#define HOST_SI_SID_ATU_ID            RSE_ATU_FW_INIT_ID
++/* SI CL SCR ATU region id */
++#define HOST_SI_SCR_ATU_ID            RSE_ATU_FW_INIT_ID
+ 
+ /* ATU region mapping to access Protected Storage */
+ #define HOST_ACCESS_PS_BASE_S      (HOST_ACCESS_BASE_NS + RSE_FLASH_IMG_SIZE)
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/scr_drv.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/scr_drv.c
+new file mode 100644
+index 000000000..75d3fb057
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/scr_drv.c
+@@ -0,0 +1,37 @@
++/*
++ * SPDX-License-Identifier: BSD-3-Clause
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ */
++
++#include "scr_drv.h"
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#include "tfm_hal_device_header.h"
++
++/* Check if CL1 is present */
++bool scr_sid_is_cl1_present(const struct scr_dev_t *dev)
++{
++    volatile scr_t* scr = (volatile scr_t*)(dev->scr_base);
++    return ((scr->sid_system_cfg.bits.cl1_present) != 0U);
++}
++
++/* Halts cores in CL0 and CL1(if cl1 is present) */
++void scr_cfg_cpuhalt(const struct scr_dev_t *dev, bool halt_val)
++{
++    volatile scr_t* scr = (volatile scr_t*)(dev->scr_base);
++
++    /* configure cl0 cores */
++    scr->cpuhalt.bits.cl0_c0_cpuhalt = halt_val;
++
++    /* configure cl1 cores only if cl1 is present */
++    if((scr->sid_system_cfg.bits.cl1_present) != 0U)
++    {
++        scr->cpuhalt.bits.cl1_c0_cpuhalt = halt_val;
++        scr->cpuhalt.bits.cl1_c1_cpuhalt = halt_val;
++        scr->cpuhalt.bits.cl1_c2_cpuhalt = halt_val;
++        scr->cpuhalt.bits.cl1_c3_cpuhalt = halt_val;
++    }
++}
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/scr_drv.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/scr_drv.h
+new file mode 100644
+index 000000000..a85ca7169
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/scr_drv.h
+@@ -0,0 +1,80 @@
++/*
++ * SPDX-License-Identifier: BSD-3-Clause
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ */
++
++#ifndef __SCR_DRV_H__
++#define __SCR_DRV_H__
++
++#include <stdbool.h>
++#include <stdint.h>
++
++#include "tfm_hal_device_header.h"
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++typedef union system_cfg_type{
++    struct{
++        uint32_t cl1_present: 1;
++        uint32_t reserved0: 3;
++        uint32_t lm0_size: 4;
++        uint32_t lm1_size: 4;
++        uint32_t reserved1: 20;
++    }bits;
++    uint32_t byte;
++}system_cfg_t;
++
++typedef union cpuhalt_type{
++    struct{
++        uint32_t cl0_c0_cpuhalt: 1;
++        uint32_t reserved0: 7;
++        uint32_t cl1_c0_cpuhalt: 1;
++        uint32_t cl1_c1_cpuhalt: 1;
++        uint32_t cl1_c2_cpuhalt: 1;
++        uint32_t cl1_c3_cpuhalt: 1;
++        uint32_t reserved1: 20;
++    }bits;
++    uint32_t byte;
++}cpuhalt_t;
++
++typedef struct scr_type {
++    __IOM uint32_t cl0_config_0;        /* 0x0 */
++    __IOM uint32_t cl0_config_1;        /* 0x4 */
++    __IOM uint32_t cl0_config_2;        /* 0x8 */
++    const uint8_t reserved0[4];         /* reserved 4 bytes */
++    __IOM uint32_t cl0_c0_config_0;     /* 0x10 */
++    __IOM uint32_t cl0_c0_config_1;     /* 0x14 */
++    __IOM uint32_t cl0_c0_config_2;     /* 0x18 */
++    __IOM uint32_t cl0_c0_config_3;     /* 0x1C */
++    const uint8_t reserved1[32];        /* reserved 32 bytes */
++    __IM  uint32_t sid_system_id;       /* 0x40 */
++    const uint8_t reserved2[12];        /* reserved 12 bytes */
++    __IM  uint32_t sid_soc_id;          /* 0x50 */
++    const uint8_t reserved3[12];        /* reserved 12 bytes */
++    __IM  uint32_t sid_chip_id;         /* 0x60 */
++    const uint8_t reserved4[12];        /* reserved 12 bytes */
++    __IM  system_cfg_t sid_system_cfg;  /* 0x70 */
++    const uint8_t reserved5[652];       /* reserved 652 bytes */
++    __IOM cpuhalt_t cpuhalt;            /* 0x300 */
++    const uint8_t reserved6[764];       /* reserved 764 bytes */
++    __IOM uint32_t safectlr;            /* 0x600 */
++    const uint8_t reserved7[2556];      /* reserved 2556 bytes */
++}scr_t;
++
++/* SCR device definition */
++struct scr_dev_t {
++    /* Base address of SCR registers */
++    const uintptr_t scr_base;
++};
++
++bool scr_sid_is_cl1_present(const struct scr_dev_t *dev);
++
++void scr_cfg_cpuhalt(const struct scr_dev_t *dev, bool halt_val);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* __SCR_DRV_H__ */
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/sid_drv.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/sid_drv.c
+deleted file mode 100644
+index 483e12764..000000000
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/sid_drv.c
++++ /dev/null
+@@ -1,35 +0,0 @@
+-/*
+- * SPDX-License-Identifier: BSD-3-Clause
+- * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+- */
+-
+-#include "sid_drv.h"
+-
+-#include <stdbool.h>
+-#include <stddef.h>
+-#include <stdint.h>
+-
+-#include "tfm_hal_device_header.h"
+-
+-/* SID register offsets */
+-#define SID_SYSTEM_ID_OFFSET    0x40
+-#define SID_SOC_ID_OFFSET       0x50
+-#define SID_NODE_ID_OFFSET      0x60
+-#define SID_SYSTEM_CFG_OFFSET   0x70
+-
+-/* Bit mask for CL1 presence in SYSTEM_CFG */
+-#define SID_SYSTEM_CFG_CL1_PRESENT_MASK (1U << 0)
+-
+-/* Generic register read by offset */
+-static inline uint32_t sid_get_reg(const struct sid_dev_t *dev,
+-                                   uintptr_t offset)
+-{
+-    return *(volatile uint32_t *)(dev->sid_base + offset);
+-}
+-
+-/* Check if CL1 is present */
+-bool sid_is_cl1_present(const struct sid_dev_t *dev)
+-{
+-    uint32_t system_cfg = sid_get_reg(dev, SID_SYSTEM_CFG_OFFSET);
+-    return (system_cfg & SID_SYSTEM_CFG_CL1_PRESENT_MASK) != 0U;
+-}
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/sid_drv.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/sid_drv.h
+deleted file mode 100644
+index 713d2b695..000000000
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/sid_drv.h
++++ /dev/null
+@@ -1,28 +0,0 @@
+-/*
+- * SPDX-License-Identifier: BSD-3-Clause
+- * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+- */
+-
+-#ifndef __SID_DRV_H__
+-#define __SID_DRV_H__
+-
+-#include <stdbool.h>
+-#include <stdint.h>
+-
+-#ifdef __cplusplus
+-extern "C" {
+-#endif
+-
+-/* SID device definition */
+-struct sid_dev_t {
+-    /* Base address of SID registers */
+-    const uintptr_t sid_base;
+-};
+-
+-bool sid_is_cl1_present(const struct sid_dev_t *dev);
+-
+-#ifdef __cplusplus
+-}
+-#endif
+-
+-#endif /* __SID_DRV_H__ */
+-- 
+2.43.0
+

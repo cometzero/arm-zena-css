@@ -1,0 +1,94 @@
+From ef929f428d2dd1faf1bad515500ed4daf368efe8 Mon Sep 17 00:00:00 2001
+From: Archish Venkatesh <Archish.Venkatesh@arm.com>
+Date: Wed, 7 Jan 2026 13:16:50 +0530
+Subject: [PATCH] rse: css-aspen: Enable and mimic LBIST execution for SI
+
+Due to the fact that the aspen IP does not have a test controller
+for executing the LBIST. This patch mimics the trigger of LBIST
+for SI during pre load stage.
+
+Upstream-Status: Pending
+
+Signed-off-by: Archish Venkatesh <archish.venkatesh@arm.com>
+---
+ .../css-aspen/bl2/boot_hal_bl2.c              | 45 +++++++++++++++++++
+ 1 file changed, 45 insertions(+)
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+index 58aa2fcca..cd6a6d7a4 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+@@ -31,6 +31,8 @@
+ #define SCMI_BUSY_WAIT_CYCLES       10000000
+ #define MAX_RETRIES_PROTOCOL_VER    3
+ 
++#define LBIST_WAIT_CYCLES           12500000
++
+ extern struct flash_area flash_map[];
+ extern const int flash_map_entry_num;
+ extern ARM_DRIVER_FLASH AP_FLASH_DEV_NAME;
+@@ -500,11 +502,47 @@ static int boot_platform_post_load_ap_bl2(void)
+     return 0;
+ }
+ 
++static void delay_cycles(uint32_t cycles)
++{
++    while (cycles--) {
++        __asm__("nop");
++    }
++}
++
++static int trigger_lbist_si(void)
++{
++    enum ppu_error_t ppu_err;
++
++    /* Configure SYSTOP dommain PPU of SI to FULL-RET to isolate TD-SYS */
++    ppu_err = ppu_drv_cfg_power_policy(&HOST_SI_SYSTOP_PPU_DEV,
++                                       PPU_PWR_POLICY_FULL_RET);
++    if (ppu_err != PPU_ERR_NONE) {
++        BOOT_LOG_ERR("BL2: SI TD_SYS domain Isolation failed: %d",
++                     (int)ppu_err);
++        return 1;
++    }
++
++    BOOT_LOG_INF("BL2: SI LBIST happens here");
++
++    /* Mimic the LBIST execution with a delay. */
++    delay_cycles(LBIST_WAIT_CYCLES);
++
++    ppu_err = ppu_drv_cfg_power_policy(&HOST_SI_SYSTOP_PPU_DEV,
++                                       PPU_PWR_POLICY_OFF);
++    if (ppu_err != PPU_ERR_NONE) {
++        BOOT_LOG_ERR("BL2: Turning off SI SYSTOP PPU failed: %d", (int)ppu_err);
++        return 1;
++    }
++
++    return 0;
++}
++
+ /* Enable SI PIK is powered on */
+ static int boot_platform_si_pre_load(void)
+ {
+     enum atu_error_t atu_err;
+     enum ppu_error_t ppu_err;
++    int error;
+ 
+     /* Configure RSE ATU to access SI PIK */
+     atu_err = atu_rse_initialize_region(&ATU_DEV_S,
+@@ -517,6 +555,13 @@ static int boot_platform_si_pre_load(void)
+         return 1;
+     }
+ 
++    /* Trigger LBIST for Safety Island*/
++    error = trigger_lbist_si();
++    if(error != 0) {
++        BOOT_LOG_ERR("BL2: SI LBIST failed");
++        return 1;
++    }
++
+     /* Power up SI power domain */
+     ppu_err = ppu_drv_cfg_power_policy(&HOST_SI_SYSTOP_PPU_DEV,
+                                           PPU_PWR_POLICY_ON);
+-- 
+2.43.0
+

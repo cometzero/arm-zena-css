@@ -112,6 +112,10 @@ SRC_URI:append = " \
     file://0051-DMA-ICS-Remove-INITSVTOR0-programming-command.patch \
     file://0052-rse-Keep-the-KMU-IAK-seed-slot-unlocked.patch \
     file://0053-rse-css-aspen-Explicitly-set-FWU-state-to-READY-from.patch \
+    file://0054-rse-css-aspen-Add-support-for-PPU-FULL_RET-power-mod.patch \
+    file://0055-rse-css-aspen-Enable-and-mimic-LBIST-execution-for-S.patch \
+    file://0056-rse-css-aspen-Add-CPUHALT-support-for-CL0-and-CL1.patch \
+    file://0057-rse-css-aspen-Enable-and-mimic-MBIST-execution-for-S.patch \
 "
 
 # cSpell:enable
