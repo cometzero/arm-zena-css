@@ -96,6 +96,7 @@ fstype
 FSTYPES
 FUNCS
 fvpboot
+FVPDIR
 fwts
 genericarm
 genimage
@@ -159,6 +160,7 @@ mtools
 multilineident
 networkx
 noanonpython
+nocopy
 nodistro
 noexec
 nonarch
