@@ -1,0 +1,380 @@
+From d5661caee00c35a4c8f5b5bcd8bf838e3ef354a7 Mon Sep 17 00:00:00 2001
+From: Archish Venkatesh <Archish.Venkatesh@arm.com>
+Date: Tue, 9 Dec 2025 10:47:11 +0530
+Subject: [PATCH] prod/rdaspen: Introduce sanity check for ATU configuration
+
+Safety boot process recommends to have mitigation against any
+systematic failures occured during the Boot from RSE.
+Hence it is necessary to verify if the ATU configuration
+is as expected values. This commit provides such a
+reference implementation which verifies the access of the
+ATU region boundaries.
+
+Upstream-Status: Pending
+
+Signed-off-by: Archish Venkatesh <archish.venkatesh@arm.com>
+---
+ .../si0_platform/include/mod_si0_platform.h   |   7 +-
+ .../si0_platform/src/mod_si0_platform.c       |  32 ++++-
+ .../test/mod_si0_platform_unit_test.c         |  77 +++++++++++-
+ .../rdaspen/si0_ramfw/config_si0_platform.c   | 110 ++++++++++++++++++
+ 4 files changed, 220 insertions(+), 6 deletions(-)
+
+diff --git a/product/automotive-rd/rdaspen/module/si0_platform/include/mod_si0_platform.h b/product/automotive-rd/rdaspen/module/si0_platform/include/mod_si0_platform.h
+index 34598e0a8..b4a42595b 100644
+--- a/product/automotive-rd/rdaspen/module/si0_platform/include/mod_si0_platform.h
++++ b/product/automotive-rd/rdaspen/module/si0_platform/include/mod_si0_platform.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -135,6 +135,11 @@ struct mod_si0_platform_config {
+ static const fwk_id_t mod_platform_system_event_check_ppu_off =
+     FWK_ID_EVENT(FWK_MODULE_IDX_SI0_PLATFORM, MOD_SI0_PLATFORM_CHECK_PD_OFF);
+ 
++/*!
++ * \brief Platform hook when power transition happen for AP domain.
++ */
++int pd_transition_ap_platform_hook(unsigned int pd_state);
++
+ /*!
+  * @}
+  */
+diff --git a/product/automotive-rd/rdaspen/module/si0_platform/src/mod_si0_platform.c b/product/automotive-rd/rdaspen/module/si0_platform/src/mod_si0_platform.c
+index 0eb12abf0..638684cc3 100644
+--- a/product/automotive-rd/rdaspen/module/si0_platform/src/mod_si0_platform.c
++++ b/product/automotive-rd/rdaspen/module/si0_platform/src/mod_si0_platform.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -32,6 +32,10 @@ static const fwk_id_t mod_pd_notification_id_pre_warmreset =
+     FWK_ID_NOTIFICATION_INIT(
+         FWK_MODULE_IDX_POWER_DOMAIN,
+         MOD_PD_NOTIFICATION_IDX_PRE_WARM_RESET);
++
++static fwk_id_t pd_transition_notification_id = FWK_ID_NOTIFICATION_INIT(
++    FWK_MODULE_IDX_POWER_DOMAIN,
++    MOD_PD_NOTIFICATION_IDX_POWER_STATE_TRANSITION);
+ #endif /* BUILD_HAS_NOTIFICATION */
+ 
+ /* Module context */
+@@ -199,6 +203,23 @@ static int si0_platform_start(fwk_id_t id)
+     struct fwk_event event = { 0 };
+     unsigned int event_count = 0U;
+ 
++#ifdef BUILD_HAS_NOTIFICATION
++    fwk_id_t pd_transition_source_id =
++        fwk_id_build_element_id(fwk_module_id_power_domain, 0);
++
++    status = fwk_notification_subscribe(
++        pd_transition_notification_id, pd_transition_source_id, id);
++    if (status != FWK_SUCCESS) {
++        FWK_LOG_ERR(
++            MOD_NAME "Failed to subscribe to Power Domain notification for %s",
++            fwk_module_get_element_name(pd_transition_source_id));
++    } else {
++        FWK_LOG_DEBUG(
++            MOD_NAME "Subscribed to Power Domain notifications for %s",
++            fwk_module_get_element_name(pd_transition_source_id));
++    }
++#endif /* BUILD_HAS_NOTIFICATION */
++
+     /* SI0 subsystem initialization completion notification */
+     event.id = mod_si0_platform_notification_subsys_init;
+     event.source_id = id;
+@@ -461,6 +482,7 @@ int si0_platform_process_notification(
+     struct fwk_event *resp_event)
+ {
+     int status;
++    struct mod_pd_power_state_transition_notification_params *params;
+ 
+     /* Event for checking power domain status */
+     struct fwk_event_light check_pd_off_event = {
+@@ -486,11 +508,17 @@ int si0_platform_process_notification(
+                 status);
+             fwk_assert(status == FWK_SUCCESS);
+         }
++    } else if (fwk_id_is_equal(event->id, pd_transition_notification_id)) {
++        params = (struct mod_pd_power_state_transition_notification_params *)
++                     event->params;
++        return (pd_transition_ap_platform_hook(params->state));
++    } else {
++        return FWK_E_PARAM;
+     }
+ 
+     return FWK_SUCCESS;
+ }
+-#endif
++#endif /* BUILD_HAS_NOTIFICATION */
+ 
+ const struct fwk_module module_si0_platform = {
+     .type = FWK_MODULE_TYPE_DRIVER,
+diff --git a/product/automotive-rd/rdaspen/module/si0_platform/test/mod_si0_platform_unit_test.c b/product/automotive-rd/rdaspen/module/si0_platform/test/mod_si0_platform_unit_test.c
+index 42e9de768..7fb24e3f8 100644
+--- a/product/automotive-rd/rdaspen/module/si0_platform/test/mod_si0_platform_unit_test.c
++++ b/product/automotive-rd/rdaspen/module/si0_platform/test/mod_si0_platform_unit_test.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -125,6 +125,21 @@ void test_si0_platform_mod_start_success(void)
+     fwk_id_get_element_idx_IgnoreAndReturn(0);
+     fwk_module_get_element_name_IgnoreAndReturn("Test");
+ 
++    fwk_id_t pd_transition_source_id =
++        FWK_ID_ELEMENT(FWK_MODULE_IDX_POWER_DOMAIN, 0);
++    fwk_id_build_element_id_ExpectAndReturn(
++        fwk_module_id_power_domain, 0, pd_transition_source_id);
++
++    fwk_id_t pd_transition_notification_id = FWK_ID_NOTIFICATION_INIT(
++        FWK_MODULE_IDX_POWER_DOMAIN,
++        MOD_PD_NOTIFICATION_IDX_POWER_STATE_TRANSITION);
++
++    fwk_notification_subscribe_ExpectAndReturn(
++        pd_transition_notification_id,
++        pd_transition_source_id,
++        fwk_module_id_si0_platform,
++        FWK_SUCCESS);
++
+     fwk_id_t mod_pd_notification_id_pre_warmreset = FWK_ID_NOTIFICATION_INIT(
+         FWK_MODULE_IDX_POWER_DOMAIN, MOD_PD_NOTIFICATION_IDX_PRE_WARM_RESET);
+ 
+@@ -143,7 +158,7 @@ void test_si0_platform_mod_start_success(void)
+  *
+  *  \details Test failure starting the si0_platform module
+  */
+-void test_si0_platform_mod_start_fail_notification(void)
++void test_si0_platform_mod_start_pre_warmreset_fail_notification(void)
+ {
+     int status;
+     struct fwk_event event = { 0 };
+@@ -156,6 +171,56 @@ void test_si0_platform_mod_start_fail_notification(void)
+     fwk_id_get_element_idx_IgnoreAndReturn(0);
+     fwk_module_get_element_name_IgnoreAndReturn("Test");
+ 
++    fwk_id_t pd_transition_source_id =
++        FWK_ID_ELEMENT(FWK_MODULE_IDX_POWER_DOMAIN, 0);
++    fwk_id_build_element_id_ExpectAndReturn(
++        fwk_module_id_power_domain, 0, pd_transition_source_id);
++
++    fwk_id_t pd_transition_notification_id = FWK_ID_NOTIFICATION_INIT(
++        FWK_MODULE_IDX_POWER_DOMAIN,
++        MOD_PD_NOTIFICATION_IDX_POWER_STATE_TRANSITION);
++    fwk_notification_subscribe_ExpectAndReturn(
++        pd_transition_notification_id,
++        pd_transition_source_id,
++        fwk_module_id_si0_platform,
++        FWK_E_DATA);
++
++    status = si0_platform_start(fwk_module_id_si0_platform);
++    TEST_ASSERT_EQUAL(status, FWK_E_PANIC);
++}
++
++/*!
++ * \brief SI0 Platform unit test: si0_platform_start(),
++ *
++ *  \details Test failure starting the si0_platform module
++ */
++void test_si0_platform_mod_start_pd_trans_fail_notification(void)
++{
++    int status;
++    struct fwk_event event = { 0 };
++    event.id = mod_si0_platform_notification_subsys_init;
++    event.source_id = fwk_module_id_si0_platform;
++    unsigned int count = 0U;
++
++    fwk_notification_notify_ExpectAndReturn(&event, &count, FWK_E_DATA);
++
++    fwk_id_get_element_idx_IgnoreAndReturn(0);
++    fwk_module_get_element_name_IgnoreAndReturn("Test");
++
++    fwk_id_t pd_transition_source_id =
++        FWK_ID_ELEMENT(FWK_MODULE_IDX_POWER_DOMAIN, 0);
++    fwk_id_build_element_id_ExpectAndReturn(
++        fwk_module_id_power_domain, 0, pd_transition_source_id);
++
++    fwk_id_t pd_transition_notification_id = FWK_ID_NOTIFICATION_INIT(
++        FWK_MODULE_IDX_POWER_DOMAIN,
++        MOD_PD_NOTIFICATION_IDX_POWER_STATE_TRANSITION);
++    fwk_notification_subscribe_ExpectAndReturn(
++        pd_transition_notification_id,
++        pd_transition_source_id,
++        fwk_module_id_si0_platform,
++        FWK_SUCCESS);
++
+     fwk_id_t mod_pd_notification_id_pre_warmreset = FWK_ID_NOTIFICATION_INIT(
+         FWK_MODULE_IDX_POWER_DOMAIN, MOD_PD_NOTIFICATION_IDX_PRE_WARM_RESET);
+ 
+@@ -177,11 +242,17 @@ int si0_platform_test_main(void)
+     RUN_TEST(test_si0_platform_bind_success);
+     RUN_TEST(test_si0_platform_bind_fail);
+     RUN_TEST(test_si0_platform_mod_start_success);
+-    RUN_TEST(test_si0_platform_mod_start_fail_notification);
++    RUN_TEST(test_si0_platform_mod_start_pre_warmreset_fail_notification);
++    RUN_TEST(test_si0_platform_mod_start_pd_trans_fail_notification);
+ 
+     return UNITY_END();
+ }
+ 
++int pd_transition_ap_platform_hook(unsigned int pd_state)
++{
++    return FWK_SUCCESS;
++}
++
+ int main(void)
+ {
+     return si0_platform_test_main();
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_si0_platform.c b/product/automotive-rd/rdaspen/si0_ramfw/config_si0_platform.c
+index 4253fcfbe..eef299c34 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_si0_platform.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_si0_platform.c
+@@ -12,9 +12,11 @@
+ #include "si0_mmap.h"
+ #include "si_scr_info.h"
+ 
++#include <mod_power_domain.h>
+ #include <mod_si0_platform.h>
+ 
+ #include <fwk_id.h>
++#include <fwk_log.h>
+ #include <fwk_module.h>
+ #include <fwk_module_idx.h>
+ 
+@@ -50,6 +52,62 @@ static const scr_config_t config_scr = {
+     },
+ };
+ 
++/* Structure for ATU region */
++typedef struct atu_region_type {
++    /* Region start address */
++    const uint32_t *region_start_addr;
++    /* Size of the ATU region */
++    uint32_t size;
++} atu_region_t;
++
++/* Indices for SI ATU regions */
++enum SI_ATU_REGIONS {
++    SI_ATU_REGION_IDX_CMN,
++    SI_ATU_REGION_IDX_CLUSTER_UTILITY,
++    SI_ATU_REGION_IDX_SMD_EXPANSION,
++    SI_ATU_REGION_IDX_SYSTOP_PIK,
++    SI_ATU_REGION_IDX_SYSTEM_ID,
++    SI_ATU_REGION_IDX_CSS_COUNTERS_TIMERS,
++    SI_ATU_REGION_IDX_SHARED_SRAM,
++    SI_ATU_REGION_IDX_SHARED_SRAM_NS,
++    SI_ATU_REGION_COUNT,
++};
++
++static const atu_region_t si_atu_regions[SI_ATU_REGION_COUNT] = {
++    [SI_ATU_REGION_IDX_CMN] = {
++        .region_start_addr = (const uint32_t*)0x80000000UL,
++        .size = 0x10000UL,
++    },
++    [SI_ATU_REGION_IDX_CLUSTER_UTILITY] = {
++        .region_start_addr = (const uint32_t*)0xC1000000UL,
++        .size = 0x800000UL,
++    },
++    [SI_ATU_REGION_IDX_SMD_EXPANSION] = {
++        .region_start_addr = (const uint32_t*)0xD0000000UL,
++        .size = 0x20000UL,
++    },
++    [SI_ATU_REGION_IDX_SYSTOP_PIK] = {
++        .region_start_addr = (const uint32_t*)0xD0020000UL,
++        .size = 0x2000UL,
++    },
++    [SI_ATU_REGION_IDX_SYSTEM_ID] = {
++        .region_start_addr = (const uint32_t*)0xD0030000UL,
++        .size = 0x10000UL,
++    },
++    [SI_ATU_REGION_IDX_CSS_COUNTERS_TIMERS] = {
++        .region_start_addr = (const uint32_t*)0xD0040000UL,
++        .size = 0x30000UL,
++    },
++    [SI_ATU_REGION_IDX_SHARED_SRAM] = {
++        .region_start_addr = (const uint32_t*)0xE0030000UL,
++        .size = 0x2000UL,
++    },
++    [SI_ATU_REGION_IDX_SHARED_SRAM_NS] = {
++        .region_start_addr = (const uint32_t*)0xE0130000UL,
++        .size = 0x6000UL,
++    },
++};
++
+ #ifdef BUILD_HAS_IMAGE_INTEGRITY_CHECK
+ 
+ FWK_IMPORT_SYM(unsigned long, __imageCRC_start__, IMAGE_CRC_START);
+@@ -119,6 +177,58 @@ static int verify_scr_cfg_integrity(void)
+     return FWK_SUCCESS;
+ }
+ 
++static void verify_atu_cfg(void)
++{
++    uint32_t value;
++
++    /*
++     * Read the start and end address of each regions.
++     * Expect an abort if the region configuration is not as expected.
++     */
++    for (uint32_t i = 0; i < SI_ATU_REGION_COUNT; ++i) {
++        const volatile uint32_t *region_start_address =
++            (volatile uint32_t *)si_atu_regions[i].region_start_addr;
++        const volatile uint32_t *region_end_address =
++            (volatile uint32_t
++                 *)(si_atu_regions[i].region_start_addr + ((si_atu_regions[i].size - 4) / 4U));
++
++        value = *(region_start_address);
++        value = *(region_end_address);
++        (void)value;
++    }
++}
++
++int pd_transition_ap_platform_hook(unsigned int pd_state)
++{
++    static bool is_atu_check_done = false;
++
++    switch (pd_state) {
++    case (unsigned int)MOD_PD_STATE_OFF:
++    case (unsigned int)MOD_PD_STATE_OFF_0:
++    case (unsigned int)MOD_PD_STATE_OFF_1:
++    case (unsigned int)MOD_PD_STATE_OFF_2:
++    case (unsigned int)MOD_PD_STATE_SLEEP:
++        /* do nothing */
++        break;
++    case (unsigned int)MOD_PD_STATE_ON:
++        /* Perform ATU cfg check once during boot */
++        if (is_atu_check_done == false) {
++            FWK_LOG_INFO(
++                "[SI0-PLATFORM] AP domain has been turned on, performing ATU "
++                "cfg check");
++            is_atu_check_done = true;
++            /* Verify ATU config integrity. Any mismatch will result in abort */
++            verify_atu_cfg();
++        }
++        break;
++    default:
++        /* Unsupported Power Domain state, do nothing */
++        break;
++    }
++
++    return FWK_SUCCESS;
++}
++
+ int platform_init_hook(void *params)
+ {
+     int status = FWK_SUCCESS;
+-- 
+2.43.0
+

@@ -67,6 +67,10 @@ SRC_URI:append = " \
     file://0049-mod-scmi-perf-Limit-fast-channel-process-events-to-a.patch \
     file://0050-mod-scmi_system_power-fix-const-correctness-of-state.patch \
     file://0051-prod-rdaspen-Assign-AP-RAS-FFH-SPI-to-GIC-view-1.patch \
+    file://0052-arm-common-Support-CRC-patcher-for-image.patch \
+    file://0053-arm-rdaspen-Enable-image-integrity-check-at-boot.patch \
+    file://0054-prod-rdaspen-Introduce-sanity-check-for-SCR-configur.patch \
+    file://0055-prod-rdaspen-Introduce-sanity-check-for-ATU-configur.patch \
 "
 # cSpell:enable
 
