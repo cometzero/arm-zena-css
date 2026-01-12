@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -29,13 +29,14 @@ stages:
 
 # Include jobs
 include:
-  - project: $SW_REF_STACK_PROJECT
-    ref: $SW_REF_STACK_PROJECT_VERSION
+  - project: $CI_AUTOMATION_PROJECT
+    ref: $CI_AUTOMATION_PROJECT_VERSION
     file:
+      - .gitlab/ci/common-job-helpers.yml
       - .gitlab/ci/baseline-quality-checks.yml
+      - .gitlab/ci/docs-build.yml
 
   # Local CI fragments for this repo
   - local: '.gitlab/ci/rules.yml'
   - local: '.gitlab/ci/arm-zena-css-build.yml'
-  - local: '.gitlab/ci/docs-build.yml'
   - local: '.gitlab/ci/yocto-qa.yml'
