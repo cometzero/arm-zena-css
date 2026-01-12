@@ -1,35 +1,44 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
 
 from oeqa.runtime.case import OERuntimeTestCase
 from oeqa.core.decorator.depends import OETestDepends
+from oeqa.utils.scp_cli_utils import ScpCliUtils, ScpTestUtils
+from oeqa.utils.linux_terminal_utils import ConsoleDrainUtils
 
 
-class SafetyDiagnosticsTestSSUFMU(OERuntimeTestCase):
+class SafetyDiagnosticsTestSSUFMU(
+        ScpCliUtils,
+        ConsoleDrainUtils,
+        ScpTestUtils,
+        OERuntimeTestCase):
+    """
+    SSU and FMU integration tests using the SCP Debugger CLI.
+    """
+
+    # Matches: "X Tests Y Failures Z Ignored"
+    SUMMARY_RE = (
+        r"(?P<total>\d+)\s+Tests\s+"
+        r"(?P<failures>\d+)\s+Failures\s+"
+        r"(?P<ignored>\d+)\s+Ignored"
+    )
+
     def setUp(self):
         super().setUp()
-        self.console = 'scp'
-
-    def scp_debug_cli(self, test_command, timeout=60):
-        # Send 'ctrl+e' to enter the console
-        self.target.sendcontrol(self.console, 'e')
-        self.target.expect(self.console, r'>', timeout=timeout)
-        self.target.sendline(self.console, f'test {test_command}')
-        self.target.expect(self.console, r'>', timeout=timeout)
-        # Send 'ctrl+d' to exit the console
-        self.target.sendcontrol(self.console, 'd')
-        self.target.expect(self.console, r'0 Failures', timeout=timeout)
+        self.console = "scp"
+        self.pc_console = "default"
 
     @OETestDepends(['test_10_linuxboot.LinuxBootTest.test_linux_boot'])
     def test_safety_island_ssu(self):
-        self.scp_debug_cli('ssu', timeout=60)
+        self.run_test("ssu")
 
     @OETestDepends([
      'test_10_safetydiagnostics_ssu_fmu.'
      'SafetyDiagnosticsTestSSUFMU.test_safety_island_ssu'
     ])
     def test_safety_island_fmu(self):
-        self.scp_debug_cli('fmu', timeout=60)
+        """Run and validate FMU integration tests."""
+        self.run_test("fmu")

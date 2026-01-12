@@ -175,6 +175,7 @@ NVEDIT
 objcopy
 OECMAKE
 OEFVP
+oefvpsshtarget
 oelint
 OEMAKE
 oeqa
