@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -44,6 +44,18 @@ workflow:
     - changes: *ci-patterns
     - changes: *arm-zena-css-layer-patterns
 
+# Documentation rules
+.docs:rules:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - .gitlab-ci.yml
+        - .gitlab/ci/docs-build.yml
+        - documentation/**/*
+        - documentation/*
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
+
 # Layer check rules
 .layer-check:rules:
   rules:
@@ -51,3 +63,8 @@ workflow:
       changes: *global-patterns
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
+
+# Jobs should include only this one
+.frequency-jobs:rules:
+  rules:
+    - when: on_success
