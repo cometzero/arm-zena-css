@@ -195,6 +195,7 @@ poweroff
 POWERSAVE
 prefuncs
 pregen
+prehook
 PREPROCESS
 psatest
 PSCI

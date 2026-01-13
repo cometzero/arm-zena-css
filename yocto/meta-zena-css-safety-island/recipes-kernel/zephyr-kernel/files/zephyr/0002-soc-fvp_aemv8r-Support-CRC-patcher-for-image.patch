@@ -1,0 +1,259 @@
+From 494e47bd56c7008be02dd0e12870a35385894e33 Mon Sep 17 00:00:00 2001
+From: Archish Venkatesh <Archish.Venkatesh@arm.com>
+Date: Wed, 3 Dec 2025 10:09:21 +0530
+Subject: [PATCH] soc: fvp_aemv8r: Support image integrity verification
+
+Introduce crc placeholder in linker to be appended for the image.
+
+Since SMP feature modifies the boot parameters at early stage,
+effects the CRC calculation at runtime.
+Dedicate a section for boot params so we can exclude this
+section for crc calculation.
+Introduce script to calculate and patch the CRC at post build.
+The script calculates CRC of given image excluding the
+boot param and crc section.
+
+At boot, calculate the CRC of image in RAM and compare with
+precalculated CRC which is done in post build.
+Halts the boot if there is a mismatch.
+
+Upstream-Status: Pending
+
+Signed-off-by: Archish Venkatesh <archish.venkatesh@arm.com>
+---
+ CMakeLists.txt                              | 12 +++++
+ arch/arm64/core/smp.c                       |  3 +-
+ include/zephyr/arch/arm64/scripts/linker.ld | 22 ++++++++
+ include/zephyr/linker/linker-defs.h         |  3 ++
+ scripts/image_crc_patcher.py                | 60 +++++++++++++++++++++
+ soc/arm/fvp_aemv8r/CMakeLists.txt           |  1 +
+ soc/arm/fvp_aemv8r/Kconfig.defconfig        |  3 ++
+ soc/arm/fvp_aemv8r/aarch64/soc.c            | 35 +++++++++++-
+ 8 files changed, 137 insertions(+), 2 deletions(-)
+ create mode 100644 scripts/image_crc_patcher.py
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index cd141c12dea..63b2dc69048 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2135,6 +2135,18 @@ add_custom_command(
+   COMMAND_EXPAND_LISTS
+   )
+ 
++if(CONFIG_ENABLE_IMAGE_INTEGRITY_CHECK)
++# Add post_build_commands to append image crc to the final .bin file.
++add_custom_command(
++  TARGET ${logical_target_for_zephyr_elf}
++  POST_BUILD
++  COMMAND ${PYTHON_EXECUTABLE}
++          ${CMAKE_CURRENT_SOURCE_DIR}/scripts/image_crc_patcher.py
++          "${PROJECT_BINARY_DIR}/${KERNEL_BIN_NAME}"
++  COMMENT "Running CRC calculater script"
++  )
++endif()
++
+ # To populate with hex files to merge, do the following:
+ #  set_property(GLOBAL APPEND PROPERTY HEX_FILES_TO_MERGE ${my_local_list})
+ # Note that the zephyr.hex file will not be included automatically.
+diff --git a/arch/arm64/core/smp.c b/arch/arm64/core/smp.c
+index fd9d457ea7d..1210b444df9 100644
+--- a/arch/arm64/core/smp.c
++++ b/arch/arm64/core/smp.c
+@@ -48,7 +48,8 @@ BUILD_ASSERT(offsetof(struct boot_params, mpid) == BOOT_PARAM_MPID_OFFSET);
+ BUILD_ASSERT(offsetof(struct boot_params, sp) == BOOT_PARAM_SP_OFFSET);
+ BUILD_ASSERT(offsetof(struct boot_params, voting) == BOOT_PARAM_VOTING_OFFSET);
+ 
+-volatile struct boot_params __aligned(L1_CACHE_BYTES) arm64_cpu_boot_params = {
++volatile __attribute__((section(".boot_params")))
++struct boot_params __aligned(L1_CACHE_BYTES) arm64_cpu_boot_params = {
+ 	.mpid = -1,
+ };
+ 
+diff --git a/include/zephyr/arch/arm64/scripts/linker.ld b/include/zephyr/arch/arm64/scripts/linker.ld
+index d5a4e25abaa..83dcf947d6c 100644
+--- a/include/zephyr/arch/arm64/scripts/linker.ld
++++ b/include/zephyr/arch/arm64/scripts/linker.ld
+@@ -270,6 +270,28 @@ SECTIONS
+     __data_region_end = .;
+     __data_region_load_start = LOADADDR(_DATA_SECTION_NAME);
+ 
++    /*
++     * Since SMP feature modifies the boot parameters at early stage,
++     * effects the CRC calculation at runtime.
++     * Dedicate a section for boot params so we can exclude this
++     * section for crc calculation.
++     */
++    SECTION_PROLOGUE(.boot_params,,)
++    {
++        __bootparams_start = .;
++        *(.boot_params)
++        __bootparams_end = .;
++    } GROUP_DATA_LINK_IN(RAMABLE_REGION, ROMABLE_REGION)
++
++#ifdef CONFIG_ENABLE_IMAGE_INTEGRITY_CHECK
++    SECTION_PROLOGUE(.image_crc,,)
++    {
++        __imageCRC_start = .;
++        *(.image_crc)
++        __imageCRC_end = .;
++    } GROUP_DATA_LINK_IN(RAMABLE_REGION, ROMABLE_REGION)
++#endif
++
+     SECTION_DATA_PROLOGUE(_BSS_SECTION_NAME,(NOLOAD), BSS_ALIGN)
+     {
+         . = ALIGN(8);
+diff --git a/include/zephyr/linker/linker-defs.h b/include/zephyr/linker/linker-defs.h
+index 14bbc250f4c..eebd38a6996 100644
+--- a/include/zephyr/linker/linker-defs.h
++++ b/include/zephyr/linker/linker-defs.h
+@@ -128,6 +128,9 @@ extern char __rom_region_start[];
+ extern char __rom_region_end[];
+ extern char __rom_region_size[];
+ 
++/* Includes bootparam data */
++extern char __bootparams_start[];
++
+ /* Includes all ROMable data, i.e. the size of the output image file. */
+ extern char _flash_used[];
+ 
+diff --git a/scripts/image_crc_patcher.py b/scripts/image_crc_patcher.py
+new file mode 100644
+index 00000000000..5680a2200ed
+--- /dev/null
++++ b/scripts/image_crc_patcher.py
+@@ -0,0 +1,60 @@
++#!/usr/bin/env python3
++#
++# Copyright (c) 2025 Arm Limited (or its affiliates). All rights reserved.
++# SPDX-License-Identifier: Apache-2.0
++#
++
++"""This script will take the input binary and calculates the CRC32 with
++polynomial 0x4C11DB7. Appends the CRC to the binary.
++"""
++
++import sys
++import binascii
++import os
++
++def calculate_and_append_crc32(input_filepath):
++    """
++    Calculates the CRC32 of a binary file, appends it to the end.
++
++    Args:
++        input_filepath (str): The path to the input binary file.
++    """
++    try:
++        with open(input_filepath, 'rb') as f_in:
++            file_content = f_in.read()
++
++        # Exclude the last 52 bytes for CRC calculation which has boot params and CRC itself.
++        file_content_WO_boot_params_and_CRC = file_content[:-52]
++
++        # Exclude the last 4 bytes where CRC is appended.
++        file_content_WO_last_4_bytes = file_content[:-4]
++
++        # Calculate CRC32
++        crc32_value = binascii.crc32(file_content_WO_boot_params_and_CRC) & 0xFFFFFFFF  # Ensure 32-bit unsigned
++
++        # Convert CRC32 to bytes (little-endian for common usage)
++        crc32_bytes = crc32_value.to_bytes(4, byteorder='little')
++
++        # Append CRC32 to the file content
++        new_file_content = file_content_WO_last_4_bytes + crc32_bytes
++
++        # Write the new content to the output file
++        with open(input_filepath, 'wb') as f_out:
++            f_out.write(new_file_content)
++
++        print(f"CRC32 calculated: 0x{crc32_value:08X}")
++        print(f"CRC updated file: {input_filepath}")
++
++    except FileNotFoundError:
++        print(f"Error: Input file not found at '{input_filepath}'")
++    except Exception as e:
++        print(f"An error occurred: {e}")
++
++if __name__ == "__main__":
++    if len(sys.argv) != 2:
++        print("Usage: python3 crc_appender.py <input_binary_path>")
++        sys.exit(1)
++
++    input_path = sys.argv[1]
++
++    calculate_and_append_crc32(input_path)
+diff --git a/soc/arm/fvp_aemv8r/CMakeLists.txt b/soc/arm/fvp_aemv8r/CMakeLists.txt
+index 09a01f47ebd..cd09945fd36 100644
+--- a/soc/arm/fvp_aemv8r/CMakeLists.txt
++++ b/soc/arm/fvp_aemv8r/CMakeLists.txt
+@@ -1,5 +1,6 @@
+ # Copyright (c) 2021 Arm Limited (or its affiliates). All rights reserved.
+ # SPDX-License-Identifier: Apache-2.0
++
+ if(CONFIG_SOC_FVP_AEMV8R_AARCH64)
+   zephyr_library_sources(aarch64/soc.c)
+   zephyr_library_sources_ifdef(CONFIG_ARM_MPU aarch64/arm_mpu_regions.c)
+diff --git a/soc/arm/fvp_aemv8r/Kconfig.defconfig b/soc/arm/fvp_aemv8r/Kconfig.defconfig
+index 8fd46271f2c..b317617fe9e 100644
+--- a/soc/arm/fvp_aemv8r/Kconfig.defconfig
++++ b/soc/arm/fvp_aemv8r/Kconfig.defconfig
+@@ -6,6 +6,9 @@ if SOC_SERIES_FVP_AEMV8R
+ config SYS_CLOCK_HW_CYCLES_PER_SEC
+ 	default 100000000
+ 
++config ENABLE_IMAGE_INTEGRITY_CHECK
++	bool "Run image integrity check at early boot"
++
+ config NUM_IRQS
+ 	default 128
+ 
+diff --git a/soc/arm/fvp_aemv8r/aarch64/soc.c b/soc/arm/fvp_aemv8r/aarch64/soc.c
+index 8ceefbc2a56..c6faa833729 100644
+--- a/soc/arm/fvp_aemv8r/aarch64/soc.c
++++ b/soc/arm/fvp_aemv8r/aarch64/soc.c
+@@ -1,8 +1,41 @@
+ /*
+- * Copyright (c) 2021 Arm Limited (or its affiliates). All rights reserved.
++ * Copyright (c) 2021-2025 Arm Limited (or its affiliates). All rights reserved.
+  * SPDX-License-Identifier: Apache-2.0
+  */
+ #include <zephyr/kernel.h>
++#include <zephyr/linker/linker-defs.h>
++#include <zephyr/sys/crc.h>
++
++#if defined(CONFIG_ENABLE_IMAGE_INTEGRITY_CHECK)
++static volatile __attribute__((section(".image_crc")))
++uint32_t image_crc_placeholder = 0xFFFFFFFF;
++
++static bool verify_image_crc(void)
++{
++    // length of the image can be obtained from linker symbol excluding CRC.
++    size_t length = (__bootparams_start - __rom_region_start);
++
++    if ((crc32_ieee((uint8_t *)__rom_region_start, length)) !=
++        image_crc_placeholder) {
++        return false;
++    }
++    return true;
++}
++#endif /* CONFIG_ENABLE_IMAGE_INTEGRITY_CHECK */
++
++#if defined(CONFIG_SOC_PREP_HOOK)
++void soc_prep_hook(void)
++{
++#if defined(CONFIG_ENABLE_IMAGE_INTEGRITY_CHECK)
++	// Perform integrity check of the firmware.
++	if(true != verify_image_crc())
++	{
++		// CRC verification of the firmware failed.
++		while(1);
++	}
++#endif /* CONFIG_ENABLE_IMAGE_INTEGRITY_CHECK */
++}
++#endif /* CONFIG_SOC_PREP_HOOK */
+ 
+ #ifdef CONFIG_SOC_FVP_AEMV8R_SIMULATE_CPU_PM
+ 
+-- 
+2.43.0
+
