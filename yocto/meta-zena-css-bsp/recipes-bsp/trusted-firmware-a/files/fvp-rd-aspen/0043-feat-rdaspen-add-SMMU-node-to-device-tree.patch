@@ -1,0 +1,45 @@
+From 610c76118c2ae215debaf3a1938969a955ddab86 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Tue, 6 Jan 2026 13:17:26 +0000
+Subject: [PATCH] feat(rdaspen): add SMMU node to device tree
+
+Add the AP SMMU node at 0x1C0000000 along its combined interrupt.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ fdts/rdaspen.dts | 13 ++++++++++++-
+ 1 file changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/fdts/rdaspen.dts b/fdts/rdaspen.dts
+index 498935677..b6638107d 100644
+--- a/fdts/rdaspen.dts
++++ b/fdts/rdaspen.dts
+@@ -1,5 +1,5 @@
+ /*
+- * Copyright (c) 2025, Arm Limited. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -223,6 +223,17 @@
+ 			memory-region = <&ras_buffer>;
+ 			interrupts = <GIC_SPI 57 IRQ_TYPE_EDGE_RISING>;
+ 		};
++
++		smmu: iommu@1c0000000
++		{
++			compatible = "arm,smmu-v3";
++			reg = <0x1 0xc0000000 0x0 0x8000000>;
++			dma-coherent;
++			#iommu-cells = <1>;
++			interrupts = <GIC_SPI 65 IRQ_TYPE_EDGE_RISING>;
++			interrupt-names = "combined";
++			msi-parent = <&its1 0x10000>;
++		};
+ 	};
+ 
+ 	psci {
+-- 
+2.34.1
+

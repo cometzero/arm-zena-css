@@ -73,6 +73,7 @@ SRC_URI:append = " \
     file://0040-feat-rdaspen-Add-AP-standalone-reset-support.patch \
     file://0041-fix-psci-Fix-GIC-bring-up-order-for-graceful-reset.patch \
     file://0042-fix-rdaspen-Initialize-BL31-runtime-console.patch \
+    file://0043-feat-rdaspen-add-SMMU-node-to-device-tree.patch \
 "
 # cSpell:enable
 

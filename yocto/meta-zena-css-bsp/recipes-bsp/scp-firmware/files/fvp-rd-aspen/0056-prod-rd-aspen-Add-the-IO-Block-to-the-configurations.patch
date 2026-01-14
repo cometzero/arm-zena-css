@@ -1,0 +1,89 @@
+From a610c732b9452655f594084ca77b9802c13ccbf1 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Wed, 14 Jan 2026 16:19:11 +0000
+Subject: [PATCH] prod/rd-aspen: Add the IO Block to the configurations
+
+1- Add the IO Block to the CMN configurations in order
+to access the SMMU.
+2- Add the SMMU SPI to the AP GIC multiview configurations.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../rdaspen/si0_ramfw/config_cmn_cyprus.c            | 12 +++++++++++-
+ .../rdaspen/si0_ramfw/config_gicx00_multiview.c      |  2 ++
+ .../rdaspen/si0_ramfw/include/cmn_node_id.h          |  3 ++-
+ 3 files changed, 15 insertions(+), 2 deletions(-)
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_cmn_cyprus.c b/product/automotive-rd/rdaspen/si0_ramfw/config_cmn_cyprus.c
+index 17d3dfb1d..5701ecc11 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_cmn_cyprus.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_cmn_cyprus.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -157,6 +157,16 @@ static const struct mod_cmn_cyprus_mem_region_map mmap[] = {
+         .type = MOD_CMN_CYPRUS_MEM_REGION_TYPE_IO,
+         .node_id = NODE_ID_HND,
+     },
++    {
++        /*
++         * IO Block 0
++         * Map: 0x01_C000_0000 - 0x01_C7FF_FFFF (128 MB)
++         */
++        .base = UINT64_C(0x01C0000000),
++        .size = UINT64_C(128) * FWK_MIB,
++        .type = MOD_CMN_CYPRUS_MEM_REGION_TYPE_IO,
++        .node_id = NODE_ID_HNP1,
++    },
+ };
+ 
+ static struct mod_cmn_cyprus_config cmn_config_table[1] = {
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+index 2c449248b..d77391d8f 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+@@ -15,6 +15,7 @@
+ #define AP_NS_WDOG_IRQ          82
+ #define AP_NS_UART_IRQ          84
+ #define AP_RAS_FFH_NOTIFY_IRQ   89
++#define AP_SMMU_COMBINED_IRQ    97
+ #define AP_MHU3_AP2SI0_NS_IRQ   144
+ #define AP_MHU3_SI02AP_NS_IRQ   145
+ #define AP_CLUSTER0_DSU_PMU_IRQ 248
+@@ -89,6 +90,7 @@ static const struct mod_gicx00_multiview_spi_map ap_spi_map[] = {
+     { AP_NS_WDOG_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { AP_NS_UART_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { AP_RAS_FFH_NOTIFY_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { AP_SMMU_COMBINED_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { AP_MHU3_AP2SI0_NS_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { AP_MHU3_SI02AP_NS_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { AP_CLUSTER0_DSU_PMU_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/cmn_node_id.h b/product/automotive-rd/rdaspen/si0_ramfw/include/cmn_node_id.h
+index d8c31a7ca..b1f312378 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/cmn_node_id.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/cmn_node_id.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -16,6 +16,7 @@
+  */
+ #define NODE_ID_HNI1 28 /* System Management Block */
+ #define NODE_ID_HND  4 /* System Control Block */
++#define NODE_ID_HNP1 348 /* IO Block 0 */
+ 
+ #define NODE_ID_SBSX0 0
+ #define NODE_ID_SBSX1 88
+-- 
+2.34.1
+

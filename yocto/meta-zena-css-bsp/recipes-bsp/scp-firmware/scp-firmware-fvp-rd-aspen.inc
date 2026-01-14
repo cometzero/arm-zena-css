@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2024-2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2024-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -71,6 +71,7 @@ SRC_URI:append = " \
     file://0053-arm-rdaspen-Enable-image-integrity-check-at-boot.patch \
     file://0054-prod-rdaspen-Introduce-sanity-check-for-SCR-configur.patch \
     file://0055-prod-rdaspen-Introduce-sanity-check-for-ATU-configur.patch \
+    file://0056-prod-rd-aspen-Add-the-IO-Block-to-the-configurations.patch \
 "
 # cSpell:enable
 
