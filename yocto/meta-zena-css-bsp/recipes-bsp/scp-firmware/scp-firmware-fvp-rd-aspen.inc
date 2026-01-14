@@ -87,6 +87,8 @@ SRC_URI:append = " \
     file://0069-product-rd-aspen-Add-smcf-platform-module.patch \
     file://0070-product-rd-aspen-Add-smcf-client-module.patch \
     file://0071-product-rd-aspen-Add-test-smcf-module.patch \
+    file://0072-arch-aarch64-Implement-AArch64-exception-dump.patch \
+    file://0073-product-rdaspen-Enable-exception-symtab-and-raise-RA.patch \
 "
 # cSpell:enable
 

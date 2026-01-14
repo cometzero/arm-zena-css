@@ -1,0 +1,1049 @@
+From f63c1c06b27223290ccd28bb1b9112fede6d3904 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Thu, 29 Jan 2026 14:38:19 +0000
+Subject: [PATCH] arch/aarch64: Implement AArch64 exception dump
+
+1- Add shared AArch64 exception context definitions and dump
+routine to log registers, syndrome info, and stack context
+on faults.
+
+2- Wire exception vectors to capture EL state and invoke the
+dump handler instead of spinning silently.
+
+3- Embed a compact symbol map to resolve call traces at runtime.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ CMakeLists.txt                                |  53 +++
+ arch/arm/aarch64/CMakeLists.txt               |  13 +-
+ arch/arm/aarch64/include/arch_exceptions.h    | 121 +++++++
+ .../aarch64/src/arch_exception_symtab_blob.c  |  15 +
+ arch/arm/aarch64/src/arch_exceptions.S        | 156 ++++++--
+ arch/arm/aarch64/src/arch_exceptions.c        | 335 ++++++++++++++++++
+ cmake/Toolchain/Clang-Baremetal.cmake         |   5 +-
+ cmake/Toolchain/GNU-Baremetal.cmake           |   5 +-
+ tools/gen_exception_symtab.py                 | 181 ++++++++++
+ 9 files changed, 859 insertions(+), 25 deletions(-)
+ create mode 100644 arch/arm/aarch64/include/arch_exceptions.h
+ create mode 100644 arch/arm/aarch64/src/arch_exception_symtab_blob.c
+ create mode 100644 arch/arm/aarch64/src/arch_exceptions.c
+ create mode 100644 tools/gen_exception_symtab.py
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 80c33d702..c1cf460cb 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -309,6 +309,33 @@ cmake_dependent_option(
+     "DEFINED SCP_ENABLE_IMAGE_INTEGRITY_VERIFICATION"
+     "${SCP_ENABLE_IMAGE_INTEGRITY_VERIFY}")
+ 
++set(SCP_ENABLE_EXCEPTION_SYMTAB_DEFAULT OFF)
++if(DEFINED SCP_ENABLE_EXCEPTION_SYMTAB)
++    set(SCP_ENABLE_EXCEPTION_SYMTAB_DEFAULT "${SCP_ENABLE_EXCEPTION_SYMTAB}")
++endif()
++
++option(
++    SCP_ENABLE_EXCEPTION_SYMTAB
++    "Generate AArch64 exception symbol table and inject into the ELF"
++    ${SCP_ENABLE_EXCEPTION_SYMTAB_DEFAULT})
++if(DEFINED SCP_ENABLE_EXCEPTION_SYMTAB AND
++   NOT DEFINED CACHE{SCP_ENABLE_EXCEPTION_SYMTAB})
++    set(
++        SCP_ENABLE_EXCEPTION_SYMTAB
++        "${SCP_ENABLE_EXCEPTION_SYMTAB_DEFAULT}"
++        CACHE BOOL
++        "Generate AArch64 exception symbol table and inject into the ELF")
++endif()
++
++if(NOT DEFINED SCP_EXCEPTION_SYMTAB_MAX_SIZE)
++    set(SCP_EXCEPTION_SYMTAB_MAX_SIZE "65536")
++endif()
++set(
++    SCP_EXCEPTION_SYMTAB_MAX_SIZE
++    "${SCP_EXCEPTION_SYMTAB_MAX_SIZE}"
++    CACHE STRING
++    "Max size in bytes reserved for the AArch64 exception symbol table")
++
+ # Include firmware specific build options
+ include("${SCP_FIRMWARE_SOURCE_DIR}/Buildoptions.cmake" OPTIONAL)
+ 
+@@ -327,6 +354,32 @@ macro(add_executable target)
+     _add_executable(${target} ${ARGN})
+ 
+     if("${target}" STREQUAL "${SCP_FIRMWARE_TARGET}")
++        if(SCP_ENABLE_EXCEPTION_SYMTAB AND (SCP_ARCHITECTURE STREQUAL "aarch64"))
++            if(CMAKE_NM)
++                set(AARCH64_EXCEPTION_SYMTAB_NM "${CMAKE_NM}")
++            else()
++                set(AARCH64_EXCEPTION_SYMTAB_NM "nm")
++            endif()
++
++            add_custom_command(
++                TARGET ${target} POST_BUILD
++                COMMAND ${Python3_EXECUTABLE}
++                        ${CMAKE_SOURCE_DIR}/tools/gen_exception_symtab.py
++                        "$<TARGET_FILE:${target}>"
++                        "${CMAKE_BINARY_DIR}/arch/${SCP_ARCHITECTURE}/arch_exception_symtab.bin"
++                        --format bin
++                        --max-size ${SCP_EXCEPTION_SYMTAB_MAX_SIZE}
++                        --nm "${AARCH64_EXCEPTION_SYMTAB_NM}"
++                COMMAND ${CMAKE_OBJCOPY}
++                        --update-section
++                        ".exception_symtab=${CMAKE_BINARY_DIR}/arch/${SCP_ARCHITECTURE}/arch_exception_symtab.bin"
++                        --set-section-flags
++                        ".exception_symtab=alloc,load,readonly,data"
++                        "$<TARGET_FILE:${target}>"
++                COMMENT "Generating AArch64 exception symbol table"
++                VERBATIM)
++        endif()
++
+         if(SCP_GENERATE_FLAT_BINARY)
+             #
+             # Invoke 'objcopy' or 'fromelf', which we use to generate a flat
+diff --git a/arch/arm/aarch64/CMakeLists.txt b/arch/arm/aarch64/CMakeLists.txt
+index 78b9ac9bf..7c075260e 100644
+--- a/arch/arm/aarch64/CMakeLists.txt
++++ b/arch/arm/aarch64/CMakeLists.txt
+@@ -1,6 +1,6 @@
+ #
+ # Arm SCP/MCP Software
+-# Copyright (c) 2024-2025, Arm Limited and Contributors. All rights reserved.
++# Copyright (c) 2024-2026, Arm Limited and Contributors. All rights reserved.
+ #
+ # SPDX-License-Identifier: BSD-3-Clause
+ #
+@@ -11,6 +11,15 @@ endif()
+ 
+ add_library(arch-aarch64)
+ 
++if(SCP_ENABLE_EXCEPTION_SYMTAB)
++    target_compile_definitions(
++        arch-aarch64 PRIVATE
++        "AARCH64_EXCEPTION_SYMTAB_MAX_SIZE=${SCP_EXCEPTION_SYMTAB_MAX_SIZE}")
++    target_link_options(
++        arch-aarch64 INTERFACE
++        "LINKER:--undefined=aarch64_exception_symtab_blob")
++endif()
++
+ target_include_directories(arch-aarch64
+                            PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
+                                   "${CMAKE_CURRENT_SOURCE_DIR}/../common/include")
+@@ -19,6 +28,8 @@ target_sources(
+     arch-aarch64
+     PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/arch_crt0.S"
+             "${CMAKE_CURRENT_SOURCE_DIR}/src/arch_exceptions.S"
++            "${CMAKE_CURRENT_SOURCE_DIR}/src/arch_exceptions.c"
++            "${CMAKE_CURRENT_SOURCE_DIR}/src/arch_exception_symtab_blob.c"
+             "${CMAKE_CURRENT_SOURCE_DIR}/src/arch_gic.c"
+             "${CMAKE_CURRENT_SOURCE_DIR}/src/arch_main.c"
+             "${CMAKE_CURRENT_SOURCE_DIR}/../common/src/arch_mm.c"
+diff --git a/arch/arm/aarch64/include/arch_exceptions.h b/arch/arm/aarch64/include/arch_exceptions.h
+new file mode 100644
+index 000000000..50a71d09f
+--- /dev/null
++++ b/arch/arm/aarch64/include/arch_exceptions.h
+@@ -0,0 +1,121 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2026, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#ifndef ARCH_EXCEPTIONS_H
++#define ARCH_EXCEPTIONS_H
++
++#ifndef __ASSEMBLER__
++#    include <stdint.h>
++#endif
++
++#define AARCH64_EXCEPTION_VECTOR_IDX_SYNC_CURRENT_EL_SP0     0u
++#define AARCH64_EXCEPTION_VECTOR_IDX_IRQ_CURRENT_EL_SP0      1u
++#define AARCH64_EXCEPTION_VECTOR_IDX_FIQ_CURRENT_EL_SP0      2u
++#define AARCH64_EXCEPTION_VECTOR_IDX_SERROR_CURRENT_EL_SP0   3u
++#define AARCH64_EXCEPTION_VECTOR_IDX_SYNC_CURRENT_EL_SPX     4u
++#define AARCH64_EXCEPTION_VECTOR_IDX_IRQ_CURRENT_EL_SPX      5u
++#define AARCH64_EXCEPTION_VECTOR_IDX_FIQ_CURRENT_EL_SPX      6u
++#define AARCH64_EXCEPTION_VECTOR_IDX_SERROR_CURRENT_EL_SPX   7u
++#define AARCH64_EXCEPTION_VECTOR_IDX_SYNC_LOWER_EL_AARCH64   8u
++#define AARCH64_EXCEPTION_VECTOR_IDX_IRQ_LOWER_EL_AARCH64    9u
++#define AARCH64_EXCEPTION_VECTOR_IDX_FIQ_LOWER_EL_AARCH64    10u
++#define AARCH64_EXCEPTION_VECTOR_IDX_SERROR_LOWER_EL_AARCH64 11u
++#define AARCH64_EXCEPTION_VECTOR_IDX_SYNC_LOWER_EL_AARCH32   12u
++#define AARCH64_EXCEPTION_VECTOR_IDX_IRQ_LOWER_EL_AARCH32    13u
++#define AARCH64_EXCEPTION_VECTOR_IDX_FIQ_LOWER_EL_AARCH32    14u
++#define AARCH64_EXCEPTION_VECTOR_IDX_SERROR_LOWER_EL_AARCH32 15u
++#define AARCH64_EXCEPTION_VECTOR_IDX_COUNT                   16u
++
++#define AARCH64_EXCEPTION_MAX_BACKTRACE_DEPTH 16u
++#define AARCH64_EXCEPTION_FRAME_RECORD_SIZE   16u
++#define AARCH64_EXCEPTION_STACK_ALIGNMENT     16u
++#define AARCH64_EXCEPTION_STACK_DUMP_SIZE     256u
++
++#ifndef AARCH64_EXCEPTION_SYMTAB_MAX_SIZE
++#    define AARCH64_EXCEPTION_SYMTAB_MAX_SIZE 0u
++#endif
++
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X0         0x00
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X1         0x08
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X2         0x10
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X3         0x18
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X4         0x20
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X5         0x28
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X6         0x30
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X7         0x38
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X8         0x40
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X9         0x48
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X10        0x50
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X11        0x58
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X12        0x60
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X13        0x68
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X14        0x70
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X15        0x78
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X16        0x80
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X17        0x88
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X18        0x90
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X19        0x98
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X20        0xA0
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X21        0xA8
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X22        0xB0
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X23        0xB8
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X24        0xC0
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X25        0xC8
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X26        0xD0
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X27        0xD8
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X28        0xE0
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X29        0xE8
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_X30        0xF0
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_SP         0xF8
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_SPSR_ELX   0x100
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_ELR_ELX    0x108
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_ESR_ELX    0x110
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_FAR_ELX    0x118
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_VECTOR     0x120
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_MPIDR_EL1  0x128
++#define AARCH64_EXCEPTION_CONTEXT_OFFSET_CURRENT_EL 0x130
++#define AARCH64_EXCEPTION_CONTEXT_SIZE              0x140
++
++#ifndef __ASSEMBLER__
++struct aarch64_symtab_entry {
++    uint64_t addr;
++    uint32_t name_off;
++    uint32_t size;
++};
++
++struct aarch64_symtab_blob_header {
++    uint32_t magic;
++    uint32_t count;
++    uint32_t strtab_off;
++    uint32_t strtab_size;
++};
++
++struct aarch64_symtab {
++    uint32_t count;
++    const struct aarch64_symtab_entry *entries;
++    const char *strtab;
++};
++
++extern const struct aarch64_symtab aarch64_symtab;
++
++struct aarch64_exception_context {
++    uint64_t x[31];
++    uint64_t sp_elx;
++    uint64_t spsr_el2;
++    uint64_t elr_el2;
++    uint64_t esr_el2;
++    uint64_t far_el2;
++    uint64_t vector;
++    uint64_t mpidr_el1;
++    uint64_t current_el;
++    uint64_t reserved; /* pad to maintain 16-byte stack alignment */
++};
++
++void arch_exception_dump(const struct aarch64_exception_context *context);
++#endif
++
++#endif /* ARCH_EXCEPTIONS_H */
+diff --git a/arch/arm/aarch64/src/arch_exception_symtab_blob.c b/arch/arm/aarch64/src/arch_exception_symtab_blob.c
+new file mode 100644
+index 000000000..41ab086da
+--- /dev/null
++++ b/arch/arm/aarch64/src/arch_exception_symtab_blob.c
+@@ -0,0 +1,15 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2026, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include <arch_exceptions.h>
++
++#include <stdint.h>
++
++#if AARCH64_EXCEPTION_SYMTAB_MAX_SIZE > 0
++const uint8_t aarch64_exception_symtab_blob[AARCH64_EXCEPTION_SYMTAB_MAX_SIZE]
++    __attribute__((section(".exception_symtab"), used, aligned(8))) = { 0 };
++#endif
+diff --git a/arch/arm/aarch64/src/arch_exceptions.S b/arch/arm/aarch64/src/arch_exceptions.S
+index 20e8f7aca..cdf269fcc 100644
+--- a/arch/arm/aarch64/src/arch_exceptions.S
++++ b/arch/arm/aarch64/src/arch_exceptions.S
+@@ -1,45 +1,161 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2024-2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2024-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+ 
++#include <arch_exceptions.h>
++
+ .macro ventry label
+ .align	7
+ b \label
+ .endm
+ 
++.macro aarch64_exception_handler label, vector_id
++\label:
++    sub sp, sp, #AARCH64_EXCEPTION_CONTEXT_SIZE
++    stp x0, x1, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_X0]
++    stp x2, x3, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_X2]
++    stp x4, x5, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_X4]
++    stp x6, x7, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_X6]
++    stp x8, x9, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_X8]
++    stp x10, x11, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_X10]
++    stp x12, x13, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_X12]
++    stp x14, x15, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_X14]
++    stp x16, x17, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_X16]
++    stp x18, x19, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_X18]
++    stp x20, x21, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_X20]
++    stp x22, x23, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_X22]
++    stp x24, x25, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_X24]
++    stp x26, x27, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_X26]
++    stp x28, x29, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_X28]
++    str x30, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_X30]
++
++    add x2, sp, #AARCH64_EXCEPTION_CONTEXT_SIZE
++    str x2, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_SP]
++
++    mov x2, #\vector_id
++    str x2, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_VECTOR]
++
++    mrs x3, CurrentEL
++    lsr x3, x3, #2
++    str x3, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_CURRENT_EL]
++
++    mrs x2, mpidr_el1
++    str x2, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_MPIDR_EL1]
++
++    cmp x3, #1
++    b.eq 1f
++    cmp x3, #2
++    b.eq 2f
++#ifdef ARMV8A64_EL3_SUPPORT
++    cmp x3, #3
++    b.eq 3f
++#endif
++    b 2f
++1:
++    mrs x2, spsr_el1
++    str x2, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_SPSR_ELX]
++    mrs x2, elr_el1
++    str x2, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_ELR_ELX]
++    mrs x2, esr_el1
++    str x2, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_ESR_ELX]
++    mrs x2, far_el1
++    str x2, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_FAR_ELX]
++    b 4f
++2:
++    mrs x2, spsr_el2
++    str x2, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_SPSR_ELX]
++    mrs x2, elr_el2
++    str x2, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_ELR_ELX]
++    mrs x2, esr_el2
++    str x2, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_ESR_ELX]
++    mrs x2, far_el2
++    str x2, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_FAR_ELX]
++    b 4f
++#ifdef ARMV8A64_EL3_SUPPORT
++3:
++    mrs x2, spsr_el3
++    str x2, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_SPSR_ELX]
++    mrs x2, elr_el3
++    str x2, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_ELR_ELX]
++    mrs x2, esr_el3
++    str x2, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_ESR_ELX]
++    mrs x2, far_el3
++    str x2, [sp, #AARCH64_EXCEPTION_CONTEXT_OFFSET_FAR_ELX]
++#endif
++4:
++
++    mov x0, sp
++    bl arch_exception_dump
++
++1:
++    wfe
++    b 1b
++.endm
++
+ .align 11
+ .global exception_vectors
++.extern arch_exception_dump
+ exception_vectors:
+     /* current EL, SP_EL0 */
+-    ventry err_exception    /* synchronous */
+-    ventry err_exception    /* IRQ */
+-    ventry err_exception    /* FIQ */
+-    ventry err_exception    /* SError */
++    ventry sync_current_el_sp0    /* synchronous */
++    ventry irq_current_el_sp0     /* IRQ */
++    ventry fiq_current_el_sp0     /* FIQ */
++    ventry serror_current_el_sp0  /* SError */
+ 
+     /* current EL, SP_ELX */
+-    ventry err_exception    /* synchronous */
+-    ventry err_exception    /* IRQ */
+-    ventry fiq_handler      /* FIQ */
+-    ventry err_exception    /* SError */
++    ventry sync_current_el_spx    /* synchronous */
++    ventry irq_current_el_spx     /* IRQ */
++    ventry fiq_handler            /* FIQ */
++    ventry serror_current_el_spx  /* SError */
+ 
+     /* lower EL using AArch64 */
+-    ventry err_exception    /* synchronous */
+-    ventry err_exception    /* IRQ */
+-    ventry err_exception    /* FIQ */
+-    ventry err_exception    /* SError */
++    ventry sync_lower_el_aarch64   /* synchronous */
++    ventry irq_lower_el_aarch64    /* IRQ */
++    ventry fiq_lower_el_aarch64    /* FIQ */
++    ventry serror_lower_el_aarch64 /* SError */
+ 
+     /* lower EL using AArch32 */
+-    ventry err_exception    /* synchronous */
+-    ventry err_exception    /* IRQ */
+-    ventry err_exception    /* FIQ */
+-    ventry err_exception    /* SError */
++    ventry sync_lower_el_aarch32   /* synchronous */
++    ventry irq_lower_el_aarch32    /* IRQ */
++    ventry fiq_lower_el_aarch32    /* FIQ */
++    ventry serror_lower_el_aarch32 /* SError */
+ 
+-err_exception:
+-    wfe
+-    b err_exception
++aarch64_exception_handler sync_current_el_sp0, \
++    AARCH64_EXCEPTION_VECTOR_IDX_SYNC_CURRENT_EL_SP0
++aarch64_exception_handler irq_current_el_sp0, \
++    AARCH64_EXCEPTION_VECTOR_IDX_IRQ_CURRENT_EL_SP0
++aarch64_exception_handler fiq_current_el_sp0, \
++    AARCH64_EXCEPTION_VECTOR_IDX_FIQ_CURRENT_EL_SP0
++aarch64_exception_handler serror_current_el_sp0, \
++    AARCH64_EXCEPTION_VECTOR_IDX_SERROR_CURRENT_EL_SP0
++
++aarch64_exception_handler sync_current_el_spx, \
++    AARCH64_EXCEPTION_VECTOR_IDX_SYNC_CURRENT_EL_SPX
++aarch64_exception_handler irq_current_el_spx, \
++    AARCH64_EXCEPTION_VECTOR_IDX_IRQ_CURRENT_EL_SPX
++aarch64_exception_handler serror_current_el_spx, \
++    AARCH64_EXCEPTION_VECTOR_IDX_SERROR_CURRENT_EL_SPX
++
++aarch64_exception_handler sync_lower_el_aarch64, \
++    AARCH64_EXCEPTION_VECTOR_IDX_SYNC_LOWER_EL_AARCH64
++aarch64_exception_handler irq_lower_el_aarch64, \
++    AARCH64_EXCEPTION_VECTOR_IDX_IRQ_LOWER_EL_AARCH64
++aarch64_exception_handler fiq_lower_el_aarch64, \
++    AARCH64_EXCEPTION_VECTOR_IDX_FIQ_LOWER_EL_AARCH64
++aarch64_exception_handler serror_lower_el_aarch64, \
++    AARCH64_EXCEPTION_VECTOR_IDX_SERROR_LOWER_EL_AARCH64
++
++aarch64_exception_handler sync_lower_el_aarch32, \
++    AARCH64_EXCEPTION_VECTOR_IDX_SYNC_LOWER_EL_AARCH32
++aarch64_exception_handler irq_lower_el_aarch32, \
++    AARCH64_EXCEPTION_VECTOR_IDX_IRQ_LOWER_EL_AARCH32
++aarch64_exception_handler fiq_lower_el_aarch32, \
++    AARCH64_EXCEPTION_VECTOR_IDX_FIQ_LOWER_EL_AARCH32
++aarch64_exception_handler serror_lower_el_aarch32, \
++    AARCH64_EXCEPTION_VECTOR_IDX_SERROR_LOWER_EL_AARCH32
+ 
+ fiq_handler:
+     /* Save registers onto stack */
+diff --git a/arch/arm/aarch64/src/arch_exceptions.c b/arch/arm/aarch64/src/arch_exceptions.c
+new file mode 100644
+index 000000000..91ee7f706
+--- /dev/null
++++ b/arch/arm/aarch64/src/arch_exceptions.c
+@@ -0,0 +1,335 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2026, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include <fwk_log.h>
++#include <fwk_macros.h>
++
++#include <arch_exceptions.h>
++
++#include <inttypes.h>
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++extern char stack_bottom;
++extern char __stack;
++
++const struct aarch64_symtab aarch64_symtab __attribute__((weak)) = { 0 };
++
++#if AARCH64_EXCEPTION_SYMTAB_MAX_SIZE > 0
++extern const uint8_t
++    aarch64_exception_symtab_blob[AARCH64_EXCEPTION_SYMTAB_MAX_SIZE];
++#endif
++
++static_assert(
++    AARCH64_EXCEPTION_CONTEXT_OFFSET_X0 ==
++        offsetof(struct aarch64_exception_context, x[0]),
++    "AArch64 exception context layout mismatch");
++static_assert(
++    AARCH64_EXCEPTION_CONTEXT_OFFSET_X30 ==
++        offsetof(struct aarch64_exception_context, x[30]),
++    "AArch64 exception context layout mismatch");
++static_assert(
++    AARCH64_EXCEPTION_CONTEXT_OFFSET_SP ==
++        offsetof(struct aarch64_exception_context, sp_elx),
++    "AArch64 exception context layout mismatch");
++static_assert(
++    AARCH64_EXCEPTION_CONTEXT_OFFSET_VECTOR ==
++        offsetof(struct aarch64_exception_context, vector),
++    "AArch64 exception context layout mismatch");
++static_assert(
++    AARCH64_EXCEPTION_CONTEXT_OFFSET_MPIDR_EL1 ==
++        offsetof(struct aarch64_exception_context, mpidr_el1),
++    "AArch64 exception context layout mismatch");
++static_assert(
++    AARCH64_EXCEPTION_CONTEXT_OFFSET_CURRENT_EL ==
++        offsetof(struct aarch64_exception_context, current_el),
++    "AArch64 exception context layout mismatch");
++static_assert(
++    AARCH64_EXCEPTION_CONTEXT_SIZE == sizeof(struct aarch64_exception_context),
++    "AArch64 exception context size mismatch");
++
++#if (FWK_LOG_LEVEL <= FWK_LOG_LEVEL_ERROR) && !defined(FWK_LOG_BUFFERED)
++static const char
++    *const vector_descriptions[AARCH64_EXCEPTION_VECTOR_IDX_COUNT] = {
++        [AARCH64_EXCEPTION_VECTOR_IDX_SYNC_CURRENT_EL_SP0] =
++            "Synchronous exception - current EL using SP_EL0",
++        [AARCH64_EXCEPTION_VECTOR_IDX_IRQ_CURRENT_EL_SP0] =
++            "IRQ - current EL using SP_EL0",
++        [AARCH64_EXCEPTION_VECTOR_IDX_FIQ_CURRENT_EL_SP0] =
++            "FIQ - current EL using SP_EL0",
++        [AARCH64_EXCEPTION_VECTOR_IDX_SERROR_CURRENT_EL_SP0] =
++            "SError - current EL using SP_EL0",
++        [AARCH64_EXCEPTION_VECTOR_IDX_SYNC_CURRENT_EL_SPX] =
++            "Synchronous exception - current EL using SP_ELx",
++        [AARCH64_EXCEPTION_VECTOR_IDX_IRQ_CURRENT_EL_SPX] =
++            "IRQ - current EL using SP_ELx",
++        [AARCH64_EXCEPTION_VECTOR_IDX_FIQ_CURRENT_EL_SPX] =
++            "FIQ - current EL using SP_ELx",
++        [AARCH64_EXCEPTION_VECTOR_IDX_SERROR_CURRENT_EL_SPX] =
++            "SError - current EL using SP_ELx",
++        [AARCH64_EXCEPTION_VECTOR_IDX_SYNC_LOWER_EL_AARCH64] =
++            "Synchronous exception - lower EL using AArch64",
++        [AARCH64_EXCEPTION_VECTOR_IDX_IRQ_LOWER_EL_AARCH64] =
++            "IRQ - lower EL using AArch64",
++        [AARCH64_EXCEPTION_VECTOR_IDX_FIQ_LOWER_EL_AARCH64] =
++            "FIQ - lower EL using AArch64",
++        [AARCH64_EXCEPTION_VECTOR_IDX_SERROR_LOWER_EL_AARCH64] =
++            "SError - lower EL using AArch64",
++        [AARCH64_EXCEPTION_VECTOR_IDX_SYNC_LOWER_EL_AARCH32] =
++            "Synchronous exception - lower EL using AArch32",
++        [AARCH64_EXCEPTION_VECTOR_IDX_IRQ_LOWER_EL_AARCH32] =
++            "IRQ - lower EL using AArch32",
++        [AARCH64_EXCEPTION_VECTOR_IDX_FIQ_LOWER_EL_AARCH32] =
++            "FIQ - lower EL using AArch32",
++        [AARCH64_EXCEPTION_VECTOR_IDX_SERROR_LOWER_EL_AARCH32] =
++            "SError - lower EL using AArch32",
++    };
++static_assert(
++    FWK_ARRAY_SIZE(vector_descriptions) == AARCH64_EXCEPTION_VECTOR_IDX_COUNT,
++    "Vector description count mismatch");
++
++static const struct aarch64_symtab *get_symtab(void)
++{
++#    if AARCH64_EXCEPTION_SYMTAB_MAX_SIZE > 0
++    static struct aarch64_symtab cached_symtab;
++    static bool cached;
++    const struct aarch64_symtab_blob_header *hdr;
++    const uint8_t *blob = aarch64_exception_symtab_blob;
++    uint32_t entries_size;
++    uint32_t total_size;
++
++    if (!cached) {
++        cached = true;
++        if (AARCH64_EXCEPTION_SYMTAB_MAX_SIZE <
++            sizeof(struct aarch64_symtab_blob_header)) {
++            goto fallback;
++        }
++
++        hdr = (const struct aarch64_symtab_blob_header *)blob;
++        if (hdr->magic != 0x5343594d) { /* "SCYM" */
++            goto fallback;
++        }
++
++        entries_size = hdr->count * sizeof(struct aarch64_symtab_entry);
++        total_size = hdr->strtab_off + hdr->strtab_size;
++        if ((hdr->strtab_off <
++             sizeof(struct aarch64_symtab_blob_header) + entries_size) ||
++            (total_size > AARCH64_EXCEPTION_SYMTAB_MAX_SIZE)) {
++            goto fallback;
++        }
++
++        cached_symtab.count = hdr->count;
++        cached_symtab.entries =
++            (const struct aarch64_symtab_entry
++                 *)(blob + sizeof(struct aarch64_symtab_blob_header));
++        cached_symtab.strtab = (const char *)(blob + hdr->strtab_off);
++
++        return &cached_symtab;
++    }
++
++    if (cached_symtab.count != 0) {
++        return &cached_symtab;
++    }
++
++fallback:
++#    endif
++    if ((aarch64_symtab.count == 0) || (aarch64_symtab.entries == NULL) ||
++        (aarch64_symtab.strtab == NULL)) {
++        return NULL;
++    }
++
++    return &aarch64_symtab;
++}
++
++static const char *lookup_symbol(
++    uint64_t addr,
++    uint64_t *sym_addr,
++    uint32_t *sym_size)
++{
++    const struct aarch64_symtab *symtab = get_symtab();
++    size_t lo;
++    size_t hi;
++
++    if (symtab == NULL) {
++        return NULL;
++    }
++
++    lo = 0;
++    hi = symtab->count;
++    while (lo < hi) {
++        size_t mid = lo + ((hi - lo) / 2);
++
++        if (symtab->entries[mid].addr <= addr) {
++            lo = mid + 1;
++        } else {
++            hi = mid;
++        }
++    }
++
++    if (lo == 0) {
++        return NULL;
++    }
++
++    const struct aarch64_symtab_entry *entry = &symtab->entries[lo - 1];
++    if ((entry->size != 0) && (addr >= (entry->addr + entry->size))) {
++        return NULL;
++    }
++
++    if (sym_addr != NULL) {
++        *sym_addr = entry->addr;
++    }
++    if (sym_size != NULL) {
++        *sym_size = entry->size;
++    }
++
++    return symtab->strtab + entry->name_off;
++}
++
++static void log_trace_entry(uint64_t addr, bool is_fault)
++{
++    uint64_t sym_addr = 0;
++    const char *name = lookup_symbol(addr, &sym_addr, NULL);
++
++    if (name != NULL) {
++        FWK_LOG_ERR(
++            "  [<0x%016" PRIx64 ">] %s+0x%" PRIx64 "%s",
++            addr,
++            name,
++            addr - sym_addr,
++            is_fault ? " (fault)" : "");
++    } else {
++        FWK_LOG_ERR(
++            "  [<0x%016" PRIx64 ">]%s", addr, is_fault ? " (fault)" : "");
++    }
++}
++
++static void dump_backtrace(const struct aarch64_exception_context *context)
++{
++    const uint64_t lower = (uint64_t)(uintptr_t)&stack_bottom;
++    const uint64_t upper = (uint64_t)(uintptr_t)&__stack;
++    uint64_t fp = context->x[29];
++    unsigned int depth;
++
++    if ((upper - lower) < 32) {
++        return;
++    }
++
++    FWK_LOG_ERR("Call trace:");
++
++    /* First entry: faulting PC */
++    log_trace_entry(context->elr_el2, true);
++
++    for (depth = 0; depth < AARCH64_EXCEPTION_MAX_BACKTRACE_DEPTH; depth++) {
++        if ((fp < (lower + AARCH64_EXCEPTION_FRAME_RECORD_SIZE)) ||
++            ((fp + AARCH64_EXCEPTION_FRAME_RECORD_SIZE) > upper) ||
++            ((fp & (AARCH64_EXCEPTION_STACK_ALIGNMENT - 1u)) != 0)) {
++            break;
++        }
++
++        uint64_t next_fp = *((uint64_t *)fp);
++        uint64_t lr = *((uint64_t *)(fp + 8));
++
++        log_trace_entry(lr, false);
++
++        if (next_fp <= fp) {
++            break;
++        }
++
++        fp = next_fp;
++    }
++}
++
++static void dump_stack(const struct aarch64_exception_context *context)
++{
++    const uint64_t lower = (uint64_t)(uintptr_t)&stack_bottom;
++    const uint64_t upper = (uint64_t)(uintptr_t)&__stack;
++    uint64_t start = context->sp_elx;
++    uint64_t end;
++    uint64_t addr;
++
++    if (start < lower) {
++        start = lower;
++    } else if (start >= upper) {
++        return;
++    }
++
++    end = context->sp_elx + AARCH64_EXCEPTION_STACK_DUMP_SIZE;
++    if (end > upper) {
++        end = upper;
++    }
++
++    start = (start + (AARCH64_EXCEPTION_STACK_ALIGNMENT - 1u)) &
++        ~(uint64_t)(AARCH64_EXCEPTION_STACK_ALIGNMENT - 1u);
++    if ((end - start) < AARCH64_EXCEPTION_FRAME_RECORD_SIZE) {
++        return;
++    }
++
++    FWK_LOG_ERR("Stack: 0x%016" PRIx64 " to 0x%016" PRIx64 "", start, end);
++
++    for (addr = start; (addr + AARCH64_EXCEPTION_FRAME_RECORD_SIZE) <= end;
++         addr += AARCH64_EXCEPTION_FRAME_RECORD_SIZE) {
++        const uint64_t *words = (const uint64_t *)(uintptr_t)addr;
++
++        FWK_LOG_ERR(
++            "  0x%016" PRIx64 ": 0x%016" PRIx64 " 0x%016" PRIx64,
++            addr,
++            words[0],
++            words[1]);
++    }
++}
++
++void arch_exception_dump(const struct aarch64_exception_context *context)
++{
++    const char *vector = "Unknown";
++    unsigned int idx;
++
++    if ((context->vector < FWK_ARRAY_SIZE(vector_descriptions)) &&
++        (vector_descriptions[context->vector] != NULL)) {
++        vector = vector_descriptions[context->vector];
++    }
++
++    FWK_LOG_ERR("Unhandled exception: %s", vector);
++    FWK_LOG_ERR(
++        "ELR_EL%" PRIu64 "  : 0x%016" PRIx64 "  SPSR_EL%" PRIu64
++        ": 0x%016" PRIx64,
++        context->current_el,
++        context->elr_el2,
++        context->current_el,
++        context->spsr_el2);
++    FWK_LOG_ERR(
++        "ESR_EL%" PRIu64 "  : 0x%016" PRIx64 "   FAR_EL%" PRIu64
++        ": 0x%016" PRIx64,
++        context->current_el,
++        context->esr_el2,
++        context->current_el,
++        context->far_el2);
++    FWK_LOG_ERR("MPIDR_EL1: 0x%016" PRIx64, context->mpidr_el1);
++    FWK_LOG_ERR("SP_ELx   : 0x%016" PRIx64, context->sp_elx);
++
++    for (idx = 0; idx < 30; idx += 2) {
++        FWK_LOG_ERR(
++            "x%-2u: 0x%016" PRIx64 " x%-2u: 0x%016" PRIx64,
++            idx,
++            context->x[idx],
++            idx + 1,
++            context->x[idx + 1]);
++    }
++
++    FWK_LOG_ERR("x30: 0x%016" PRIx64, context->x[30]);
++
++    dump_backtrace(context);
++    dump_stack(context);
++
++    fwk_log_flush();
++}
++#else
++void arch_exception_dump(const struct aarch64_exception_context *context)
++{
++    (void)context;
++}
++#endif
+diff --git a/cmake/Toolchain/Clang-Baremetal.cmake b/cmake/Toolchain/Clang-Baremetal.cmake
+index 274327a45..209bf2e7f 100644
+--- a/cmake/Toolchain/Clang-Baremetal.cmake
++++ b/cmake/Toolchain/Clang-Baremetal.cmake
+@@ -1,6 +1,6 @@
+ #
+ # Arm SCP/MCP Software
+-# Copyright (c) 2021-2025, Arm Limited and Contributors. All rights reserved.
++# Copyright (c) 2021-2026, Arm Limited and Contributors. All rights reserved.
+ #
+ # SPDX-License-Identifier: BSD-3-Clause
+ #
+@@ -40,7 +40,8 @@ foreach(language IN ITEMS ASM C CXX)
+ 
+     if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
+         string(APPEND CMAKE_${language}_FLAGS_INIT
+-               "-mstrict-align -fno-builtin -DAARCH64 -D__ASSEMBLY__ ")
++               "-mstrict-align -fno-builtin -fno-omit-frame-pointer "
++               "-DAARCH64 -D__ASSEMBLY__ ")
+         string(APPEND CMAKE_${language}_FLAGS_INIT
+                "-I\"${LLVM_SYSROOT_PATH}/include\" ")
+         if(DEFINED SCP_AARCH64_PROCESSOR_TARGET)
+diff --git a/cmake/Toolchain/GNU-Baremetal.cmake b/cmake/Toolchain/GNU-Baremetal.cmake
+index d55768ad2..df851eb92 100644
+--- a/cmake/Toolchain/GNU-Baremetal.cmake
++++ b/cmake/Toolchain/GNU-Baremetal.cmake
+@@ -1,6 +1,6 @@
+ #
+ # Arm SCP/MCP Software
+-# Copyright (c) 2021-2025, Arm Limited and Contributors. All rights reserved.
++# Copyright (c) 2021-2026, Arm Limited and Contributors. All rights reserved.
+ #
+ # SPDX-License-Identifier: BSD-3-Clause
+ #
+@@ -16,7 +16,8 @@ foreach(language IN ITEMS ASM C CXX)
+                "-mcpu=${SCP_AARCH64_PROCESSOR_TARGET} ")
+         endif()
+         string(APPEND CMAKE_${language}_FLAGS_INIT
+-            "-mstrict-align -fno-builtin -DAARCH64 -D__ASSEMBLY__ ")
++            "-mstrict-align -fno-builtin -fno-omit-frame-pointer "
++            "-DAARCH64 -D__ASSEMBLY__ ")
+     endif()
+ 
+     if(CMAKE_SYSTEM_PROCESSOR MATCHES "cortex-m(0|0plus|3|7|33|55|85)")
+diff --git a/tools/gen_exception_symtab.py b/tools/gen_exception_symtab.py
+new file mode 100644
+index 000000000..ac9095c3d
+--- /dev/null
++++ b/tools/gen_exception_symtab.py
+@@ -0,0 +1,181 @@
++#!/usr/bin/env python3
++#
++# Arm SCP/MCP Software
++# Copyright (c) 2026, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++"""
++Generate an AArch64 exception symbol table C file from an ELF.
++"""
++
++import argparse
++import subprocess
++import sys
++
++
++SYMBOL_TYPES = {"T", "t", "W", "w"}
++MAGIC = 0x5343594D  # "SCYM"
++
++
++def run_nm(nm_path, elf_path):
++    cmd = [nm_path, "-n", "--defined-only", "--print-size", elf_path]
++    try:
++        return subprocess.check_output(cmd, text=True)
++    except subprocess.CalledProcessError as exc:
++        sys.stderr.write(exc.output)
++        raise
++
++
++def parse_nm_output(output):
++    entries = []
++    for line in output.splitlines():
++        parts = line.strip().split()
++        if len(parts) < 3:
++            continue
++
++        # With --print-size: addr size type name
++        # Without size: addr type name
++        if len(parts) >= 4 and len(parts[1]) > 1:
++            addr_str, size_str, sym_type = parts[0], parts[1], parts[2]
++            name = parts[3]
++        else:
++            addr_str, sym_type = parts[0], parts[1]
++            name = parts[2]
++            size_str = "0"
++
++        if sym_type not in SYMBOL_TYPES:
++            continue
++
++        try:
++            addr = int(addr_str, 16)
++            size = int(size_str, 16)
++        except ValueError:
++            continue
++
++        entries.append((addr, size, name))
++
++    entries.sort(key=lambda x: x[0])
++    return entries
++
++
++def build_strtab(entries):
++    offsets = {}
++    data = bytearray()
++    for _, _, name in entries:
++        if name in offsets:
++            continue
++        offsets[name] = len(data)
++        data.extend(name.encode("ascii", errors="backslashreplace"))
++        data.append(0)
++    return offsets, data
++
++
++def write_c_file(out_path, entries):
++    offsets, strtab = build_strtab(entries)
++
++    with open(out_path, "w", encoding="ascii") as out:
++        out.write("/* Auto-generated by tools/gen_exception_symtab.py */\n")
++        out.write("#include <arch_exceptions.h>\n")
++        out.write("#include <stdint.h>\n\n")
++
++        out.write("static const char symtab_str[] =\n")
++        chunk = []
++        for b in strtab:
++            if b == 0:
++                chunk.append("\\0")
++            elif b == 34:
++                chunk.append("\\\"")
++            elif b == 92:
++                chunk.append("\\\\")
++            elif 32 <= b <= 126:
++                chunk.append(chr(b))
++            else:
++                chunk.append("\\x%02x" % b)
++        out.write("    \"" + "".join(chunk) + "\";\n\n")
++
++        out.write(
++            "static const struct aarch64_symtab_entry symtab_entries[] = {\n"
++        )
++        for addr, size, name in entries:
++            out.write(
++                "    { 0x%016xULL, %u, %u },\n"
++                % (addr, offsets[name], size)
++            )
++        out.write("};\n\n")
++
++        out.write("const struct aarch64_symtab aarch64_symtab = {\n")
++        out.write(
++            "    .count = sizeof(symtab_entries) / "
++            "sizeof(symtab_entries[0]),\n"
++        )
++        out.write("    .entries = symtab_entries,\n")
++        out.write("    .strtab = symtab_str,\n")
++        out.write("};\n")
++
++
++def write_bin_file(out_path, entries, max_size):
++    offsets, strtab = build_strtab(entries)
++    count = len(entries)
++
++    entries_data = bytearray()
++    for addr, size, name in entries:
++        entries_data += addr.to_bytes(8, "little")
++        entries_data += offsets[name].to_bytes(4, "little")
++        entries_data += size.to_bytes(4, "little")
++
++    header = bytearray()
++    header += MAGIC.to_bytes(4, "little")
++    header += count.to_bytes(4, "little")
++    strtab_off = 16 + len(entries_data)
++    header += strtab_off.to_bytes(4, "little")
++    header += len(strtab).to_bytes(4, "little")
++
++    blob = header + entries_data + strtab
++    if max_size is not None and len(blob) > max_size:
++        raise ValueError(
++            "symtab blob size %d exceeds max size %d" % (len(blob), max_size)
++        )
++
++    with open(out_path, "wb") as out:
++        out.write(blob)
++
++
++def main():
++    parser = argparse.ArgumentParser()
++    parser.add_argument("elf", help="Path to firmware ELF")
++    parser.add_argument("out", help="Output C source path")
++    parser.add_argument("--nm", default="nm", help="Path to nm")
++    parser.add_argument(
++        "--format", choices=["c", "bin"], default=None, help="Output format"
++    )
++    parser.add_argument(
++        "--max-size",
++        type=int,
++        default=None,
++        help="Max output size in bytes (bin only)",
++    )
++    args = parser.parse_args()
++
++    nm_output = run_nm(args.nm, args.elf)
++    entries = parse_nm_output(nm_output)
++    if not entries:
++        sys.stderr.write("No symbols found in nm output.\n")
++        return 1
++
++    out_format = args.format
++    if out_format is None:
++        if args.out.endswith(".bin"):
++            out_format = "bin"
++        else:
++            out_format = "c"
++
++    if out_format == "bin":
++        write_bin_file(args.out, entries, args.max_size)
++    else:
++        write_c_file(args.out, entries)
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+-- 
+2.34.1
+

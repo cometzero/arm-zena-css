@@ -1,0 +1,71 @@
+From d91f1acf4db02796699fdc338ed1f5b49894a62c Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Thu, 29 Jan 2026 14:39:14 +0000
+Subject: [PATCH] product/rdaspen: Enable exception symtab and raise RAM/stack
+ sizes
+
+1- Enable runtime exception symtab for Aspen and set the max blob size.
+
+2- Increase ITC/DTC RAM to 512 KiB and bump the stack size to 16 KiB to
+avoid allocation failures.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake       | 3 +++
+ product/automotive-rd/rdaspen/si0_ramfw/include/fmw_memory.h | 4 ++--
+ product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h   | 4 ++--
+ 3 files changed, 7 insertions(+), 4 deletions(-)
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+index d6923ab0d..a3d2c285b 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
++++ b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+@@ -30,6 +30,9 @@ set(SCP_ENABLE_SCMI_PERF_FAST_CHANNELS_INIT FALSE)
+ 
+ set(SCP_ENABLE_SCMI_PERF_FAST_CHANNELS TRUE)
+ 
++set(SCP_ENABLE_EXCEPTION_SYMTAB TRUE)
++set(SCP_EXCEPTION_SYMTAB_MAX_SIZE 131072)
++
+ if (NOT DEFINED SCP_PC_CONFIGURED_CORES_COUNT)
+     set(SCP_PC_CONFIGURED_CORES_COUNT 4)
+ endif()
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/fmw_memory.h b/product/automotive-rd/rdaspen/si0_ramfw/include/fmw_memory.h
+index 05b28a9a7..5312ead8a 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/fmw_memory.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/fmw_memory.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -29,6 +29,6 @@
+ /*
+  * Stack
+  */
+-#define FMW_STACK_SIZE (4 * FWK_KIB)
++#define FMW_STACK_SIZE (16 * FWK_KIB)
+ 
+ #endif /* FMW_MEMORY_H */
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+index 3b970c409..b3aa0b2fc 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+@@ -14,8 +14,8 @@
+ #include <fwk_macros.h>
+ 
+ #define SI0_SRAM_BASE    0x120000000
+-#define SI0_ITC_RAM_SIZE (256 * 1024)
+-#define SI0_DTC_RAM_SIZE (256 * 1024)
++#define SI0_ITC_RAM_SIZE (512 * 1024)
++#define SI0_DTC_RAM_SIZE (512 * 1024)
+ #define SI0_ITC_RAM_BASE SI0_SRAM_BASE
+ #define SI0_DTC_RAM_BASE (SI0_SRAM_BASE + SI0_ITC_RAM_SIZE)
+ 
+-- 
+2.34.1
+
