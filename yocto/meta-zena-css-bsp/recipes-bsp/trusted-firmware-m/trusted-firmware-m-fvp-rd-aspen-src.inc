@@ -116,6 +116,7 @@ SRC_URI:append = " \
     file://0055-rse-css-aspen-Enable-and-mimic-LBIST-execution-for-S.patch \
     file://0056-rse-css-aspen-Add-CPUHALT-support-for-CL0-and-CL1.patch \
     file://0057-rse-css-aspen-Enable-and-mimic-MBIST-execution-for-S.patch \
+    file://0058-bl2-add-crt_memmove-to-BL2-sources-to-fix-linker-err.patch \
 "
 
 # cSpell:enable

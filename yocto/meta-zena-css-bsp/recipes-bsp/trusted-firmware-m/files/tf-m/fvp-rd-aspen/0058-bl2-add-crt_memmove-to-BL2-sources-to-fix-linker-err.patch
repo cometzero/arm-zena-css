@@ -1,0 +1,35 @@
+From f23bdf463ce783b1200ab48e59300ba874241e8a Mon Sep 17 00:00:00 2001
+From: Sadashiv Magadum <Sadashiv.Magadum@arm.com>
+Date: Wed, 14 Jan 2026 15:00:13 +0530
+Subject: [PATCH] bl2: add crt_memmove to BL2 sources to fix linker error
+
+Add secure_fw/partitions/lib/runtime/crt_memmove.c to the BL2 source
+list in bl2/CMakeLists.txt
+
+This resolves the below linker error for bl2_crypto -
+
+bl2/libbl2_crypto.a(nist_kw.o): in function `unwrap':
+mbedtls/library/nist_kw.c:260:(.text.unwrap+0x6e):
+undefined reference to `memmove'
+
+Upstream-Status: Pending
+Signed-off-by: Sadashiv Magadum <Sadashiv.Magadum@arm.com>
+---
+ bl2/CMakeLists.txt | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/bl2/CMakeLists.txt b/bl2/CMakeLists.txt
+index 84385fafe..9341d23c2 100644
+--- a/bl2/CMakeLists.txt
++++ b/bl2/CMakeLists.txt
+@@ -153,6 +153,7 @@ add_executable(bl2
+     $<$<C_COMPILER_ID:GNU,Clang>:
+         ${CMAKE_SOURCE_DIR}/secure_fw/partitions/lib/runtime/crt_start.c
+         ${CMAKE_SOURCE_DIR}/secure_fw/partitions/lib/runtime/crt_memcmp.c
++        ${CMAKE_SOURCE_DIR}/secure_fw/partitions/lib/runtime/crt_memmove.c
+         ${CMAKE_SOURCE_DIR}/secure_fw/shared/crt_memset.c
+         ${CMAKE_SOURCE_DIR}/secure_fw/shared/crt_memcpy.c
+     >
+-- 
+2.43.0
+
