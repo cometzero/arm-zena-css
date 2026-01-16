@@ -18,6 +18,7 @@ automount
 baremetal
 basetools
 bbappend
+bbclass
 bbclassextend
 bbfatal
 BBFILE
@@ -117,6 +118,7 @@ hostbridge
 hostkeys
 hotplug
 IMAGEDEPENDS
+imagesign
 IMAGETYPE
 IMGDEPLOYDIR
 IMGMANIFESTDIR
@@ -205,8 +207,10 @@ pseudodb
 pswd
 ptable
 PWRSEQ
+pyasn
 pyelftools
 pyhsslms
+pyyaml
 qcbor
 ramfw
 rdaspen

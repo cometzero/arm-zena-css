@@ -70,12 +70,4 @@ do_install() {
 }
 
 DEPENDS:remove = "python3-imgtool-native"
-DEPENDS += "clang-native \
-            python3-networkx-native \
-            python3-pandas-native \
-            python3-pyelftools-native \
-            python3-rich-native \
-            trusted-firmware-m-python-native \
-            python3-pkcs11-native \
-            python3-imgtool-tfm-native \
-"
+DEPENDS += "trusted-firmware-m-scripts-native"
