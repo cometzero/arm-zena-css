@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2024-2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2024-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -69,6 +69,7 @@ do_install() {
   cp -r ${B}/api_ns/interface ${D}${includedir}/tfm_interface
 }
 
+DEPENDS:remove = "python3-imgtool-native"
 DEPENDS += "clang-native \
             python3-networkx-native \
             python3-pandas-native \
@@ -76,4 +77,5 @@ DEPENDS += "clang-native \
             python3-rich-native \
             trusted-firmware-m-python-native \
             python3-pkcs11-native \
+            python3-imgtool-tfm-native \
 "

@@ -41,6 +41,7 @@ BOOTSTD
 buildpaths
 capflag
 cassini
+cbor
 CFLAGS
 CHKSUM
 cleandirs
@@ -124,6 +125,7 @@ IMGTYPE
 inappropriatemsg
 includedir
 includenotfound
+intelhex
 IRQS
 isdir
 isfile
