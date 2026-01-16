@@ -5,7 +5,7 @@
             "SoC Family": "Not Specified",
             "System Name": "RD-Aspen",
             "Vendor": "arm",
-            "Summary Generated On": "2025-12-05 11:52:28",
+            "Summary Generated On": "2026-01-16 14:58:52",
             "ACS version": "ACS v25.10_3.1.0",
             "SRS version": "SRS 3.1",
             "BSA version": "BSA v1.1",
@@ -24,7 +24,7 @@
         },
         "ACS Results Summary": {
             "Band": "SystemReady Devicetree band",
-            "Date": "2025-12-05 11:52:28",
+            "Date": "2026-01-16 14:58:52",
             "Suite_Name: Mandatory  : Capsule Update_compliance": "Compliant",
             "Suite_Name: Mandatory  : DT_VALIDATE_compliance": "Not Compliant: Failed 4",
             "Suite_Name: Mandatory  : ETHTOOL_TEST_compliance": "Compliant with waivers: Waivers 1",
@@ -231,6 +231,45 @@
                 }
             },
             {
+                "Test_suite": "SMMU",
+                "Waivable": "yes",
+                "SRS scope": "Recommended",
+                "Main Readiness Grouping": "Physical readiness",
+                "subtests": [
+                    {
+                        "sub_Test_Number": "301",
+                        "sub_Test_Description": "All SMMUs have same Arch Revision",
+                        "sub_test_result": "PASSED"
+                    },
+                    {
+                        "sub_Test_Number": "302",
+                        "sub_Test_Description": "Check SMMU Granule Support",
+                        "sub_test_result": "PASSED"
+                    },
+                    {
+                        "sub_Test_Number": "303",
+                        "sub_Test_Description": "Check SMMU Large Physical Addr Support",
+                        "sub_test_result": "SKIPPED",
+                        "RULES SKIPPED": "B_SMMU_06"
+                    },
+                    {
+                        "sub_Test_Number": "304",
+                        "sub_Test_Description": "Check SMMU S-EL2 & stage1 support",
+                        "sub_test_result": "SKIPPED",
+                        "RULES SKIPPED": "B_SMMU_08"
+                    }
+                ],
+                "test_suite_summary": {
+                    "total_passed": 2,
+                    "total_failed": 0,
+                    "total_aborted": 0,
+                    "total_skipped": 2,
+                    "total_warnings": 0,
+                    "total_failed_with_waiver": 0,
+                    "total_ignored": 0
+                }
+            },
+            {
                 "Test_suite": "Timer",
                 "Waivable": "yes",
                 "SRS scope": "Recommended",
@@ -405,10 +444,10 @@
             }
         ],
         "suite_summary": {
-            "total_passed": 34,
+            "total_passed": 36,
             "total_failed": 0,
             "total_aborted": 0,
-            "total_skipped": 11,
+            "total_skipped": 13,
             "total_warnings": 0,
             "total_failed_with_waiver": 0,
             "total_ignored": 0
@@ -98126,6 +98165,19 @@
                 },
                 {
                     "sub_Test_Number": "21",
+                    "sub_Test_Description": "/soc/iommu@1c0000000",
+                    "sub_test_result": {
+                        "PASSED": 1,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "ABORTED": 0,
+                        "SKIPPED": 0,
+                        "WARNINGS": 0,
+                        "waiver_reason": ""
+                    }
+                },
+                {
+                    "sub_Test_Number": "22",
                     "sub_Test_Description": "/soc/ras-ffh@ffa00000",
                     "sub_test_result": {
                         "PASSED": 0,
@@ -98138,7 +98190,7 @@
                     }
                 },
                 {
-                    "sub_Test_Number": "22",
+                    "sub_Test_Number": "23",
                     "sub_Test_Description": "/soc/rtc@300d0000",
                     "sub_test_result": {
                         "PASSED": 1,
@@ -98151,7 +98203,7 @@
                     }
                 },
                 {
-                    "sub_Test_Number": "23",
+                    "sub_Test_Number": "24",
                     "sub_Test_Description": "/soc/serial@1a400000",
                     "sub_test_result": {
                         "PASSED": 1,
@@ -98164,7 +98216,7 @@
                     }
                 },
                 {
-                    "sub_Test_Number": "24",
+                    "sub_Test_Number": "25",
                     "sub_Test_Description": "/soc/timer@1a810000",
                     "sub_test_result": {
                         "PASSED": 0,
@@ -98177,7 +98229,7 @@
                     }
                 },
                 {
-                    "sub_Test_Number": "25",
+                    "sub_Test_Number": "26",
                     "sub_Test_Description": "/soc/virtio-block@30020000",
                     "sub_test_result": {
                         "PASSED": 1,
@@ -98190,7 +98242,7 @@
                     }
                 },
                 {
-                    "sub_Test_Number": "26",
+                    "sub_Test_Number": "27",
                     "sub_Test_Description": "/soc/virtio-block@30030000",
                     "sub_test_result": {
                         "PASSED": 1,
@@ -98203,7 +98255,7 @@
                     }
                 },
                 {
-                    "sub_Test_Number": "27",
+                    "sub_Test_Number": "28",
                     "sub_Test_Description": "/soc/virtio-block@30040000",
                     "sub_test_result": {
                         "PASSED": 1,
@@ -98216,7 +98268,7 @@
                     }
                 },
                 {
-                    "sub_Test_Number": "28",
+                    "sub_Test_Number": "29",
                     "sub_Test_Description": "/soc/virtio-block@30050000",
                     "sub_test_result": {
                         "PASSED": 1,
@@ -98229,7 +98281,7 @@
                     }
                 },
                 {
-                    "sub_Test_Number": "29",
+                    "sub_Test_Number": "30",
                     "sub_Test_Description": "/soc/virtio-net@30060000",
                     "sub_test_result": {
                         "PASSED": 1,
@@ -98242,7 +98294,7 @@
                     }
                 },
                 {
-                    "sub_Test_Number": "30",
+                    "sub_Test_Number": "31",
                     "sub_Test_Description": "/soc/virtio-rng@30080000",
                     "sub_test_result": {
                         "PASSED": 1,
@@ -98255,7 +98307,7 @@
                     }
                 },
                 {
-                    "sub_Test_Number": "31",
+                    "sub_Test_Number": "32",
                     "sub_Test_Description": "/soc/watchdog@1a420000",
                     "sub_test_result": {
                         "PASSED": 1,
@@ -98268,7 +98320,7 @@
                     }
                 },
                 {
-                    "sub_Test_Number": "32",
+                    "sub_Test_Number": "33",
                     "sub_Test_Description": "/sram@104000",
                     "sub_test_result": {
                         "PASSED": 1,
@@ -98281,7 +98333,7 @@
                     }
                 },
                 {
-                    "sub_Test_Number": "33",
+                    "sub_Test_Number": "34",
                     "sub_Test_Description": "/sram@104000/scpshmem-sram-section@0",
                     "sub_test_result": {
                         "PASSED": 0,
@@ -98294,7 +98346,7 @@
                     }
                 },
                 {
-                    "sub_Test_Number": "34",
+                    "sub_Test_Number": "35",
                     "sub_Test_Description": "/sram@104000/scpshmem-sram-section@100",
                     "sub_test_result": {
                         "PASSED": 0,
@@ -98307,7 +98359,7 @@
                     }
                 },
                 {
-                    "sub_Test_Number": "35",
+                    "sub_Test_Number": "36",
                     "sub_Test_Description": "/timer",
                     "sub_test_result": {
                         "PASSED": 0,
@@ -98321,7 +98373,7 @@
                 }
             ],
             "test_suite_summary": {
-                "total_passed": 14,
+                "total_passed": 15,
                 "total_failed": 0,
                 "total_failed_with_waiver": 2,
                 "total_aborted": 0,
