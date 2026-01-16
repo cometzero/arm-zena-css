@@ -117,6 +117,8 @@ SRC_URI:append = " \
     file://0056-rse-css-aspen-Add-CPUHALT-support-for-CL0-and-CL1.patch \
     file://0057-rse-css-aspen-Enable-and-mimic-MBIST-execution-for-S.patch \
     file://0058-bl2-add-crt_memmove-to-BL2-sources-to-fix-linker-err.patch \
+    file://0059-rse-css-aspen-Override-platform-specific-AES-KW-key.patch \
+    file://0060-rse-css-aspen-Enable-MCUBoot-image-encryption-feature.patch \
 "
 
 # cSpell:enable
