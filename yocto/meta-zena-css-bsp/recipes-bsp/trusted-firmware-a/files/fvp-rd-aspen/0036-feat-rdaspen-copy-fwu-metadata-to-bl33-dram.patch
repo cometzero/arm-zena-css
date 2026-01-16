@@ -1,0 +1,113 @@
+From 440a3648d8e3f4e4b96ad018b53bdb2b65c89926 Mon Sep 17 00:00:00 2001
+From: David Hu <david.hu2@arm.com>
+Date: Sun, 28 Sep 2025 22:40:35 +0100
+Subject: [PATCH] feat(rdaspen): copy fwu metadata to bl33 dram
+
+In RD-Aspen, BL33 is not allowed to access FWU Metadata stored in
+Application Processor Flash.
+Copy a FWU Metadata replica to BL33 non-secure DRAM to enable BL33 to
+retrieve FWU status.
+
+Create a fwu-mdata-volatile-mem node in RD-Aspen device tree and reserve
+the memory.
+
+Upstream-Status: Pending
+
+Signed-off-by: David Hu <david.hu2@arm.com>
+---
+ fdts/rdaspen.dts                              | 11 ++++++++
+ .../platform/rdaspen/include/platform_def.h   |  3 +++
+ .../platform/rdaspen/rdaspen_plat.c           | 26 +++++++++++++++++++
+ 3 files changed, 40 insertions(+)
+
+diff --git a/fdts/rdaspen.dts b/fdts/rdaspen.dts
+index fe7d70528..8b91d204a 100644
+--- a/fdts/rdaspen.dts
++++ b/fdts/rdaspen.dts
+@@ -7,8 +7,14 @@
+ /dts-v1/;
+ 
+ #include <dt-bindings/interrupt-controller/arm-gic.h>
++#include <platform_def.h>
+ #include "rdaspen-defs.dtsi"
+ 
++#if PSA_FWU_SUPPORT
++/* Reserved memory of FWU Metadata replica for U-Boot */
++/memreserve/ FWU_METADATA_BL33_ADDR FWU_METADATA_BL33_SIZE;
++#endif
++
+ / {
+ 	model = "RD-Aspen";
+ 	compatible = "arm,rdaspen";
+@@ -274,4 +280,9 @@
+ 		};
+ 	};
+ 
++	fwu-mdata {
++		compatible = "u-boot,fwu-mdata-volatile-mem";
++		fwu-mdata-addr = <0x0 FWU_METADATA_BL33_ADDR>;
++		max-size = <FWU_METADATA_BL33_SIZE>;
++	};
+ };
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+index 983b8f833..44cc916c8 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+@@ -335,4 +335,7 @@
+ #define RDASPEN_SCMI_PFDI_MONITOR_SIZE_MAX		\
+ 	(RDASPEN_SCMI_PFDI_MONITOR_SIZE_PER_CHANNEL * PLAT_ARM_SCMI_PFDI_MONITOR_CHANNEL_COUNT)
+ 
++#define FWU_METADATA_BL33_ADDR		0x82000000UL
++#define FWU_METADATA_BL33_SIZE		0x1000U
++
+ #endif  /* PLATFORM_DEF_H */
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_plat.c b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_plat.c
+index 39fb1b809..f5d065e99 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_plat.c
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_plat.c
+@@ -4,12 +4,16 @@
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+ 
++#include <assert.h>
++
+ #include <common/debug.h>
+ #include <drivers/arm/sbsa.h>
++#include <drivers/fwu/fwu.h>
+ #include <lib/fconf/fconf.h>
+ #include <lib/fconf/fconf_dyn_cfg_getter.h>
+ #include <plat/arm/common/plat_arm.h>
+ #include <plat/common/platform.h>
++#include <platform_def.h>
+ #ifdef PFDI_SUPPORT
+ #include "rdaspen_sbist.h"
+ #endif /* PFDI_SUPPORT */
+@@ -67,3 +71,25 @@ int plat_get_mbedtls_heap(void **heap_addr, size_t *heap_size)
+ 
+ 	return arm_get_mbedtls_heap(heap_addr, heap_size);
+ }
++
++void bl2_el3_plat_prepare_exit(void)
++{
++#if PSA_FWU_SUPPORT
++	const struct fwu_metadata *metadata;
++
++	assert(sizeof(*metadata) <= FWU_METADATA_BL33_SIZE);
++
++	metadata = fwu_get_metadata();
++
++	/*
++	 * Copy a replica of FWU Metadata to BL33 memory region.
++	 * BL33 can pick up the FWU Metadata when it boots up.
++	 */
++	memcpy((void *)FWU_METADATA_BL33_ADDR, (void *)metadata, sizeof(*metadata));
++	/*
++	 * Optional D-Cache maintenance after MMU and Cache are disabled, in
++	 * case any coherency requirements.
++	 */
++	flush_dcache_range((uintptr_t)FWU_METADATA_BL33_ADDR, sizeof(*metadata));
++#endif /* PSA_FWU_SUPPORT */
++}
+-- 
+2.43.0
+

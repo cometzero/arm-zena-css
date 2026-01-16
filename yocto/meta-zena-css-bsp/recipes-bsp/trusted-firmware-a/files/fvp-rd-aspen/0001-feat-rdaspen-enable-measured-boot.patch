@@ -1,0 +1,221 @@
+From b614c4cda52fdc663df586be4decdbce32fd7efb Mon Sep 17 00:00:00 2001
+From: Maximilian Berndt <maximilian.berndt@arm.com>
+Date: Thu, 8 May 2025 15:23:56 +0100
+Subject: [PATCH] feat(rdaspen): enable measured boot
+
+Ports functions to support measured boot.
+Additionally, add AP BL31, BL32 and BL33 to list of measured images.
+
+Upstream-Status: Backport [master: 0bf4d2bcf5f126064009f0e1d2ca1b4922e71928]
+
+Signed-off-by: Maximilian Berndt <maximilian.berndt@arm.com>
+Signed-off-by: Ahmed Azeem <ahmed.azeem@arm.com>
+---
+ .../platform/rdaspen/include/platform_def.h   |  42 +++++++
+ .../platform/rdaspen/platform.mk              |  13 ++
+ .../platform/rdaspen/rdaspen_measured_boot.c  | 114 ++++++++++++++++++
+ 3 files changed, 169 insertions(+)
+ create mode 100644 plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_measured_boot.c
+
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+index cde8802de..71d3fcb20 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+@@ -24,6 +24,8 @@
+ #define PLAT_ARM_SYS_CNTREAD_BASE		UL(0x40010000)
+ /* SI MHU regions 6MB in total */
+ #define SI_MHU_REGION_BASE			UL(0x40020000)
++/* AP MHU regions 768KB in total */
++#define RDASPEN_CSS_AP_RSE_SECURE_MHU_BASE	UL(0x40680000)
+ 
+ /* AP access AP_REFLCK generic timers via Peripheral Block */
+ #define PLAT_ARM_SYS_TIMCTL_BASE		UL(0x1A810000)
+@@ -251,4 +253,44 @@
+ /* The index of the primary CPU */
+ #define RDASPEN_PRIMARY_CPU		0x0
+ 
++/*
++ * In the current implementation, the RoT Service request that requires the
++ * biggest message buffer is the RSE_DELEGATED_ATTEST_GET_PLATFORM_TOKEN. The
++ * maximum required buffer size is calculated based on the platform-specific
++ * needs of this request.
++ */
++ #define PLAT_RSE_COMMS_PAYLOAD_MAX_SIZE	UL(0x1000)
++
++/*******************************************************************************
++ * MHUv3 related definitions
++ ******************************************************************************/
++
++/* AP - RSE MHUv3 */
++#define MHU_V3_MBX_FRAME_OFFSET		UL(0x30000)
++
++/* MHUv3 Postbox and Mailbox register frame base */
++#define AP_RSE_SECURE_MHU_V3_PBX	RDASPEN_CSS_AP_RSE_SECURE_MHU_BASE
++#define AP_RSE_SECURE_MHU_V3_MBX	RDASPEN_CSS_AP_RSE_SECURE_MHU_BASE + \
++						MHU_V3_MBX_FRAME_OFFSET
++
++/*
++ * In the current implementation, the RoT Service request that requires the
++ * biggest message buffer is the RSE_DELEGATED_ATTEST_GET_PLATFORM_TOKEN. The
++ * maximum required buffer size is calculated based on the platform-specific
++ * needs of this request.
++ */
++ #define PLAT_RSE_COMMS_PAYLOAD_MAX_SIZE	UL(0x1000)
++
++/*******************************************************************************
++ * MHUv3 related definitions
++ ******************************************************************************/
++
++/* AP - RSE MHUv3 */
++#define MHU_V3_MBX_FRAME_OFFSET		UL(0x30000)
++
++/* MHUv3 Postbox and Mailbox register frame base */
++#define AP_RSE_SECURE_MHU_V3_PBX	RDASPEN_CSS_AP_RSE_SECURE_MHU_BASE
++#define AP_RSE_SECURE_MHU_V3_MBX	RDASPEN_CSS_AP_RSE_SECURE_MHU_BASE + \
++						MHU_V3_MBX_FRAME_OFFSET
++
+ #endif  /* PLATFORM_DEF_H */
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+index 9318058a8..58de3bbe7 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+@@ -113,3 +113,16 @@ include plat/arm/board/common/board_common.mk
+ PLAT_BL_COMMON_SOURCES	:= $(filter-out						\
+ 			     plat/arm/board/common/${ARCH}/board_arm_helpers.S, \
+ 			     $(PLAT_BL_COMMON_SOURCES))
++
++# Include Measured Boot makefile and source
++ifeq (${MEASURED_BOOT},1)
++	MEASURED_BOOT_MK	:= drivers/measured_boot/rse/rse_measured_boot.mk
++	include ${MEASURED_BOOT_MK}
++	PLAT_MHU		:= MHUv3
++	RSE_COMMS_BOOT_MK	:= drivers/arm/rse/rse_comms.mk
++	include ${RSE_COMMS_BOOT_MK}
++	MEASURED_BOOT_SOURCES	+= lib/psa/measured_boot.c
++	MEASURED_BOOT_SOURCES	+= ${RSE_COMMS_SOURCES}
++	BL2_SOURCES		+= ${MEASURED_BOOT_SOURCES}
++	PLAT_BL_COMMON_SOURCES	+= ${RDASPEN_BASE}/rdaspen_measured_boot.c
++endif
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_measured_boot.c b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_measured_boot.c
+new file mode 100644
+index 000000000..3397e7cb2
+--- /dev/null
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_measured_boot.c
+@@ -0,0 +1,114 @@
++/*
++ * Copyright (c) 2025, Arm Limited. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include <drivers/arm/mhu.h>
++#include <drivers/arm/rse_comms.h>
++#include <drivers/measured_boot/metadata.h>
++#include <drivers/measured_boot/rse/rse_measured_boot.h>
++#include <plat/arm/common/plat_arm.h>
++#include <tools_share/tbbr_oid.h>
++#include <tools_share/zero_oid.h>
++
++static int plat_rse_comms_init(void);
++
++/*
++ * Platform specific table with image IDs and metadata. Intentionally not a
++ * const struct, some members might set by bootloaders during trusted boot.
++ */
++struct rse_mboot_metadata rdaspen_rse_mboot_metadata[] = {
++	{
++		.id = FW_CONFIG_ID,
++		.slot = U(8),
++		.signer_id_size = SIGNER_ID_MIN_SIZE,
++		.sw_type = MBOOT_FW_CONFIG_STRING,
++		.lock_measurement = true,
++		.pk_oid = ZERO_OID
++	},
++	{
++		.id = HW_CONFIG_ID,
++		.slot = U(9),
++		.signer_id_size = SIGNER_ID_MIN_SIZE,
++		.sw_type = MBOOT_HW_CONFIG_STRING,
++		.lock_measurement = true,
++		.pk_oid = HW_CONFIG_KEY_OID
++	},
++	{
++		.id = BL31_IMAGE_ID,
++		.slot = U(10),
++		.signer_id_size = SIGNER_ID_MIN_SIZE,
++		.sw_type = MBOOT_BL31_IMAGE_STRING,
++		.lock_measurement = true,
++		.pk_oid = BL31_IMAGE_KEY_OID
++	},
++	{
++		.id = BL32_IMAGE_ID,
++		.slot = U(11),
++		.signer_id_size = SIGNER_ID_MIN_SIZE,
++		.sw_type = MBOOT_BL32_IMAGE_STRING,
++		.lock_measurement = true,
++		.pk_oid = BL32_IMAGE_KEY_OID
++	},
++	{
++		.id = BL33_IMAGE_ID,
++		.slot = U(12),
++		.signer_id_size = SIGNER_ID_MIN_SIZE,
++		.sw_type = MBOOT_BL33_IMAGE_STRING,
++		.lock_measurement = true,
++		.pk_oid = BL33_IMAGE_KEY_OID
++	},
++	{
++		.id = RSE_MBOOT_INVALID_ID
++	}
++};
++
++void bl2_plat_mboot_init(void)
++{
++	/* Initialize the communication channel between AP and RSE */
++	(void)plat_rse_comms_init();
++
++	rse_measured_boot_init(rdaspen_rse_mboot_metadata);
++}
++
++void bl2_plat_mboot_finish(void)
++{
++	/* Nothing to do. */
++}
++
++int plat_mboot_measure_image(unsigned int image_id, image_info_t *image_data)
++{
++	int err;
++
++	/* Calculate image hash and record data in RSE */
++	err = rse_mboot_measure_and_record(rdaspen_rse_mboot_metadata,
++					   image_data->image_base,
++					   image_data->image_size,
++					   image_id);
++	if (err != 0) {
++		ERROR("Measure and record failed for image id %u, err (%i)\n",
++		      image_id, err);
++	}
++
++	return err;
++}
++
++int plat_mboot_measure_key(const void *pk_oid, const void *pk_ptr,
++			   size_t pk_len)
++{
++	return rse_mboot_set_signer_id(rdaspen_rse_mboot_metadata, pk_oid, pk_ptr,
++				       pk_len);
++}
++
++static int plat_rse_comms_init(void)
++{
++	struct mhu_addr mhu_addresses;
++
++	/* Get sender and receiver frames for AP-RSE communication */
++	mhu_addresses.sender_base = AP_RSE_SECURE_MHU_V3_PBX;
++	mhu_addresses.receiver_base = AP_RSE_SECURE_MHU_V3_MBX;
++
++	/* Initialize the communication channel between AP and RSE */
++	return rse_mbx_init(&mhu_addresses);
++}
+-- 
+2.43.0
+

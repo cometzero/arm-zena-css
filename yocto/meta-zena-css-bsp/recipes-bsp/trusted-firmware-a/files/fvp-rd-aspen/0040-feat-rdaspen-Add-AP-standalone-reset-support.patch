@@ -1,0 +1,129 @@
+From aaf7978f9e7b15fa5971d6f197c770b05659a89f Mon Sep 17 00:00:00 2001
+From: Athul P Satheesan <athul.ps@arm.com>
+Date: Fri, 16 Jan 2026 14:27:24 +0000
+Subject: [PATCH] feat(rdaspen): Add AP standalone reset support
+
+Enable css implementation of warm reset
+
+Upstream-Status: Pending
+Signed-off-by: Athul P Satheesan <athul.ps@arm.com>
+---
+ .../platform/rdaspen/include/platform_def.h    |  3 +++
+ .../automotive_rd/platform/rdaspen/platform.mk |  2 ++
+ .../platform/rdaspen/rdaspen_bl31_setup.c      | 18 ++++++++++++++++++
+ .../platform/rdaspen/rdaspen_measured_boot.c   | 10 +++++-----
+ 4 files changed, 28 insertions(+), 5 deletions(-)
+
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+index f466b3216..830e96752 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+@@ -358,4 +358,7 @@
+ #define FWU_METADATA_BL33_ADDR		0x82000000UL
+ #define FWU_METADATA_BL33_SIZE		0x1000U
+ 
++#define PLAT_REBOOT_PRI     GIC_HIGHEST_SEC_PRIORITY
++#define PLAT_EHF_DESC       EHF_PRI_DESC(PLAT_PRI_BITS, PLAT_REBOOT_PRI)
++
+ #endif  /* PLATFORM_DEF_H */
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+index 08589e000..c294a55ef 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+@@ -20,6 +20,8 @@ override ARM_FW_CONFIG_LOAD_ENABLE	:=	1
+ override ARM_PLAT_MT			:=	1
+ override CSS_LOAD_SCP_IMAGES		:=	0
+ override CTX_INCLUDE_AARCH32_REGS	:=	0
++override CSS_SYSTEM_GRACEFUL_RESET      :=      1
++override EL3_EXCEPTION_HANDLING         :=      1
+ override NEED_BL1			:=	0
+ override NEED_BL2U			:=	0
+ 
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
+index 42c45c81b..37b0eff9a 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
+@@ -7,6 +7,7 @@
+ #include <assert.h>
+ 
+ #include <plat/arm/common/plat_arm.h>
++#include <plat/arm/css/common/css_pm.h>
+ #include <plat/common/platform.h>
+ 
+ #include <drivers/arm/css/css_mhu_doorbell.h>
+@@ -142,6 +143,23 @@ void bl31_platform_setup(void)
+ 	rdaspen_ras_init_per_cpu();
+ }
+ 
++void rdaspen_bl31_plat_runtime_setup(void)
++{
++    /* Configure the warm reboot SGI for primary core */
++    css_setup_cpu_pwr_down_intr();
++
++#if CSS_SYSTEM_GRACEFUL_RESET
++    /* Register priority level handlers for reboot */
++    ehf_register_priority_handler(PLAT_REBOOT_PRI,
++            css_reboot_interrupt_handler);
++#endif
++}
++
++void bl31_plat_runtime_setup(void)
++{
++    rdaspen_bl31_plat_runtime_setup();
++}
++
+ #if defined(SPD_spmd) && (SPMC_AT_EL3 == 0)
+ /*
+  * A dummy implementation of the platform handler for Group0 secure interrupt.
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_measured_boot.c b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_measured_boot.c
+index 3397e7cb2..fe8d92776 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_measured_boot.c
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_measured_boot.c
+@@ -24,7 +24,7 @@ struct rse_mboot_metadata rdaspen_rse_mboot_metadata[] = {
+ 		.slot = U(8),
+ 		.signer_id_size = SIGNER_ID_MIN_SIZE,
+ 		.sw_type = MBOOT_FW_CONFIG_STRING,
+-		.lock_measurement = true,
++		.lock_measurement = false,
+ 		.pk_oid = ZERO_OID
+ 	},
+ 	{
+@@ -32,7 +32,7 @@ struct rse_mboot_metadata rdaspen_rse_mboot_metadata[] = {
+ 		.slot = U(9),
+ 		.signer_id_size = SIGNER_ID_MIN_SIZE,
+ 		.sw_type = MBOOT_HW_CONFIG_STRING,
+-		.lock_measurement = true,
++		.lock_measurement = false,
+ 		.pk_oid = HW_CONFIG_KEY_OID
+ 	},
+ 	{
+@@ -40,7 +40,7 @@ struct rse_mboot_metadata rdaspen_rse_mboot_metadata[] = {
+ 		.slot = U(10),
+ 		.signer_id_size = SIGNER_ID_MIN_SIZE,
+ 		.sw_type = MBOOT_BL31_IMAGE_STRING,
+-		.lock_measurement = true,
++		.lock_measurement = false,
+ 		.pk_oid = BL31_IMAGE_KEY_OID
+ 	},
+ 	{
+@@ -48,7 +48,7 @@ struct rse_mboot_metadata rdaspen_rse_mboot_metadata[] = {
+ 		.slot = U(11),
+ 		.signer_id_size = SIGNER_ID_MIN_SIZE,
+ 		.sw_type = MBOOT_BL32_IMAGE_STRING,
+-		.lock_measurement = true,
++		.lock_measurement = false,
+ 		.pk_oid = BL32_IMAGE_KEY_OID
+ 	},
+ 	{
+@@ -56,7 +56,7 @@ struct rse_mboot_metadata rdaspen_rse_mboot_metadata[] = {
+ 		.slot = U(12),
+ 		.signer_id_size = SIGNER_ID_MIN_SIZE,
+ 		.sw_type = MBOOT_BL33_IMAGE_STRING,
+-		.lock_measurement = true,
++		.lock_measurement = false,
+ 		.pk_oid = BL33_IMAGE_KEY_OID
+ 	},
+ 	{
+-- 
+2.43.0
+

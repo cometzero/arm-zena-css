@@ -1,0 +1,139 @@
+From 51bef4aacee841808d61e3616b9921d673d062d4 Mon Sep 17 00:00:00 2001
+From: Akshay Godase <Akshay.Godase@arm.com>
+Date: Mon, 27 Oct 2025 14:12:14 +0530
+Subject: [PATCH] fix(pfdi): Align with PFDI beta specification
+
+Update handling for:
+1. Return PFDI_RET_INVALID_PARAM for invalid inputs in SMCC call.
+2. Return PFDI_RET_INVALID_PARAM when unsupported feature id passed to
+   PFDI_PE_FORCE_ERROR SMCC call.
+3. Return x1=PFDI_RET_UNKNOWN when failed test id is not updated
+   for PFDI_PE_TEST_RUN and PFDI_PE_TEST_RESULT.
+
+Upstream-Status: Pending
+
+Signed-off-by: Akshay Godase <Akshay.Godase@arm.com>
+---
+ drivers/arm/pfdi/pfdi_mod.c |  2 +-
+ services/std_svc/pfdi_svc.c | 47 +++++++++++++++++++++++++++++++++----
+ 2 files changed, 43 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/arm/pfdi/pfdi_mod.c b/drivers/arm/pfdi/pfdi_mod.c
+index 7ad35de98..27002beed 100644
+--- a/drivers/arm/pfdi/pfdi_mod.c
++++ b/drivers/arm/pfdi/pfdi_mod.c
+@@ -302,7 +302,7 @@ pfdi_status_t pfdi_pe_force_error(const uint32_t fid, const pfdi_status_t error_
+ 	pfdi_status_t ret;
+ 
+ 	if (!IS_FEATURE_SUPPORTED(fid))
+-		return PFDI_NOT_SUPPORTED;
++		return PFDI_INVALID_PARAMETERS;
+ 
+ 	if (!is_pfdi_fid(fid)) {
+ 		return PFDI_INVALID_PARAMETERS;
+diff --git a/services/std_svc/pfdi_svc.c b/services/std_svc/pfdi_svc.c
+index 2ffbfb057..bc77ec88a 100644
+--- a/services/std_svc/pfdi_svc.c
++++ b/services/std_svc/pfdi_svc.c
+@@ -25,10 +25,15 @@ uint64_t pfdi_smc_handler(uint32_t smc_fid,
+ 			  u_register_t flags)
+ {
+ 	switch (smc_fid) {
+-		uint64_t ft_id = 0ULL;
++		/* Set failed test id = invalid before invoking PFDI Function */
++		uint64_t ft_id = UINT64_MAX;
++		uint64_t x1_ret = 0;
+ 		pfdi_status_t ret;
+ 	case PFDI_VERSION:
+ 		uint64_t version = 0;
++		if ((x1 != 0ULL) || (x2 != 0ULL) || (x3 != 0ULL) || (x4 != 0ULL)) {
++			SMC_RET5(handle, PFDI_INVALID_PARAMETERS, 0U, 0U, 0U, 0U);
++		}
+ 
+ 		ret = pfdi_version(&version);
+ 		if (ret == PFDI_SUCCESS)
+@@ -37,6 +42,10 @@ uint64_t pfdi_smc_handler(uint32_t smc_fid,
+ 		SMC_RET5(handle, ret, 0U, 0U, 0U, 0U);
+ 		break;
+ 	case PFDI_FEATURES:
++		if ((x2 != 0ULL) || (x3 != 0ULL) || (x4 != 0ULL)) {
++			SMC_RET5(handle, PFDI_INVALID_PARAMETERS, 0U, 0U, 0U, 0U);
++		}
++
+ 		ret = pfdi_pe_features((uint32_t)x1);
+ 		if (ret == PFDI_SUCCESS)
+ 			SMC_RET5(handle, PFDI_SUCCESS, 0U, 0U, 0U, 0U);
+@@ -45,6 +54,9 @@ uint64_t pfdi_smc_handler(uint32_t smc_fid,
+ 		break;
+ 	case PFDI_PE_TEST_ID:
+ 		uint64_t lib_version = 0;
++		if ((x1 != 0ULL) || (x2 != 0ULL) || (x3 != 0ULL) || (x4 != 0ULL)) {
++			SMC_RET5(handle, PFDI_INVALID_PARAMETERS, 0U, 0U, 0U, 0U);
++		}
+ 
+ 		ret = pfdi_pe_test_id(&lib_version);
+ 		if (ret != PFDI_SUCCESS)
+@@ -54,6 +66,9 @@ uint64_t pfdi_smc_handler(uint32_t smc_fid,
+ 		break;
+ 	case PFDI_PE_TEST_PART_COUNT:
+ 		uint64_t count;
++		if ((x1 != 0ULL) || (x2 != 0ULL) || (x3 != 0ULL) || (x4 != 0ULL)) {
++			SMC_RET5(handle, PFDI_INVALID_PARAMETERS, 0U, 0U, 0U, 0U);
++		}
+ 
+ 		ret = pfdi_pe_test_part_count(&count);
+ 		if (ret == PFDI_SUCCESS)
+@@ -62,24 +77,46 @@ uint64_t pfdi_smc_handler(uint32_t smc_fid,
+ 		SMC_RET5(handle, ret, 0U, 0U, 0U, 0U);
+ 		break;
+ 	case PFDI_PE_TEST_RUN:
++		if ((x3 != 0ULL) || (x4 != 0ULL)) {
++			SMC_RET5(handle, PFDI_INVALID_PARAMETERS, 0U, 0U, 0U, 0U);
++		}
++
+ 		ret = pfdi_pe_test_run(x1, x2, PFDI_ONL_MODE, &ft_id);
+-		if (ret == PFDI_FAULT_FOUND)
+-			SMC_RET5(handle, PFDI_FAULT_FOUND, ft_id, 0U, 0U, 0U);
++		if (ret == PFDI_FAULT_FOUND) {
++			/* Test has failed, but check if ft_id is updated */
++			x1_ret = (ft_id == UINT64_MAX) ? PFDI_UNKNOWN : ft_id;
++			SMC_RET5(handle, PFDI_FAULT_FOUND, x1_ret, 0U, 0U, 0U);
++		}
+ 
+ 		SMC_RET5(handle, ret, 0U, 0U, 0U, 0U);
+ 		break;
+ 	case PFDI_PE_TEST_RESULT:
++		if ((x1 != 0ULL) || (x2 != 0ULL) || (x3 != 0ULL) || (x4 != 0ULL)) {
++			SMC_RET5(handle, PFDI_INVALID_PARAMETERS, 0U, 0U, 0U, 0U);
++		}
++
+ 		ret = pfdi_pe_test_result(&ft_id);
+-		if (ret == PFDI_FAULT_FOUND)
+-			SMC_RET5(handle, PFDI_FAULT_FOUND, ft_id, 0U, 0U, 0U);
++		if (ret == PFDI_FAULT_FOUND) {
++			/* Test has failed, but check if ft_id is updated */
++			x1_ret = (ft_id == UINT64_MAX) ? PFDI_UNKNOWN : ft_id;
++			SMC_RET5(handle, PFDI_FAULT_FOUND, x1_ret, 0U, 0U, 0U);
++		}
+ 
+ 		SMC_RET5(handle, ret, 0U, 0U, 0U, 0U);
+ 		break;
+ 	case PFDI_FW_CHECK:
++		if ((x1 != 0ULL) || (x2 != 0ULL) || (x3 != 0ULL) || (x4 != 0ULL)) {
++			SMC_RET5(handle, PFDI_INVALID_PARAMETERS, 0U, 0U, 0U, 0U);
++		}
++
+ 		ret = pfdi_pe_fw_check();
+ 		SMC_RET5(handle, ret, 0U, 0U, 0U, 0U);
+ 		break;
+ 	case PFDI_FORCE_ERROR:
++		if ((x3 != 0ULL) || (x4 != 0ULL)) {
++			SMC_RET5(handle, PFDI_INVALID_PARAMETERS, 0U, 0U, 0U, 0U);
++		}
++
+ 		ret = pfdi_pe_force_error((uint32_t)x1, (pfdi_status_t)x2);
+ 		SMC_RET5(handle, ret, 0U, 0U, 0U, 0U);
+ 		break;
+-- 
+2.43.0
+

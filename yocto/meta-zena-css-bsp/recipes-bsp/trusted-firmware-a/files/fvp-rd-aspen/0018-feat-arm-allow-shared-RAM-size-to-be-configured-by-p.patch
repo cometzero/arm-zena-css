@@ -1,0 +1,37 @@
+From 048b93d6e513762b75befb264e53117fad231f61 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Wed, 23 Jul 2025 12:11:48 +0100
+Subject: [PATCH] feat(arm): allow shared RAM size to be configured by
+ platforms
+
+Different platforms can have different shared RAM sizes, add
+PLAT_ARM_SHARED_RAM_SIZE which allows a platform to do so.
+
+Otherwise, the default value is 4KB.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ include/plat/arm/common/arm_def.h | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/include/plat/arm/common/arm_def.h b/include/plat/arm/common/arm_def.h
+index b51a5e8a3..4736dd0fe 100644
+--- a/include/plat/arm/common/arm_def.h
++++ b/include/plat/arm/common/arm_def.h
+@@ -60,7 +60,12 @@
+ #endif /* PLAT_ARM_TRUSTED_SRAM_BASE */
+ 
+ #define ARM_SHARED_RAM_BASE		ARM_TRUSTED_SRAM_BASE
++
++#ifdef PLAT_ARM_SHARED_RAM_SIZE
++#define ARM_SHARED_RAM_SIZE		PLAT_ARM_SHARED_RAM_SIZE
++#else
+ #define ARM_SHARED_RAM_SIZE		UL(0x00001000)	/* 4 KB */
++#endif /* PLAT_ARM_SHARED_RAM_SIZE */
+ 
+ #if ENABLE_RME
+ /* Store level 0 GPT at the top of the Trusted SRAM */
+-- 
+2.43.0
+
