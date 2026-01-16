@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2024-2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2024-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -28,6 +28,13 @@ SRC_URI = "\
 
 inherit genimage tfm_sign_image
 inherit pv-tracker
+
+# Append image encryption parameters
+TFM_IMAGE_SIGN_ARGS += "\
+    -L 128  \
+    -d "(1,0.0.0+0)" \
+    -E"${RECIPE_SYSROOT}/firmware/enc_key_s.b64" \
+"
 
 # genimage configuration
 GENIMAGE_CONFIG = "firmware.cfg"

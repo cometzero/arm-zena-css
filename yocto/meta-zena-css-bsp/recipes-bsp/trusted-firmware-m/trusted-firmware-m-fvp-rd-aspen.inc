@@ -56,6 +56,8 @@ do_install() {
       ${D}/firmware/combined_provisioning_message.bin
   install -D -p -m 0644 ${B}/bin/rom_dma_ics.bin ${D}/firmware/rom_dma_ics.bin
 
+  install -D -p -m 0644 ${B}/bin/enc_key_s.b64 ${D}/firmware/enc_key_s.b64
+
   if [ "${BUILD_UEFI_CAPSULE}" = "1" ]; then
     # Install test images for capsule update
     install -D -p -m 0644 ${B}/bin/fwu_test_bl2_signed.bin \
