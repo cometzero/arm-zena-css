@@ -76,6 +76,7 @@ SRC_URI:append = " \
     file://0043-feat-rdaspen-add-SMMU-node-to-device-tree.patch \
     file://0044-fix-rdaspen-ras-Mark-CPER-affinity-level-valid.patch \
     file://0045-refac-rdaspen-remove-rse-comms-from-measured-boot.patch \
+    file://0046-fix-rdaspen-dts-make-cache-nodes-DT-spec-compliant.patch \
 "
 # cSpell:enable
 

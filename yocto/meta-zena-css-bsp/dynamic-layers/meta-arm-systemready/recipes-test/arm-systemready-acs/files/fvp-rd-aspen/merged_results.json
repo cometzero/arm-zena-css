@@ -97916,7 +97916,7 @@
                 },
                 {
                     "sub_Test_Number": "2",
-                    "sub_Test_Description": "/cpus/cpu@0/l2-cache0",
+                    "sub_Test_Description": "/cpus/cpu@0/l2-cache",
                     "sub_test_result": {
                         "PASSED": 0,
                         "FAILED": 0,
@@ -97942,7 +97942,7 @@
                 },
                 {
                     "sub_Test_Number": "4",
-                    "sub_Test_Description": "/cpus/cpu@100/l2-cache1",
+                    "sub_Test_Description": "/cpus/cpu@100/l2-cache",
                     "sub_test_result": {
                         "PASSED": 0,
                         "FAILED": 0,
@@ -97968,7 +97968,7 @@
                 },
                 {
                     "sub_Test_Number": "6",
-                    "sub_Test_Description": "/cpus/cpu@200/l2-cache2",
+                    "sub_Test_Description": "/cpus/cpu@200/l2-cache",
                     "sub_test_result": {
                         "PASSED": 0,
                         "FAILED": 0,
@@ -97994,7 +97994,7 @@
                 },
                 {
                     "sub_Test_Number": "8",
-                    "sub_Test_Description": "/cpus/cpu@300/l2-cache3",
+                    "sub_Test_Description": "/cpus/cpu@300/l2-cache",
                     "sub_test_result": {
                         "PASSED": 0,
                         "FAILED": 0,
@@ -98516,22 +98516,6 @@
                 },
                 {
                     "sub_Test_Number": "4",
-                    "sub_Test_Description": "/l3-cache0",
-                    "sub_test_result": {
-                        "PASSED": 0,
-                        "FAILED": 1,
-                        "FAILED_WITH_WAIVER": 0,
-                        "ABORTED": 0,
-                        "SKIPPED": 0,
-                        "WARNINGS": 0,
-                        "fail_reasons": [
-                            "no schema             failed to match any schema with compatible: ['arm,dsu-l3-cache', 'cache']"
-                        ],
-                        "waiver_reason": ""
-                    }
-                },
-                {
-                    "sub_Test_Number": "5",
                     "sub_Test_Description": "/soc/ras-ffh@x",
                     "sub_test_result": {
                         "PASSED": 0,
@@ -98549,7 +98533,7 @@
             ],
             "test_suite_summary": {
                 "total_passed": 0,
-                "total_failed": 4,
+                "total_failed": 3,
                 "total_failed_with_waiver": 0,
                 "total_aborted": 0,
                 "total_skipped": 0,

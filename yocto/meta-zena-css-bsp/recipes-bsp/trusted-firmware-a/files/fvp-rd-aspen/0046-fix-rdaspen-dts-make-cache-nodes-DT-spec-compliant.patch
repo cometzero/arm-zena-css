@@ -1,0 +1,47 @@
+From 885008266418d5f2d2d135183044ae518b24edf4 Mon Sep 17 00:00:00 2001
+From: Andre Przywara <andre.przywara@arm.com>
+Date: Tue, 28 Oct 2025 16:47:17 +0000
+Subject: [PATCH] fix(rdaspen): dts: make cache nodes DT spec compliant
+
+The Devicetree specification demands that L2 and L3 cache nodes using
+the unified property names (cache-size instead of
+i-cache-size/d-cache-size), are required to carry a "cache-unified"
+boolean property. Also the node names must be just "l2-cache" or
+"l3-cache", without any further numbering. Finally there should be no
+specific compatible string for the L3 cache, just "cache" is enough.
+
+Fix the cache description in the RD-Aspen devicetree to make it pass
+the Linux kernel DTB checks.
+
+Upstream-Status: Backport [master:75ecfa7895]
+Signed-off-by: Andre Przywara <andre.przywara@arm.com>
+---
+ fdts/rdaspen-defs.dtsi | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/fdts/rdaspen-defs.dtsi b/fdts/rdaspen-defs.dtsi
+index 4252c17f9..a4cb35b3a 100644
+--- a/fdts/rdaspen-defs.dtsi
++++ b/fdts/rdaspen-defs.dtsi
+@@ -24,7 +24,7 @@
+ 		clocks = <&scmi_dvfs cluster_num>;				\
+ 		cpu-idle-states = <&CPU_SLEEP &CLUSTER_SLEEP>;			\
+ 		next-level-cache = <&CL##cluster_num##_L2_##cluster_core_num>;	\
+-		CL##cluster_num##_L2_##cluster_core_num: l2-cache##cpu_num {	\
++		CL##cluster_num##_L2_##cluster_core_num: l2-cache {		\
+ 			compatible = "cache";					\
+ 			cache-unified;						\
+ 			cache-level = <0x02>;					\
+@@ -45,7 +45,8 @@
+ 
+ #define	CLUSTER_L3_CACHE(cluster_num)				\
+ 	CL##cluster_num##_L3: l3-cache##cluster_num## {		\
+-		compatible = "arm,dsu-l3-cache", "cache";	\
++		compatible = "cache";				\
++		cache-unified;					\
+ 		cache-level = <0x03>;				\
+ 		/* 4MB */					\
+ 		cache-size = <0x400000>;			\
+-- 
+2.43.0
+
