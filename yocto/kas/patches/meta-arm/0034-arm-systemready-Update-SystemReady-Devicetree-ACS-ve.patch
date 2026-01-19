@@ -1,0 +1,113 @@
+From 3e6b3baf3dfe24e3051cc809bd10570d6b5eec28 Mon Sep 17 00:00:00 2001
+From: Debbie Horsfall <debbie.horsfall@arm.com>
+Date: Mon, 19 Jan 2026 19:13:30 +0000
+Subject: [PATCH] arm-systemready: Update SystemReady Devicetree ACS version
+
+Upgrade the SystemReady Devicetree ACS version from 3.1.0 to 3.1.1.
+
+In the results analysis, remove the JSON sorting because the JSON
+output of ACS is now in a deterministic order. Also change the indent
+to 4 to preserve the form of the JSON for the comparison. Both of these
+changes means the HTML diff produced relates directly to the ACS
+output. It also means that the same function can be used to normalize
+the baseline.
+
+Upstream-Status: Pending
+Signed-off-by: Debbie Horsfall <Debbie.Horsfall@arm.com>
+---
+ .../common/arm-systemready-version.inc              |  4 ++--
+ meta-arm-systemready/lib/acs/analyze.py             | 13 +++++++------
+ .../arm-systemready-devicetree-acs.bb               | 10 +++++-----
+ 3 files changed, 14 insertions(+), 13 deletions(-)
+
+diff --git a/meta-arm-systemready/common/arm-systemready-version.inc b/meta-arm-systemready/common/arm-systemready-version.inc
+index 3344b70b..fbcd15b9 100644
+--- a/meta-arm-systemready/common/arm-systemready-version.inc
++++ b/meta-arm-systemready/common/arm-systemready-version.inc
+@@ -2,7 +2,7 @@ SUMMARY = "Arm SystemReady Versions"
+ DESCRIPTION = "Arm SystemReady Version Definitions"
+ LICENSE = "MIT"
+ 
+-PV_ACS = "3.1.0"
+-PV_ACS_DATE = "25.10"
++PV_ACS = "3.1.1"
++PV_ACS_DATE = "25.12"
+ ARM_SYSTEMREADY_DEVICETREE_ACS_TAG ?= "v${PV_ACS_DATE}_DT_${PV_ACS}"
+ DISTRO_LOGS_DIR = "${TOPDIR}/acs_distros_results/os-logs"
+diff --git a/meta-arm-systemready/lib/acs/analyze.py b/meta-arm-systemready/lib/acs/analyze.py
+index 9c1e1940..395c2b51 100644
+--- a/meta-arm-systemready/lib/acs/analyze.py
++++ b/meta-arm-systemready/lib/acs/analyze.py
+@@ -1,5 +1,5 @@
+ #
+-# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
++# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
+ # affiliates <open-source-office@arm.com></text>
+ #
+ # SPDX-License-Identifier: MIT
+@@ -29,7 +29,8 @@ def normalize_recursive(obj):
+         "sub_Test_Path": False,
+         "Date": False,
+         "Summary Generated On": False,
+-        "Overall Compliance Result": False
++        "Overall Compliance Result": False,
++        "Device Path": False
+     }
+ 
+     if isinstance(obj, dict):
+@@ -51,9 +52,9 @@ def normalize_file(filepath):
+         # Order the JSON ahead of comparison
+         json_f = json.load(f)
+         json_f = normalize_recursive(json_f)
+-        content = json.dumps(json_f, sort_keys=True, indent=2)
++        content = json.dumps(json_f, indent=4)
+ 
+-    return content.splitlines()
++    return content
+ 
+ 
+ def generate_html_diff(baseline_filepath,
+@@ -81,8 +82,8 @@ def generate_html_diff(baseline_filepath,
+         logger.error(f"Baseline file not found {baseline_filepath}")
+         return False
+ 
+-    baseline_lines = normalize_file(baseline_filepath)
+-    results_lines = normalize_file(results_filepath)
++    baseline_lines = normalize_file(baseline_filepath).splitlines()
++    results_lines = normalize_file(results_filepath).splitlines()
+     if baseline_lines == results_lines:
+         return True
+ 
+diff --git a/meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-devicetree-acs.bb b/meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-devicetree-acs.bb
+index f459b22d..45711633 100644
+--- a/meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-devicetree-acs.bb
++++ b/meta-arm-systemready/recipes-test/arm-systemready-acs/arm-systemready-devicetree-acs.bb
+@@ -1,5 +1,5 @@
+ #
+-# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
++# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
+ # affiliates <open-source-office@arm.com></text>
+ #
+ # SPDX-License-Identifier: MIT
+@@ -55,14 +55,14 @@ COMPATIBLE_MACHINE = "(fvp-.+|.+-fvp)"
+ TEST_SUITES = "arm_systemready_devicetree_acs"
+ 
+ PV = "${PV_ACS}"
+-IMAGE_FILENAME = "systemready-dt_acs_live_image.wic"
++IMAGE_FILENAME = "systemready-dt_acs_live_image-${PV}.wic"
+ 
+ SRC_URI = "\
+-    https://github.com/ARM-software/arm-systemready/releases/download/${ARM_SYSTEMREADY_DEVICETREE_ACS_TAG}/${IMAGE_FILENAME}.xz;name=acs-img \
++    https://github.com/ARM-software/arm-systemready/releases/download/${ARM_SYSTEMREADY_DEVICETREE_ACS_TAG}/systemready-dt_acs_live_image.wic.xz;name=acs-img;downloadfilename=${IMAGE_FILENAME}.xz \
+ "
+ 
+-# Revision pointing to v25.10_DT_3.1.0 tag
+-SRC_URI[acs-img.sha256sum] = "493eb4ebe1fbd30666ece47310b33a918443cd61385d3d68d5d1d334cd5f139e"
++# Revision pointing to v25.12_DT_3.1.1 tag
++SRC_URI[acs-img.sha256sum] = "fe6af79e694eecd90d18be08fc49a1bda3bd2373db05be242f2bf82a7eb195ff"
+ 
+ S = "${WORKDIR}/sources-unpack"
+ 
+-- 
+2.43.0
+

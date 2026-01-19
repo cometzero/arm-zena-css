@@ -156,6 +156,10 @@ repos:
         repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0033-arm-trusted-firmware-m-Remove-MCUboot-from-patch-src.patch"
+      0034-arm-systemready-Update-SystemReady-Devicetree-ACS-ve.patch:
+        repo: arm-zena-css
+        path: "yocto/kas/patches/meta-arm/\
+          0034-arm-systemready-Update-SystemReady-Devicetree-ACS-ve.patch"
 
   meta-openembedded:
     layers:
