@@ -1,9 +1,14 @@
-# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
 
 mainmenu "Zena CSS Build Config"
+
+#############################
+# User-facing configuration #
+#############################
+comment "End-User License Agreement"
 
 config ARM_FVP_EULA_ACCEPT_CHOICE
     bool "Accept the END USER LICENSE AGREEMENT FOR ARM ECOSYSTEM MODELS"
@@ -11,16 +16,133 @@ config ARM_FVP_EULA_ACCEPT_CHOICE
     help
       Please refer to "https://developer.arm.com/downloads/-/arm-ecosystem-fvps/eula"
 
+comment "Accept the EULA above to configure build options."
+    depends on !ARM_FVP_EULA_ACCEPT_CHOICE
+
 config KAS_INCLUDE_BSP
     string
     default "yocto/kas/zena-css-bsp.yml"
 
+choice
+    prompt "Platform Variant"
+    depends on ARM_FVP_EULA_ACCEPT_CHOICE
+    default RD_ASPEN_CFG1
+
+config RD_ASPEN_CFG1
+    bool "RD-Aspen Cfg1"
+
+config RD_ASPEN_CFG2
+    bool "RD-Aspen Cfg2"
+
+endchoice
+
+config RD_ASPEN_VARIANT
+    string
+    default "cfg1" if RD_ASPEN_CFG1
+    default "cfg2" if RD_ASPEN_CFG2
+    # Fallback when EULA not accepted (neither bool is set)
+    default "cfg1"
+
 if ARM_FVP_EULA_ACCEPT_CHOICE
 
-config ARM_FVP_EULA_ACCEPT
+choice
+    prompt "*** Use Case ***"
+
+config USE_CASE_DEMOS
+    bool "Arm Automotive Solutions Demo"
+
+config USE_CASE_PC_CPU_RAS
+    bool "Primary Compute CPUs RAS Validation"
+
+config USE_CASE_SR_DT_FIRMWARE
+    bool "Arm SystemReady Devicetree Firmware Build"
+
+config USE_CASE_SR_DT_ACS
+    bool "Arm SystemReady Devicetree Architecture Compliance Suite (ACS) Tests"
+
+comment "Linux Distribution Installation (Debian, openSUSE and Fedora)"
+
+config USE_CASE_LINUX_DISTRO_DEBIAN
+    bool "Debian Linux Distro Installation"
+
+config USE_CASE_LINUX_DISTRO_OPENSUSE
+    bool "openSUSE Linux Distro Installation"
+
+config USE_CASE_LINUX_DISTRO_FEDORA
+    bool "Fedora Linux Distro Installation"
+
+comment "BSP Build"
+
+config ARCHITECTURE_BSP
+    bool "BSP"
+
+endchoice
+
+comment "Runtime Validation Setup"
+    depends on USE_CASE_DEMOS || ARCHITECTURE_BSP
+
+config RUN_TESTS
+    depends on USE_CASE_DEMOS || ARCHITECTURE_BSP
+    bool "Run Automated Validation"
+    default n
+
+comment "Distros Unattended Installation Setup"
+    depends on USE_CASE_LINUX_DISTRO_FEDORA || USE_CASE_LINUX_DISTRO_OPENSUSE || USE_CASE_LINUX_DISTRO_DEBIAN
+
+config RUN_DISTROS_UNATTENDED_TESTS
+    depends on USE_CASE_LINUX_DISTRO_FEDORA || USE_CASE_LINUX_DISTRO_OPENSUSE || USE_CASE_LINUX_DISTRO_DEBIAN
+    bool "Run Unattended Installation"
+    default y
+
+#############
+# Kas Setup #
+#############
+
+config MACHINE
     string
-    default "1"
+    default "fvp-rd-aspen"
+
+config RD_ASPEN_VARIANT
+    string
+    default "cfg1" if RD_ASPEN_CFG1
+    default "cfg2" if RD_ASPEN_CFG2
+
+config KAS_INCLUDE_ARCHITECTURE
+    string
+    default "yocto/kas/arm-systemready-firmware.yml" if USE_CASE_SR_DT_FIRMWARE
+    default "yocto/kas/arm-systemready-devicetree-acs.yml" if USE_CASE_SR_DT_ACS
+    default "yocto/kas/tftf-fvp-rd-aspen.yml" if USE_CASE_PC_CPU_RAS
+    default "yocto/kas/arm-systemready-linux-distros-debian.yml" if USE_CASE_LINUX_DISTRO_DEBIAN
+    default "yocto/kas/arm-systemready-linux-distros-opensuse.yml" if USE_CASE_LINUX_DISTRO_OPENSUSE
+    default "yocto/kas/arm-systemready-linux-distros-fedora.yml" if USE_CASE_LINUX_DISTRO_FEDORA
+
+config KAS_INCLUDE_UEFI_CAPSULE
+    string
+    default "yocto/kas/uefi-capsule.yml" if (USE_CASE_DEMOS || \
+                                            USE_CASE_SR_DT_FIRMWARE || \
+                                            USE_CASE_SR_DT_ACS)
+
+if RUN_TESTS
+    config TESTIMAGE_AUTO
+        string
+        default "1"
+endif
+
+if RUN_DISTROS_UNATTENDED_TESTS
+    config DISTRO_UNATTENDED_INST_TESTS
+        string
+        default "1"
+endif
 
 orsource "../*/extension.Kconfig"
 
-endif
+endif # ARM_FVP_EULA_ACCEPT_CHOICE
+
+config ARM_FVP_EULA_ACCEPT
+    string
+    default "1" if ARM_FVP_EULA_ACCEPT_CHOICE
+    default "0"
+
+config KAS_INCLUDE_REPO_PINS
+    string
+    default "yocto/kas/repos.pinned.yml"

@@ -1,0 +1,19 @@
+#
+# SPDX-FileCopyrightText: <text>Copyright 2026 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+
+---
+header:
+  version: 16
+  includes:
+    - repo: sw-ref-stack
+      file: yocto/kas/base.yml
+
+repos:
+  sw-ref-stack:
+    url: "https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/\
+      sw-ref-stack.git"
+    path: sw-ref-stack
+    branch: main
