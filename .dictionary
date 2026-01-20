@@ -31,6 +31,7 @@ behaviour
 BINDIR
 bitbake
 Bkup
+bluechi
 bootaa
 BOOTCOMMAND
 bootefi
@@ -85,6 +86,7 @@ endchoice
 erxctlr
 esac
 ESRT
+ewaol
 expanduser
 fatinfo
 FILESEXTRAPATHS

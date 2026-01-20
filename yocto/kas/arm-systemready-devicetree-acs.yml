@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+
+---
+header:
+  version: 16
+  includes:
+    - yocto/kas/zena-base.yml
+
+repos:
+  meta-arm:
+    layers:
+      meta-arm-systemready:
+
+distro: nodistro
+
+env:
+  TESTIMAGE_AUTO: "1"
+  PFDI_SUPPORT: "1"
+  # The full testimage run typically takes around 12-24h on fvp-rd-aspen.
+  TEST_OVERALL_TIMEOUT: "${@ 24*60*60}"
+  BUILD_UEFI_CAPSULE: "1"
+
+target:
+  - arm-systemready-devicetree-acs
+
+local_conf_header:
+  arm-systemready-devicetree-acs: |
+    TMPDIR = "${TOPDIR}/tmp_systemready"

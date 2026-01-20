@@ -1,0 +1,39 @@
+#
+# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+
+# Pinned SHAs for v2.1 Release
+# Generated via "kas dump --update --force-checkout --lock" command
+---
+header:
+    version: 14
+overrides:
+    repos:
+        meta-openembedded:
+            commit: 80ab58cc404959ae2f0e8b2e68935b3bfd8e8cfe
+        meta-secure-core:
+            commit: 243281acbb4d3839b80b795030a7f4900e254735
+        poky:
+            commit: a704e5171ce4f87e27408934b593e5a186ac1960
+        meta-zephyr:
+            commit: 3617fcdfd0f232dcaff4a153e667c26445b2077c
+        meta-arm:
+            commit: 21894cc2ea3197e6bfc1a56d889f757a09dc8b31
+        meta-ptx:
+            commit: 23e46e92946ca0a1b1da4cf3ad212169d46b0af8
+        meta-clang:
+            commit: 003cba92e982bdd565a6889f28799f8bba14957e
+        meta-cassini:
+            commit: 4dad481980fb8a700cce8402bece7cf1bebbdee3
+        meta-security:
+            commit: 1f7eeb8e84811fa79b98f236ade42dc52d44cfc6
+        meta-virtualization:
+            commit: 898239e810acbb7db93299f20deec8afe434f11b
+        meta-mender:
+            commit: cbe7fa19997a5fb462a925552b92a1e19408ed63
+        meta-ewaol:
+            commit: 4ba5f48c4e10ad2a0271bb2287a66688e6c2fa15
+        meta-bluechi:
+            commit: f5f1f43f93939198d64124d85e61370df4fb2c77

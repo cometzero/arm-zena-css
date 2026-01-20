@@ -1,0 +1,14 @@
+#
+# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+
+---
+header:
+  version: 16
+
+local_conf_header:
+  tbb-tests: |
+    TF_A_TESTS_TYPE = "rdaspen"
+    TEST_SUITES:fvp-rd-aspen = "test_01_tbb"
