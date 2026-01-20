@@ -1,0 +1,87 @@
+From 6d46381365756faf7a038cc4030b3ee8158b79b0 Mon Sep 17 00:00:00 2001
+From: Maximilian Berndt <maximilian.berndt@arm.com>
+Date: Sat, 1 Nov 2025 16:45:48 +0000
+Subject: [PATCH] module/sensor_smcf_drv: Add support for configuring tag
+ buffer size
+
+This commit adds support to configure tag buffer size for sensor MLIs
+based on platform settings
+
+Upstream-Status: Pending
+
+Signed-off-by: Maximilian Berndt <maximilian.berndt@arm.com>
+---
+ module/sensor_smcf_drv/include/mod_sensor_smcf_drv.h |  9 ++++++---
+ module/sensor_smcf_drv/src/mod_sensor_smcf_drv.c     | 10 ++++++----
+ 2 files changed, 12 insertions(+), 7 deletions(-)
+
+diff --git a/module/sensor_smcf_drv/include/mod_sensor_smcf_drv.h b/module/sensor_smcf_drv/include/mod_sensor_smcf_drv.h
+index fd1347267..45b482397 100644
+--- a/module/sensor_smcf_drv/include/mod_sensor_smcf_drv.h
++++ b/module/sensor_smcf_drv/include/mod_sensor_smcf_drv.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2023, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2023-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -18,8 +18,8 @@
+ #include <stddef.h>
+ 
+ #define SENSOR_SMCF_DATA_SIZE_IN_BYTES 8
+-#define SENSOR_SMCF_DATA_SIZE_IN_WORDS 2
+-#define SENSOR_SMCF_TAG_BUFFER_SIZE    16
++#define SENSOR_SMCF_DATA_SIZE_IN_WORDS  2
++#define SENSOR_SMCF_TAG_BUFFER_SIZE_MAX 128
+ 
+ /*!
+  * \brief sensor_smcf_drv element config.
+@@ -33,6 +33,9 @@ struct sensor_smcf_drv_element_config {
+ 
+     /*! Per Monitor maximum sample data size in Bytes */
+     uint32_t max_samples_size;
++
++    /*! SMCF Tag buffer size */
++    uint32_t sensor_tag_buffer_size;
+ };
+ 
+ /*!
+diff --git a/module/sensor_smcf_drv/src/mod_sensor_smcf_drv.c b/module/sensor_smcf_drv/src/mod_sensor_smcf_drv.c
+index 585dbebe8..7ccfa1f69 100644
+--- a/module/sensor_smcf_drv/src/mod_sensor_smcf_drv.c
++++ b/module/sensor_smcf_drv/src/mod_sensor_smcf_drv.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2023, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2023-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -42,16 +42,18 @@ static int _get_smcf_sensor_data(unsigned int device_index)
+ {
+     int status;
+     struct mod_smcf_buffer smcf_tag_buf;
+-    static uint32_t tag_buf[SENSOR_SMCF_TAG_BUFFER_SIZE];
++    static uint32_t tag_buf[SENSOR_SMCF_TAG_BUFFER_SIZE_MAX];
++    struct sensor_smcf_drv_element_config *sensor_cfg =
++        &(sensor_smcf_drv_ctx.element_config_table[device_index]);
+ 
+     /* Prepare smcf get_data arguments */
+-    memset(tag_buf, 0, sizeof(uint32_t) * SENSOR_SMCF_TAG_BUFFER_SIZE);
++    memset(tag_buf, 0, sizeof(uint32_t) * sensor_cfg->sensor_tag_buffer_size);
+     memset(
+         sensor_smcf_drv_ctx.sensor_smcf_data_buf.ptr,
+         0,
+         sensor_smcf_drv_ctx.sensor_smcf_data_buf.size);
+     smcf_tag_buf.ptr = tag_buf;
+-    smcf_tag_buf.size = SENSOR_SMCF_TAG_BUFFER_SIZE;
++    smcf_tag_buf.size = sensor_cfg->sensor_tag_buffer_size;
+ 
+     /* Prepare smcf get data arguments */
+     status = sensor_smcf_drv_ctx.data_api->get_data(
+-- 
+2.43.0
+

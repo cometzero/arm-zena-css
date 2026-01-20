@@ -1,0 +1,60 @@
+From 13b9b06776798051ca9b2f7ca6be9f1f71ec41b4 Mon Sep 17 00:00:00 2001
+From: Maximilian Berndt <maximilian.berndt@arm.com>
+Date: Fri, 14 Nov 2025 10:32:34 +0000
+Subject: [PATCH] module/smcf: Change function name according to file where it
+ is defined
+
+The function smcf_get_error_monitor_id() is defined in mgi.c, hence
+its name should be mgi_get_error_monitor_id().
+
+Upstream-Status: Pending
+
+Signed-off-by: Maximilian Berndt <maximilian.berndt@arm.com>
+---
+ module/smcf/src/mgi.c      | 2 +-
+ module/smcf/src/mgi.h      | 2 +-
+ module/smcf/src/mod_smcf.c | 2 +-
+ 3 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/module/smcf/src/mgi.c b/module/smcf/src/mgi.c
+index 130c2f2c1..d99db665a 100644
+--- a/module/smcf/src/mgi.c
++++ b/module/smcf/src/mgi.c
+@@ -405,7 +405,7 @@ uint32_t mgi_get_second_error(struct smcf_mgi_reg *smcf_mgi)
+ }
+ 
+ /* Get monitor id that generated an error */
+-uint32_t scmf_get_error_monitor_id(struct smcf_mgi_reg *smcf_mgi)
++uint32_t mgi_get_error_monitor_id(struct smcf_mgi_reg *smcf_mgi)
+ {
+     return (
+         (smcf_mgi->ERR_CODE & SMCF_MGI_ERR_CODE_MON_ID_MASK) >>
+diff --git a/module/smcf/src/mgi.h b/module/smcf/src/mgi.h
+index 36de287a9..b7f607e84 100644
+--- a/module/smcf/src/mgi.h
++++ b/module/smcf/src/mgi.h
+@@ -543,7 +543,7 @@ uint32_t mgi_get_valid_error(struct smcf_mgi_reg *smcf_mgi);
+ uint32_t mgi_get_second_error(struct smcf_mgi_reg *smcf_mgi);
+ 
+ /* Get monitor id that generated an error */
+-uint32_t scmf_get_error_monitor_id(struct smcf_mgi_reg *smcf_mgi);
++uint32_t mgi_get_error_monitor_id(struct smcf_mgi_reg *smcf_mgi);
+ 
+ /*
+  * Interrupts
+diff --git a/module/smcf/src/mod_smcf.c b/module/smcf/src/mod_smcf.c
+index 4a825b6d3..1134017ba 100644
+--- a/module/smcf/src/mod_smcf.c
++++ b/module/smcf/src/mod_smcf.c
+@@ -284,7 +284,7 @@ static void error_handler(
+         err_value = mgi_get_error_code(element_ctx->mgi);
+ 
+         /* Get MON_ID monitor that reported error */
+-        err_mon_id = scmf_get_error_monitor_id(element_ctx->mgi);
++        err_mon_id = mgi_get_error_monitor_id(element_ctx->mgi);
+ 
+         switch (err_value) {
+         case (SMCF_MGI_ERR_CODE_SAMPLE):
+-- 
+2.43.0
+

@@ -1,0 +1,410 @@
+From 69719175adc54c3eb399904fc6a23091e7ad8436 Mon Sep 17 00:00:00 2001
+From: Maximilian Berndt <maximilian.berndt@arm.com>
+Date: Fri, 28 Nov 2025 09:08:59 +0000
+Subject: [PATCH] product/rd-aspen: Enable SMCF module
+
+- Enable SMCF module and add configuration for SMD MGI and AP
+  Cluster-level MGI
+- Add SMCF interrupt numbers and configure for GIC view 1
+- Add SI0 SMCF header file
+
+The configuration includes one element per MGI with one MLI
+(subelement) each. As of right now this comprises of five MGIs - one
+in SMD and one in AP DSU for each cluster. All MGIs are configured for
+periodic sampling and DMA data dump.
+
+Upstream-Status: Pending
+
+Signed-off-by: Maximilian Berndt <maximilian.berndt@arm.com>
+---
+ .../rdaspen/si0_ramfw/CMakeLists.txt          |   3 +-
+ .../rdaspen/si0_ramfw/Firmware.cmake          |   1 +
+ .../si0_ramfw/config_gicx00_multiview.c       |   5 +
+ .../rdaspen/si0_ramfw/config_smcf.c           | 162 ++++++++++++++++++
+ .../rdaspen/si0_ramfw/include/si0_irq.h       |  12 +-
+ .../rdaspen/si0_ramfw/include/si0_mmap.h      |  29 +++-
+ .../rdaspen/si0_ramfw/include/si0_smcf.h      |  69 ++++++++
+ 7 files changed, 276 insertions(+), 5 deletions(-)
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/config_smcf.c
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/include/si0_smcf.h
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt b/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
+index 606bf5522..6aa44ec60 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
++++ b/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
+@@ -1,6 +1,6 @@
+ #
+ # Arm SCP/MCP Software
+-# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++# Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+ #
+ # SPDX-License-Identifier: BSD-3-Clause
+ #
+@@ -46,6 +46,7 @@ target_sources(rdaspen-si0-bl2 PRIVATE
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_psu.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_scmi_perf.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_mock_psu.c"
++    "${CMAKE_CURRENT_SOURCE_DIR}/config_smcf.c"
+     )
+ 
+ if(SCP_ENABLE_SCMI_PERF_FAST_CHANNELS)
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+index 1c05b832d..d83722db4 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
++++ b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+@@ -91,6 +91,7 @@ list(APPEND SCP_MODULES
+     "mock-psu"
+     "psu"
+     "fch-polled"
++    "smcf"
+ )
+ 
+ if(SCP_ENABLE_DEBUGGER)
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+index d77391d8f..5cb215d18 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+@@ -55,6 +55,11 @@ static const struct mod_gicx00_multiview_spi_map si_spi_map[] = {
+     { CL0_AP_ERR_CLUSTER1_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { CL0_AP_ERR_CLUSTER2_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { CL0_AP_ERR_CLUSTER3_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_SMCF_SMD_MGI_IRQ_OUT, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_SMCF_AP_MGI_CLUSTER_0_IRQ_OUT, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_SMCF_AP_MGI_CLUSTER_1_IRQ_OUT, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_SMCF_AP_MGI_CLUSTER_2_IRQ_OUT, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_SMCF_AP_MGI_CLUSTER_3_IRQ_OUT, MOD_GICX00_MULTIVIEW_VIEW_1 },
+ 
+     /* Safety Island CL1 SPI for view 2 */
+     { CL1_SYSTEM_TIMER_IRQ, MOD_GICX00_MULTIVIEW_VIEW_2 },
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_smcf.c b/product/automotive-rd/rdaspen/si0_ramfw/config_smcf.c
+new file mode 100644
+index 000000000..6688fa63b
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_smcf.c
+@@ -0,0 +1,162 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2026, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Configuration data for module 'smcf'.
++ */
++
++#include "platform_core.h"
++#include "si0_irq.h"
++#include "si0_mmap.h"
++#include "smcf_utils.h"
++
++#include <si0_smcf.h>
++
++#include <mod_smcf.h>
++
++#include <fwk_log.h>
++#include <fwk_mm.h>
++#include <fwk_module.h>
++#include <fwk_module_idx.h>
++
++#include <stdio.h>
++
++/* Address of MGI registers in Cluster utility bus (AP Cluster level MGIs) */
++#define CLUSTER_UTILITY_ADDRESS             SI0_ATW1_CLUSTER_UTILITY_BASE
++#define SMCF_AP_CLUSTER_MGI_REGISTER_OFFSET UINT32_C(0x200000)
++#define SMCF_AP_CLUSTER_MGI_REGISTER_BASE \
++    (CLUSTER_UTILITY_ADDRESS + SMCF_AP_CLUSTER_MGI_REGISTER_OFFSET)
++#define SMCF_AP_CLUSTER_MGI_REGISTER_STRIDE UINT32_C(0X04000000)
++#define SMCF_AP_CLUSTER_0_MGI_REGISTER_ADDR \
++    (SMCF_AP_CLUSTER_MGI_REGISTER_BASE + \
++     (0 * SMCF_AP_CLUSTER_MGI_REGISTER_STRIDE))
++#define SMCF_AP_CLUSTER_1_MGI_REGISTER_ADDR \
++    (SMCF_AP_CLUSTER_MGI_REGISTER_BASE + \
++     (1 * SMCF_AP_CLUSTER_MGI_REGISTER_STRIDE))
++#define SMCF_AP_CLUSTER_2_MGI_REGISTER_ADDR \
++    (SMCF_AP_CLUSTER_MGI_REGISTER_BASE + \
++     (2 * SMCF_AP_CLUSTER_MGI_REGISTER_STRIDE))
++#define SMCF_AP_CLUSTER_3_MGI_REGISTER_ADDR \
++    (SMCF_AP_CLUSTER_MGI_REGISTER_BASE + \
++     (3 * SMCF_AP_CLUSTER_MGI_REGISTER_STRIDE))
++
++/* Address of MGI registers in SMD Expansion (SMD SMCF MGI) */
++#define SMCF_SMD_MGI_REGISTER_ADDR SI0_ATW16_SMCF_SMD_MGI_BASE
++
++/* Data location stride */
++#define SMD_SHARED_SRAM_STRIDE UINT32_C(0x100)
++
++/* Data location in shared SRAM - READ view (via SI ATU) */
++#define SMD_SHARED_SRAM_READ_BASE SI0_ATW17_SMCF_SRAM_BASE
++#define SMD_SHARED_SRAM_AP_CLUSTER_0_MGI_READ_ADDR \
++    (SMD_SHARED_SRAM_READ_BASE + (0 * SMD_SHARED_SRAM_STRIDE))
++#define SMD_SHARED_SRAM_AP_CLUSTER_1_MGI_READ_ADDR \
++    (SMD_SHARED_SRAM_READ_BASE + (1 * SMD_SHARED_SRAM_STRIDE))
++#define SMD_SHARED_SRAM_AP_CLUSTER_2_MGI_READ_ADDR \
++    (SMD_SHARED_SRAM_READ_BASE + (2 * SMD_SHARED_SRAM_STRIDE))
++#define SMD_SHARED_SRAM_AP_CLUSTER_3_MGI_READ_ADDR \
++    (SMD_SHARED_SRAM_READ_BASE + (3 * SMD_SHARED_SRAM_STRIDE))
++#define SMD_SHARED_SRAM_SMD_MGI_READ_OFFS UINT32_C(0x2000)
++#define SMD_SHARED_SRAM_SMD_MGI_READ_ADDR \
++    (SMD_SHARED_SRAM_READ_BASE + SMD_SHARED_SRAM_SMD_MGI_READ_OFFS)
++
++/* Data location in shared SRAM - WRITE view (via AP ATU)*/
++#define SMD_SHARED_SRAM_AP_CLUSTER_MGI_WRITE_BASE SI0_AP_CLUSTER_MGI_WRITE_BASE
++#define SMD_SHARED_SRAM_AP_CLUSTER_0_MGI_WRITE_ADDR \
++    (SMD_SHARED_SRAM_AP_CLUSTER_MGI_WRITE_BASE + (0 * SMD_SHARED_SRAM_STRIDE))
++#define SMD_SHARED_SRAM_AP_CLUSTER_1_MGI_WRITE_ADDR \
++    (SMD_SHARED_SRAM_AP_CLUSTER_MGI_WRITE_BASE + (1 * SMD_SHARED_SRAM_STRIDE))
++#define SMD_SHARED_SRAM_AP_CLUSTER_2_MGI_WRITE_ADDR \
++    (SMD_SHARED_SRAM_AP_CLUSTER_MGI_WRITE_BASE + (2 * SMD_SHARED_SRAM_STRIDE))
++#define SMD_SHARED_SRAM_AP_CLUSTER_3_MGI_WRITE_ADDR \
++    (SMD_SHARED_SRAM_AP_CLUSTER_MGI_WRITE_BASE + (3 * SMD_SHARED_SRAM_STRIDE))
++
++/* Data location in shared SRAM - WRITE view (via SMD Expansion ATU)*/
++#define SMD_SHARED_SRAM_SMD_EXP_MGI_WRITE_ADDR SI0_ATW18_SMCF_SMDEXP_SRAM_BASE
++
++/* MGI sampling period in cycles */
++#define MGI_PERIOD_IN_CYCLES UINT32_C(8000000)
++
++/*
++ * SMCF Context module configuration
++ */
++static const struct fwk_element smcf_element_table[SI0_SMCF_MGI_IDX_COUNT+1] = {
++    [SI0_SMCF_MGI_IDX_SMD_SMCF_EXPANSION_MGI] = {
++        .name = "MGI_SMD_SMCF_MGI",
++        .sub_element_count = SI0_SMCF_SMD_SMCF_EXPANSION_MGI_MLI_IDX_COUNT,
++        .data = &((struct mod_smcf_element_config) {
++            .reg_base = SMCF_SMD_MGI_REGISTER_ADDR,
++            .irq = CL0_SMCF_SMD_MGI_IRQ_OUT,
++            .sample_type = SMCF_SAMPLE_TYPE_PERIODIC,
++            .sample_period = MGI_PERIOD_IN_CYCLES,
++            .data_config.header_format = 0,
++            .data_config.data_location = SMCF_DATA_LOCATION_RAM,
++            .data_config.write_addr = SMD_SHARED_SRAM_SMD_EXP_MGI_WRITE_ADDR,
++            .data_config.read_addr = (uint32_t*)SMD_SHARED_SRAM_SMD_MGI_READ_ADDR,
++        }),
++    },
++    [SI0_SMCF_MGI_IDX_AP_CLUSTER_MGI_0] = {
++        .name = "MGI_AP_CLUSTER_MGI_0",
++        .sub_element_count = SI0_SMCF_AP_CLUSTER_MGI_MLI_IDX_COUNT,
++        .data = &((struct mod_smcf_element_config) {
++            .reg_base = SMCF_AP_CLUSTER_0_MGI_REGISTER_ADDR,
++            .irq = CL0_SMCF_AP_MGI_CLUSTER_0_IRQ_OUT,
++            .sample_type = SMCF_SAMPLE_TYPE_PERIODIC,
++            .sample_period = MGI_PERIOD_IN_CYCLES,
++            .data_config.header_format = 0,
++            .data_config.data_location = SMCF_DATA_LOCATION_RAM,
++            .data_config.write_addr = SMD_SHARED_SRAM_AP_CLUSTER_0_MGI_WRITE_ADDR,
++            .data_config.read_addr = (uint32_t*)SMD_SHARED_SRAM_AP_CLUSTER_0_MGI_READ_ADDR,
++        }),
++    },
++    [SI0_SMCF_MGI_IDX_AP_CLUSTER_MGI_1] = {
++        .name = "MGI_AP_CLUSTER_MGI_1",
++        .sub_element_count = SI0_SMCF_AP_CLUSTER_MGI_MLI_IDX_COUNT,
++        .data = &((struct mod_smcf_element_config) {
++            .reg_base = SMCF_AP_CLUSTER_1_MGI_REGISTER_ADDR,
++            .irq = CL0_SMCF_AP_MGI_CLUSTER_1_IRQ_OUT,
++            .sample_type = SMCF_SAMPLE_TYPE_PERIODIC,
++            .sample_period = MGI_PERIOD_IN_CYCLES,
++            .data_config.header_format = 0,
++            .data_config.data_location = SMCF_DATA_LOCATION_RAM,
++            .data_config.write_addr = SMD_SHARED_SRAM_AP_CLUSTER_1_MGI_WRITE_ADDR,
++            .data_config.read_addr = (uint32_t*)SMD_SHARED_SRAM_AP_CLUSTER_1_MGI_READ_ADDR,
++        }),
++    },
++    [SI0_SMCF_MGI_IDX_AP_CLUSTER_MGI_2] = {
++        .name = "MGI_AP_CLUSTER_MGI_2",
++        .sub_element_count = SI0_SMCF_AP_CLUSTER_MGI_MLI_IDX_COUNT,
++        .data = &((struct mod_smcf_element_config) {
++            .reg_base = SMCF_AP_CLUSTER_2_MGI_REGISTER_ADDR,
++            .irq = CL0_SMCF_AP_MGI_CLUSTER_2_IRQ_OUT,
++            .sample_type = SMCF_SAMPLE_TYPE_PERIODIC,
++            .sample_period = MGI_PERIOD_IN_CYCLES,
++            .data_config.header_format = 0,
++            .data_config.data_location = SMCF_DATA_LOCATION_RAM,
++            .data_config.write_addr = SMD_SHARED_SRAM_AP_CLUSTER_2_MGI_WRITE_ADDR,
++            .data_config.read_addr = (uint32_t*)SMD_SHARED_SRAM_AP_CLUSTER_2_MGI_READ_ADDR,
++        }),
++    },
++    [SI0_SMCF_MGI_IDX_AP_CLUSTER_MGI_3] = {
++        .name = "MGI_AP_CLUSTER_MGI_3",
++        .sub_element_count = SI0_SMCF_AP_CLUSTER_MGI_MLI_IDX_COUNT,
++        .data = &((struct mod_smcf_element_config) {
++            .reg_base = SMCF_AP_CLUSTER_3_MGI_REGISTER_ADDR,
++            .irq = CL0_SMCF_AP_MGI_CLUSTER_3_IRQ_OUT,
++            .sample_type = SMCF_SAMPLE_TYPE_PERIODIC,
++            .sample_period = MGI_PERIOD_IN_CYCLES,
++            .data_config.header_format = 0,
++            .data_config.data_location = SMCF_DATA_LOCATION_RAM,
++            .data_config.write_addr = SMD_SHARED_SRAM_AP_CLUSTER_3_MGI_WRITE_ADDR,
++            .data_config.read_addr = (uint32_t*)SMD_SHARED_SRAM_AP_CLUSTER_3_MGI_READ_ADDR,
++        }),
++    },
++    [SI0_SMCF_MGI_IDX_COUNT] = { 0 },
++};
++
++const struct fwk_module_config config_smcf = {
++    .elements = FWK_MODULE_STATIC_ELEMENTS_PTR(smcf_element_table),
++};
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
+index caee5dc72..8fa00c04b 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2024-2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2024-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -20,10 +20,20 @@ typedef enum IRQn {
+     CL0_MHU3_RSE2SI0_IRQ = 105,
+     CL0_FMU_CRITICAL = 128,
+     CL0_FMU_NON_CRITICAL = 129,
++    CL0_SMCF_SMD_MGI_IRQ_OUT = 288,
++    CL0_SMCF_SMD_MGI_TRIG_OUT = 289,
+     CL0_AP_ERR_CLUSTER0_IRQ = 325,
+     CL0_AP_ERR_CLUSTER1_IRQ = 327,
+     CL0_AP_ERR_CLUSTER2_IRQ = 329,
+     CL0_AP_ERR_CLUSTER3_IRQ = 331,
++    CL0_SMCF_AP_MGI_CLUSTER_0_TRIG_OUT = 359,
++    CL0_SMCF_AP_MGI_CLUSTER_0_IRQ_OUT = 360,
++    CL0_SMCF_AP_MGI_CLUSTER_1_TRIG_OUT = 361,
++    CL0_SMCF_AP_MGI_CLUSTER_1_IRQ_OUT = 362,
++    CL0_SMCF_AP_MGI_CLUSTER_2_TRIG_OUT = 363,
++    CL0_SMCF_AP_MGI_CLUSTER_2_IRQ_OUT = 364,
++    CL0_SMCF_AP_MGI_CLUSTER_3_TRIG_OUT = 365,
++    CL0_SMCF_AP_MGI_CLUSTER_3_IRQ_OUT = 366,
+ 
+     /* Safety Island CL1 SPI */
+     CL1_SYSTEM_TIMER_IRQ = 33,
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+index 19af498b4..3b970c409 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -154,10 +154,26 @@
+ 
+ #define SI0_ATW6_AP_PERIPHERAL_SRAM_BASE \
+     (SI0_ATW_MEM_BASE + SI0_ATW5_CSS_COUNTERS_TIMERS_SIZE)
+-#define SI0_ATW6_AP_PERIPHERAL_SRAM_SIZE (8 * FWK_KIB)
++#define SI0_ATW6_AP_PERIPHERAL_SRAM_SIZE (1 * FWK_MIB)
+ 
+-#define SI0_ATW_MEM_LIMIT \
++#define SI0_ATW7_AP_PERIPHERAL_NS_SRAM_BASE \
+     (SI0_ATW6_AP_PERIPHERAL_SRAM_BASE + SI0_ATW6_AP_PERIPHERAL_SRAM_SIZE)
++#define SI0_ATW7_AP_PERIPHERAL_NS_SRAM_SIZE (1 * FWK_MIB)
++
++#define SI0_ATW16_SMCF_SMD_MGI_BASE \
++    (SI0_ATW7_AP_PERIPHERAL_NS_SRAM_BASE + SI0_ATW7_AP_PERIPHERAL_NS_SRAM_SIZE)
++#define SI0_ATW16_SMCF_SMD_MGI_SIZE (64 * FWK_KIB)
++
++#define SI0_ATW17_SMCF_SRAM_BASE \
++    (SI0_ATW16_SMCF_SMD_MGI_BASE + SI0_ATW16_SMCF_SMD_MGI_SIZE)
++#define SI0_ATW17_SMCF_SRAM_SIZE (16 * FWK_KIB)
++
++#define SI0_ATW18_SMCF_SMDEXP_SRAM_BASE \
++    (SI0_ATW17_SMCF_SRAM_BASE + SI0_ATW17_SMCF_SRAM_SIZE)
++#define SI0_ATW18_SMCF_SMDEXP_SRAM_SIZE (8 * FWK_KIB)
++
++#define SI0_ATW_MEM_LIMIT \
++    (SI0_ATW18_SMCF_SMDEXP_SRAM_BASE + SI0_ATW18_SMCF_SMDEXP_SRAM_SIZE)
+ 
+ #ifndef __ASSEMBLER__
+ static_assert(
+@@ -278,4 +294,11 @@ static_assert(
+ #define SI0_AP_SCMI_FAST_CHANNEL_BASE \
+     (SI0_AP_SCMI_PAYLOAD_NS_P2A_BASE + SI0_SCMI_PAYLOAD_SIZE)
+ 
++/*
++ * Base target address for AP Cluster (DSU) SMCF MGIs to dump data to SRAM.
++ * This is an address in AP address space. This address is not accessed by SI
++ * Cl0 software but needs to be written to MGI registers as write address.
++ */
++#define SI0_AP_CLUSTER_MGI_WRITE_BASE UINT64_C(0x40740000)
++
+ #endif /* SI0_MMAP_H */
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_smcf.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_smcf.h
+new file mode 100644
+index 000000000..64793afb9
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_smcf.h
+@@ -0,0 +1,69 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2026, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Definitions for SMCF-related configuration.
++ */
++#ifndef SI0_SMCF_H
++#define SI0_SMCF_H
++
++#include <fwk_id.h>
++
++#include <stdint.h>
++
++/*!
++ * \brief Indices of the MGIs (elements)
++ */
++enum si0_smcf_client_mgi_idx {
++    SI0_SMCF_MGI_IDX_SMD_SMCF_EXPANSION_MGI,
++    SI0_SMCF_MGI_IDX_AP_CLUSTER_MGI_0,
++    SI0_SMCF_MGI_IDX_AP_CLUSTER_MGI_1,
++    SI0_SMCF_MGI_IDX_AP_CLUSTER_MGI_2,
++    SI0_SMCF_MGI_IDX_AP_CLUSTER_MGI_3,
++    SI0_SMCF_MGI_IDX_COUNT
++};
++
++/*!
++ * \brief Indices of the MLIs (sub-elements) connected to AP Cluster MGI
++ *        Assumption: Each AP Cluster MGI has one MLI
++ */
++enum si0_smcf_client_ap_cluster_mgi_mli_idx {
++    SI0_SMCF_AP_CLUSTER_MGI_MLI_IDX_0,
++    SI0_SMCF_AP_CLUSTER_MGI_MLI_IDX_COUNT,
++};
++
++/*!
++ * \brief Indices of the MLIs (sub-elements) connected to SMD SMCF Expansion
++ *        MGI
++ */
++enum si0_smcf_client_smd_smcf_expansion_mgi_mli_idx {
++    SI0_SMCF_SMD_SMCF_EXPANSION_MGI_MLI_IDX_0,
++    SI0_SMCF_SMD_SMCF_EXPANSION_MGI_MLI_IDX_COUNT,
++};
++
++/*!
++ * \brief Indices connected to all MGIs
++ */
++enum si0_smcf_mli_idx {
++    SI0_SMCF_MLI_IDX_SMD_SENSOR_0,
++    SI0_SMCF_MLI_IDX_AP_CLUSTER_0_AMU_0,
++    SI0_SMCF_MLI_IDX_AP_CLUSTER_1_AMU_0,
++    SI0_SMCF_MLI_IDX_AP_CLUSTER_2_AMU_0,
++    SI0_SMCF_MLI_IDX_AP_CLUSTER_3_AMU_0,
++    SI0_SMCF_MLI_IDX_COUNT,
++};
++
++/*!
++ * \brief Number of counter values per AMU
++ */
++#define NUM_OF_AMU_COUNTERS UINT8_C(12U)
++
++/*!
++ * \brief Number of data values per sensor
++ */
++#define NUM_OF_SENSOR_VALUES UINT8_C(12U)
++
++#endif /* SI0_SMCF_H */
+-- 
+2.43.0
+

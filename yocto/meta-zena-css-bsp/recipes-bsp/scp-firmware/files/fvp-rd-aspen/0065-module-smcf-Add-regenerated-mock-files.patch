@@ -1,0 +1,1358 @@
+From d1b999baf6692817c89f6a623f32709b3e261c6b Mon Sep 17 00:00:00 2001
+From: Maximilian Berndt <maximilian.berndt@arm.com>
+Date: Fri, 14 Nov 2025 14:10:58 +0000
+Subject: [PATCH] module/smcf: Add regenerated mock files
+
+Add regenerated mock files for smcf unit tests.
+
+Upstream-Status: Pending
+
+Signed-off-by: Maximilian Berndt <maximilian.berndt@arm.com>
+---
+ module/smcf/test/mocks/Mockmgi.c | 1107 ++++++++++++++++++++++++++++++
+ module/smcf/test/mocks/Mockmgi.h |  122 ++++
+ 2 files changed, 1229 insertions(+)
+
+diff --git a/module/smcf/test/mocks/Mockmgi.c b/module/smcf/test/mocks/Mockmgi.c
+index 45365e1e9..5728074ab 100644
+--- a/module/smcf/test/mocks/Mockmgi.c
++++ b/module/smcf/test/mocks/Mockmgi.c
+@@ -14,6 +14,7 @@ static const char* CMockString_interrupt_source_pos = "interrupt_source_pos";
+ static const char* CMockString_mgi_disable_monitor = "mgi_disable_monitor";
+ static const char* CMockString_mgi_disable_monitor_blocking = "mgi_disable_monitor_blocking";
+ static const char* CMockString_mgi_disable_program_mode = "mgi_disable_program_mode";
++static const char* CMockString_mgi_disable_sample = "mgi_disable_sample";
+ static const char* CMockString_mgi_enable__program_mode_multi = "mgi_enable__program_mode_multi";
+ static const char* CMockString_mgi_enable_all_monitor = "mgi_enable_all_monitor";
+ static const char* CMockString_mgi_enable_count_id_write_to_ram = "mgi_enable_count_id_write_to_ram";
+@@ -26,11 +27,15 @@ static const char* CMockString_mgi_enable_sample = "mgi_enable_sample";
+ static const char* CMockString_mgi_enable_tag_id_write_to_ram = "mgi_enable_tag_id_write_to_ram";
+ static const char* CMockString_mgi_enable_valid_bits_write_to_ram = "mgi_enable_valid_bits_write_to_ram";
+ static const char* CMockString_mgi_get_end_sample_id = "mgi_get_end_sample_id";
++static const char* CMockString_mgi_get_error_code = "mgi_get_error_code";
++static const char* CMockString_mgi_get_error_monitor_id = "mgi_get_error_monitor_id";
+ static const char* CMockString_mgi_get_num_of_monitors = "mgi_get_num_of_monitors";
+ static const char* CMockString_mgi_get_number_of_bits_in_mode_registers = "mgi_get_number_of_bits_in_mode_registers";
+ static const char* CMockString_mgi_get_number_of_mode_registers = "mgi_get_number_of_mode_registers";
++static const char* CMockString_mgi_get_second_error = "mgi_get_second_error";
+ static const char* CMockString_mgi_get_start_sample_id = "mgi_get_start_sample_id";
+ static const char* CMockString_mgi_get_tag_length_in_bits = "mgi_get_tag_length_in_bits";
++static const char* CMockString_mgi_get_valid_error = "mgi_get_valid_error";
+ static const char* CMockString_mgi_interrupt_source_clear = "mgi_interrupt_source_clear";
+ static const char* CMockString_mgi_interrupt_source_mask = "mgi_interrupt_source_mask";
+ static const char* CMockString_mgi_interrupt_source_unmask = "mgi_interrupt_source_unmask";
+@@ -49,6 +54,7 @@ static const char* CMockString_mgi_request_start_id_wirte_to_ram = "mgi_request_
+ static const char* CMockString_mgi_set_dma_data_address = "mgi_set_dma_data_address";
+ static const char* CMockString_mgi_set_monitor_mode = "mgi_set_monitor_mode";
+ static const char* CMockString_mgi_set_sample_delay = "mgi_set_sample_delay";
++static const char* CMockString_mgi_set_sample_period = "mgi_set_sample_period";
+ static const char* CMockString_mgi_set_sample_type = "mgi_set_sample_type";
+ static const char* CMockString_mgi_unpack_data = "mgi_unpack_data";
+ static const char* CMockString_mli_idx = "mli_idx";
+@@ -56,6 +62,7 @@ static const char* CMockString_mode_idx = "mode_idx";
+ static const char* CMockString_monitor = "monitor";
+ static const char* CMockString_monitor_mask = "monitor_mask";
+ static const char* CMockString_num_of_data = "num_of_data";
++static const char* CMockString_period = "period";
+ static const char* CMockString_smcf_mgi = "smcf_mgi";
+ static const char* CMockString_type = "type";
+ static const char* CMockString_value = "value";
+@@ -291,6 +298,19 @@ typedef struct _CMOCK_mgi_enable_sample_CALL_INSTANCE
+ 
+ } CMOCK_mgi_enable_sample_CALL_INSTANCE;
+ 
++typedef struct _CMOCK_mgi_disable_sample_CALL_INSTANCE
++{
++  UNITY_LINE_TYPE LineNumber;
++  char ExpectAnyArgsBool;
++  struct smcf_mgi_reg* Expected_smcf_mgi;
++  int Expected_smcf_mgi_Depth;
++  char ReturnThruPtr_smcf_mgi_Used;
++  struct smcf_mgi_reg* ReturnThruPtr_smcf_mgi_Val;
++  size_t ReturnThruPtr_smcf_mgi_Size;
++  char IgnoreArg_smcf_mgi;
++
++} CMOCK_mgi_disable_sample_CALL_INSTANCE;
++
+ typedef struct _CMOCK_mgi_is_sample_ongoing_CALL_INSTANCE
+ {
+   UNITY_LINE_TYPE LineNumber;
+@@ -484,6 +504,78 @@ typedef struct _CMOCK_mgi_is_data_valid_CALL_INSTANCE
+ 
+ } CMOCK_mgi_is_data_valid_CALL_INSTANCE;
+ 
++typedef struct _CMOCK_mgi_set_sample_period_CALL_INSTANCE
++{
++  UNITY_LINE_TYPE LineNumber;
++  char ExpectAnyArgsBool;
++  int ReturnVal;
++  struct smcf_mgi_reg* Expected_smcf_mgi;
++  uint32_t Expected_period;
++  int Expected_smcf_mgi_Depth;
++  char ReturnThruPtr_smcf_mgi_Used;
++  struct smcf_mgi_reg* ReturnThruPtr_smcf_mgi_Val;
++  size_t ReturnThruPtr_smcf_mgi_Size;
++  char IgnoreArg_smcf_mgi;
++  char IgnoreArg_period;
++
++} CMOCK_mgi_set_sample_period_CALL_INSTANCE;
++
++typedef struct _CMOCK_mgi_get_error_code_CALL_INSTANCE
++{
++  UNITY_LINE_TYPE LineNumber;
++  char ExpectAnyArgsBool;
++  uint32_t ReturnVal;
++  struct smcf_mgi_reg* Expected_smcf_mgi;
++  int Expected_smcf_mgi_Depth;
++  char ReturnThruPtr_smcf_mgi_Used;
++  struct smcf_mgi_reg* ReturnThruPtr_smcf_mgi_Val;
++  size_t ReturnThruPtr_smcf_mgi_Size;
++  char IgnoreArg_smcf_mgi;
++
++} CMOCK_mgi_get_error_code_CALL_INSTANCE;
++
++typedef struct _CMOCK_mgi_get_valid_error_CALL_INSTANCE
++{
++  UNITY_LINE_TYPE LineNumber;
++  char ExpectAnyArgsBool;
++  uint32_t ReturnVal;
++  struct smcf_mgi_reg* Expected_smcf_mgi;
++  int Expected_smcf_mgi_Depth;
++  char ReturnThruPtr_smcf_mgi_Used;
++  struct smcf_mgi_reg* ReturnThruPtr_smcf_mgi_Val;
++  size_t ReturnThruPtr_smcf_mgi_Size;
++  char IgnoreArg_smcf_mgi;
++
++} CMOCK_mgi_get_valid_error_CALL_INSTANCE;
++
++typedef struct _CMOCK_mgi_get_second_error_CALL_INSTANCE
++{
++  UNITY_LINE_TYPE LineNumber;
++  char ExpectAnyArgsBool;
++  uint32_t ReturnVal;
++  struct smcf_mgi_reg* Expected_smcf_mgi;
++  int Expected_smcf_mgi_Depth;
++  char ReturnThruPtr_smcf_mgi_Used;
++  struct smcf_mgi_reg* ReturnThruPtr_smcf_mgi_Val;
++  size_t ReturnThruPtr_smcf_mgi_Size;
++  char IgnoreArg_smcf_mgi;
++
++} CMOCK_mgi_get_second_error_CALL_INSTANCE;
++
++typedef struct _CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE
++{
++  UNITY_LINE_TYPE LineNumber;
++  char ExpectAnyArgsBool;
++  uint32_t ReturnVal;
++  struct smcf_mgi_reg* Expected_smcf_mgi;
++  int Expected_smcf_mgi_Depth;
++  char ReturnThruPtr_smcf_mgi_Used;
++  struct smcf_mgi_reg* ReturnThruPtr_smcf_mgi_Val;
++  size_t ReturnThruPtr_smcf_mgi_Size;
++  char IgnoreArg_smcf_mgi;
++
++} CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE;
++
+ typedef struct _CMOCK_mgi_is_the_source_triggered_the_interrupt_CALL_INSTANCE
+ {
+   UNITY_LINE_TYPE LineNumber;
+@@ -742,6 +834,11 @@ static struct MockmgiInstance
+   CMOCK_mgi_enable_sample_CALLBACK mgi_enable_sample_CallbackFunctionPointer;
+   int mgi_enable_sample_CallbackCalls;
+   CMOCK_MEM_INDEX_TYPE mgi_enable_sample_CallInstance;
++  char mgi_disable_sample_IgnoreBool;
++  char mgi_disable_sample_CallbackBool;
++  CMOCK_mgi_disable_sample_CALLBACK mgi_disable_sample_CallbackFunctionPointer;
++  int mgi_disable_sample_CallbackCalls;
++  CMOCK_MEM_INDEX_TYPE mgi_disable_sample_CallInstance;
+   char mgi_is_sample_ongoing_IgnoreBool;
+   bool mgi_is_sample_ongoing_FinalReturn;
+   char mgi_is_sample_ongoing_CallbackBool;
+@@ -820,6 +917,36 @@ static struct MockmgiInstance
+   CMOCK_mgi_is_data_valid_CALLBACK mgi_is_data_valid_CallbackFunctionPointer;
+   int mgi_is_data_valid_CallbackCalls;
+   CMOCK_MEM_INDEX_TYPE mgi_is_data_valid_CallInstance;
++  char mgi_set_sample_period_IgnoreBool;
++  int mgi_set_sample_period_FinalReturn;
++  char mgi_set_sample_period_CallbackBool;
++  CMOCK_mgi_set_sample_period_CALLBACK mgi_set_sample_period_CallbackFunctionPointer;
++  int mgi_set_sample_period_CallbackCalls;
++  CMOCK_MEM_INDEX_TYPE mgi_set_sample_period_CallInstance;
++  char mgi_get_error_code_IgnoreBool;
++  uint32_t mgi_get_error_code_FinalReturn;
++  char mgi_get_error_code_CallbackBool;
++  CMOCK_mgi_get_error_code_CALLBACK mgi_get_error_code_CallbackFunctionPointer;
++  int mgi_get_error_code_CallbackCalls;
++  CMOCK_MEM_INDEX_TYPE mgi_get_error_code_CallInstance;
++  char mgi_get_valid_error_IgnoreBool;
++  uint32_t mgi_get_valid_error_FinalReturn;
++  char mgi_get_valid_error_CallbackBool;
++  CMOCK_mgi_get_valid_error_CALLBACK mgi_get_valid_error_CallbackFunctionPointer;
++  int mgi_get_valid_error_CallbackCalls;
++  CMOCK_MEM_INDEX_TYPE mgi_get_valid_error_CallInstance;
++  char mgi_get_second_error_IgnoreBool;
++  uint32_t mgi_get_second_error_FinalReturn;
++  char mgi_get_second_error_CallbackBool;
++  CMOCK_mgi_get_second_error_CALLBACK mgi_get_second_error_CallbackFunctionPointer;
++  int mgi_get_second_error_CallbackCalls;
++  CMOCK_MEM_INDEX_TYPE mgi_get_second_error_CallInstance;
++  char mgi_get_error_monitor_id_IgnoreBool;
++  uint32_t mgi_get_error_monitor_id_FinalReturn;
++  char mgi_get_error_monitor_id_CallbackBool;
++  CMOCK_mgi_get_error_monitor_id_CALLBACK mgi_get_error_monitor_id_CallbackFunctionPointer;
++  int mgi_get_error_monitor_id_CallbackCalls;
++  CMOCK_MEM_INDEX_TYPE mgi_get_error_monitor_id_CallInstance;
+   char mgi_is_the_source_triggered_the_interrupt_IgnoreBool;
+   bool mgi_is_the_source_triggered_the_interrupt_FinalReturn;
+   char mgi_is_the_source_triggered_the_interrupt_CallbackBool;
+@@ -1086,6 +1213,19 @@ void Mockmgi_Verify(void)
+     call_instance = CMOCK_GUTS_NONE;
+     (void)call_instance;
+   }
++  call_instance = Mock.mgi_disable_sample_CallInstance;
++  if (Mock.mgi_disable_sample_IgnoreBool)
++    call_instance = CMOCK_GUTS_NONE;
++  if (CMOCK_GUTS_NONE != call_instance)
++  {
++    UNITY_SET_DETAIL(CMockString_mgi_disable_sample);
++    UNITY_TEST_FAIL(cmock_line, CMockStringCalledLess);
++  }
++  if (Mock.mgi_disable_sample_CallbackFunctionPointer != NULL)
++  {
++    call_instance = CMOCK_GUTS_NONE;
++    (void)call_instance;
++  }
+   call_instance = Mock.mgi_is_sample_ongoing_CallInstance;
+   if (Mock.mgi_is_sample_ongoing_IgnoreBool)
+     call_instance = CMOCK_GUTS_NONE;
+@@ -1255,6 +1395,71 @@ void Mockmgi_Verify(void)
+     call_instance = CMOCK_GUTS_NONE;
+     (void)call_instance;
+   }
++  call_instance = Mock.mgi_set_sample_period_CallInstance;
++  if (Mock.mgi_set_sample_period_IgnoreBool)
++    call_instance = CMOCK_GUTS_NONE;
++  if (CMOCK_GUTS_NONE != call_instance)
++  {
++    UNITY_SET_DETAIL(CMockString_mgi_set_sample_period);
++    UNITY_TEST_FAIL(cmock_line, CMockStringCalledLess);
++  }
++  if (Mock.mgi_set_sample_period_CallbackFunctionPointer != NULL)
++  {
++    call_instance = CMOCK_GUTS_NONE;
++    (void)call_instance;
++  }
++  call_instance = Mock.mgi_get_error_code_CallInstance;
++  if (Mock.mgi_get_error_code_IgnoreBool)
++    call_instance = CMOCK_GUTS_NONE;
++  if (CMOCK_GUTS_NONE != call_instance)
++  {
++    UNITY_SET_DETAIL(CMockString_mgi_get_error_code);
++    UNITY_TEST_FAIL(cmock_line, CMockStringCalledLess);
++  }
++  if (Mock.mgi_get_error_code_CallbackFunctionPointer != NULL)
++  {
++    call_instance = CMOCK_GUTS_NONE;
++    (void)call_instance;
++  }
++  call_instance = Mock.mgi_get_valid_error_CallInstance;
++  if (Mock.mgi_get_valid_error_IgnoreBool)
++    call_instance = CMOCK_GUTS_NONE;
++  if (CMOCK_GUTS_NONE != call_instance)
++  {
++    UNITY_SET_DETAIL(CMockString_mgi_get_valid_error);
++    UNITY_TEST_FAIL(cmock_line, CMockStringCalledLess);
++  }
++  if (Mock.mgi_get_valid_error_CallbackFunctionPointer != NULL)
++  {
++    call_instance = CMOCK_GUTS_NONE;
++    (void)call_instance;
++  }
++  call_instance = Mock.mgi_get_second_error_CallInstance;
++  if (Mock.mgi_get_second_error_IgnoreBool)
++    call_instance = CMOCK_GUTS_NONE;
++  if (CMOCK_GUTS_NONE != call_instance)
++  {
++    UNITY_SET_DETAIL(CMockString_mgi_get_second_error);
++    UNITY_TEST_FAIL(cmock_line, CMockStringCalledLess);
++  }
++  if (Mock.mgi_get_second_error_CallbackFunctionPointer != NULL)
++  {
++    call_instance = CMOCK_GUTS_NONE;
++    (void)call_instance;
++  }
++  call_instance = Mock.mgi_get_error_monitor_id_CallInstance;
++  if (Mock.mgi_get_error_monitor_id_IgnoreBool)
++    call_instance = CMOCK_GUTS_NONE;
++  if (CMOCK_GUTS_NONE != call_instance)
++  {
++    UNITY_SET_DETAIL(CMockString_mgi_get_error_monitor_id);
++    UNITY_TEST_FAIL(cmock_line, CMockStringCalledLess);
++  }
++  if (Mock.mgi_get_error_monitor_id_CallbackFunctionPointer != NULL)
++  {
++    call_instance = CMOCK_GUTS_NONE;
++    (void)call_instance;
++  }
+   call_instance = Mock.mgi_is_the_source_triggered_the_interrupt_CallInstance;
+   if (Mock.mgi_is_the_source_triggered_the_interrupt_IgnoreBool)
+     call_instance = CMOCK_GUTS_NONE;
+@@ -3825,6 +4030,139 @@ void mgi_enable_sample_CMockIgnoreArg_smcf_mgi(UNITY_LINE_TYPE cmock_line)
+   cmock_call_instance->IgnoreArg_smcf_mgi = 1;
+ }
+ 
++void mgi_disable_sample(struct smcf_mgi_reg* smcf_mgi)
++{
++  UNITY_LINE_TYPE cmock_line = TEST_LINE_NUM;
++  CMOCK_mgi_disable_sample_CALL_INSTANCE* cmock_call_instance;
++  UNITY_SET_DETAIL(CMockString_mgi_disable_sample);
++  cmock_call_instance = (CMOCK_mgi_disable_sample_CALL_INSTANCE*)CMock_Guts_GetAddressFor(Mock.mgi_disable_sample_CallInstance);
++  Mock.mgi_disable_sample_CallInstance = CMock_Guts_MemNext(Mock.mgi_disable_sample_CallInstance);
++  if (Mock.mgi_disable_sample_IgnoreBool)
++  {
++    UNITY_CLR_DETAILS();
++    return;
++  }
++  if (!Mock.mgi_disable_sample_CallbackBool &&
++      Mock.mgi_disable_sample_CallbackFunctionPointer != NULL)
++  {
++    Mock.mgi_disable_sample_CallbackFunctionPointer(smcf_mgi, Mock.mgi_disable_sample_CallbackCalls++);
++    UNITY_CLR_DETAILS();
++    return;
++  }
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringCalledMore);
++  cmock_line = cmock_call_instance->LineNumber;
++  if (!cmock_call_instance->ExpectAnyArgsBool)
++  {
++  if (!cmock_call_instance->IgnoreArg_smcf_mgi)
++  {
++    UNITY_SET_DETAILS(CMockString_mgi_disable_sample,CMockString_smcf_mgi);
++    if (cmock_call_instance->Expected_smcf_mgi == NULL)
++      { UNITY_TEST_ASSERT_NULL(smcf_mgi, cmock_line, CMockStringExpNULL); }
++    else
++      { UNITY_TEST_ASSERT_EQUAL_MEMORY_ARRAY((void*)(cmock_call_instance->Expected_smcf_mgi), (void*)(smcf_mgi), sizeof(struct smcf_mgi_reg), cmock_call_instance->Expected_smcf_mgi_Depth, cmock_line, CMockStringMismatch); }
++  }
++  }
++  if (Mock.mgi_disable_sample_CallbackFunctionPointer != NULL)
++  {
++    Mock.mgi_disable_sample_CallbackFunctionPointer(smcf_mgi, Mock.mgi_disable_sample_CallbackCalls++);
++  }
++  if (cmock_call_instance->ReturnThruPtr_smcf_mgi_Used)
++  {
++    UNITY_TEST_ASSERT_NOT_NULL(smcf_mgi, cmock_line, CMockStringPtrIsNULL);
++    memcpy((void*)smcf_mgi, (void*)cmock_call_instance->ReturnThruPtr_smcf_mgi_Val,
++      cmock_call_instance->ReturnThruPtr_smcf_mgi_Size);
++  }
++  UNITY_CLR_DETAILS();
++}
++
++void CMockExpectParameters_mgi_disable_sample(CMOCK_mgi_disable_sample_CALL_INSTANCE* cmock_call_instance, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth);
++void CMockExpectParameters_mgi_disable_sample(CMOCK_mgi_disable_sample_CALL_INSTANCE* cmock_call_instance, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth)
++{
++  cmock_call_instance->Expected_smcf_mgi = smcf_mgi;
++  cmock_call_instance->Expected_smcf_mgi_Depth = smcf_mgi_Depth;
++  cmock_call_instance->IgnoreArg_smcf_mgi = 0;
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Used = 0;
++}
++
++void mgi_disable_sample_CMockIgnore(void)
++{
++  Mock.mgi_disable_sample_IgnoreBool = (char)1;
++}
++
++void mgi_disable_sample_CMockStopIgnore(void)
++{
++  Mock.mgi_disable_sample_IgnoreBool = (char)0;
++}
++
++void mgi_disable_sample_CMockExpectAnyArgs(UNITY_LINE_TYPE cmock_line)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_disable_sample_CALL_INSTANCE));
++  CMOCK_mgi_disable_sample_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_disable_sample_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_disable_sample_CallInstance = CMock_Guts_MemChain(Mock.mgi_disable_sample_CallInstance, cmock_guts_index);
++  Mock.mgi_disable_sample_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  cmock_call_instance->ExpectAnyArgsBool = (char)1;
++}
++
++void mgi_disable_sample_CMockExpect(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_disable_sample_CALL_INSTANCE));
++  CMOCK_mgi_disable_sample_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_disable_sample_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_disable_sample_CallInstance = CMock_Guts_MemChain(Mock.mgi_disable_sample_CallInstance, cmock_guts_index);
++  Mock.mgi_disable_sample_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  CMockExpectParameters_mgi_disable_sample(cmock_call_instance, smcf_mgi, 1);
++}
++
++void mgi_disable_sample_AddCallback(CMOCK_mgi_disable_sample_CALLBACK Callback)
++{
++  Mock.mgi_disable_sample_IgnoreBool = (char)0;
++  Mock.mgi_disable_sample_CallbackBool = (char)1;
++  Mock.mgi_disable_sample_CallbackFunctionPointer = Callback;
++}
++
++void mgi_disable_sample_Stub(CMOCK_mgi_disable_sample_CALLBACK Callback)
++{
++  Mock.mgi_disable_sample_IgnoreBool = (char)0;
++  Mock.mgi_disable_sample_CallbackBool = (char)0;
++  Mock.mgi_disable_sample_CallbackFunctionPointer = Callback;
++}
++
++void mgi_disable_sample_CMockExpectWithArray(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_disable_sample_CALL_INSTANCE));
++  CMOCK_mgi_disable_sample_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_disable_sample_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_disable_sample_CallInstance = CMock_Guts_MemChain(Mock.mgi_disable_sample_CallInstance, cmock_guts_index);
++  Mock.mgi_disable_sample_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  CMockExpectParameters_mgi_disable_sample(cmock_call_instance, smcf_mgi, smcf_mgi_Depth);
++}
++
++void mgi_disable_sample_CMockReturnMemThruPtr_smcf_mgi(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, size_t cmock_size)
++{
++  CMOCK_mgi_disable_sample_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_disable_sample_CALL_INSTANCE*)CMock_Guts_GetAddressFor(CMock_Guts_MemEndOfChain(Mock.mgi_disable_sample_CallInstance));
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringPtrPreExp);
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Used = 1;
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Val = smcf_mgi;
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Size = cmock_size;
++}
++
++void mgi_disable_sample_CMockIgnoreArg_smcf_mgi(UNITY_LINE_TYPE cmock_line)
++{
++  CMOCK_mgi_disable_sample_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_disable_sample_CALL_INSTANCE*)CMock_Guts_GetAddressFor(CMock_Guts_MemEndOfChain(Mock.mgi_disable_sample_CallInstance));
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringIgnPreExp);
++  cmock_call_instance->IgnoreArg_smcf_mgi = 1;
++}
++
+ bool mgi_is_sample_ongoing(struct smcf_mgi_reg* smcf_mgi)
+ {
+   UNITY_LINE_TYPE cmock_line = TEST_LINE_NUM;
+@@ -5871,6 +6209,775 @@ void mgi_is_data_valid_CMockIgnoreArg_monitor(UNITY_LINE_TYPE cmock_line)
+   cmock_call_instance->IgnoreArg_monitor = 1;
+ }
+ 
++int mgi_set_sample_period(struct smcf_mgi_reg* smcf_mgi, uint32_t period)
++{
++  UNITY_LINE_TYPE cmock_line = TEST_LINE_NUM;
++  CMOCK_mgi_set_sample_period_CALL_INSTANCE* cmock_call_instance;
++  UNITY_SET_DETAIL(CMockString_mgi_set_sample_period);
++  cmock_call_instance = (CMOCK_mgi_set_sample_period_CALL_INSTANCE*)CMock_Guts_GetAddressFor(Mock.mgi_set_sample_period_CallInstance);
++  Mock.mgi_set_sample_period_CallInstance = CMock_Guts_MemNext(Mock.mgi_set_sample_period_CallInstance);
++  if (Mock.mgi_set_sample_period_IgnoreBool)
++  {
++    UNITY_CLR_DETAILS();
++    if (cmock_call_instance == NULL)
++      return Mock.mgi_set_sample_period_FinalReturn;
++    Mock.mgi_set_sample_period_FinalReturn = cmock_call_instance->ReturnVal;
++    return cmock_call_instance->ReturnVal;
++  }
++  if (!Mock.mgi_set_sample_period_CallbackBool &&
++      Mock.mgi_set_sample_period_CallbackFunctionPointer != NULL)
++  {
++    int cmock_cb_ret = Mock.mgi_set_sample_period_CallbackFunctionPointer(smcf_mgi, period, Mock.mgi_set_sample_period_CallbackCalls++);
++    UNITY_CLR_DETAILS();
++    return cmock_cb_ret;
++  }
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringCalledMore);
++  cmock_line = cmock_call_instance->LineNumber;
++  if (!cmock_call_instance->ExpectAnyArgsBool)
++  {
++  if (!cmock_call_instance->IgnoreArg_smcf_mgi)
++  {
++    UNITY_SET_DETAILS(CMockString_mgi_set_sample_period,CMockString_smcf_mgi);
++    if (cmock_call_instance->Expected_smcf_mgi == NULL)
++      { UNITY_TEST_ASSERT_NULL(smcf_mgi, cmock_line, CMockStringExpNULL); }
++    else
++      { UNITY_TEST_ASSERT_EQUAL_MEMORY_ARRAY((void*)(cmock_call_instance->Expected_smcf_mgi), (void*)(smcf_mgi), sizeof(struct smcf_mgi_reg), cmock_call_instance->Expected_smcf_mgi_Depth, cmock_line, CMockStringMismatch); }
++  }
++  if (!cmock_call_instance->IgnoreArg_period)
++  {
++    UNITY_SET_DETAILS(CMockString_mgi_set_sample_period,CMockString_period);
++    UNITY_TEST_ASSERT_EQUAL_HEX32(cmock_call_instance->Expected_period, period, cmock_line, CMockStringMismatch);
++  }
++  }
++  if (Mock.mgi_set_sample_period_CallbackFunctionPointer != NULL)
++  {
++    cmock_call_instance->ReturnVal = Mock.mgi_set_sample_period_CallbackFunctionPointer(smcf_mgi, period, Mock.mgi_set_sample_period_CallbackCalls++);
++  }
++  if (cmock_call_instance->ReturnThruPtr_smcf_mgi_Used)
++  {
++    UNITY_TEST_ASSERT_NOT_NULL(smcf_mgi, cmock_line, CMockStringPtrIsNULL);
++    memcpy((void*)smcf_mgi, (void*)cmock_call_instance->ReturnThruPtr_smcf_mgi_Val,
++      cmock_call_instance->ReturnThruPtr_smcf_mgi_Size);
++  }
++  UNITY_CLR_DETAILS();
++  return cmock_call_instance->ReturnVal;
++}
++
++void CMockExpectParameters_mgi_set_sample_period(CMOCK_mgi_set_sample_period_CALL_INSTANCE* cmock_call_instance, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth, uint32_t period);
++void CMockExpectParameters_mgi_set_sample_period(CMOCK_mgi_set_sample_period_CALL_INSTANCE* cmock_call_instance, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth, uint32_t period)
++{
++  cmock_call_instance->Expected_smcf_mgi = smcf_mgi;
++  cmock_call_instance->Expected_smcf_mgi_Depth = smcf_mgi_Depth;
++  cmock_call_instance->IgnoreArg_smcf_mgi = 0;
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Used = 0;
++  cmock_call_instance->Expected_period = period;
++  cmock_call_instance->IgnoreArg_period = 0;
++}
++
++void mgi_set_sample_period_CMockIgnoreAndReturn(UNITY_LINE_TYPE cmock_line, int cmock_to_return)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_set_sample_period_CALL_INSTANCE));
++  CMOCK_mgi_set_sample_period_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_set_sample_period_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_set_sample_period_CallInstance = CMock_Guts_MemChain(Mock.mgi_set_sample_period_CallInstance, cmock_guts_index);
++  Mock.mgi_set_sample_period_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  cmock_call_instance->ReturnVal = cmock_to_return;
++  Mock.mgi_set_sample_period_IgnoreBool = (char)1;
++}
++
++void mgi_set_sample_period_CMockStopIgnore(void)
++{
++  if(Mock.mgi_set_sample_period_IgnoreBool)
++    Mock.mgi_set_sample_period_CallInstance = CMock_Guts_MemNext(Mock.mgi_set_sample_period_CallInstance);
++  Mock.mgi_set_sample_period_IgnoreBool = (char)0;
++}
++
++void mgi_set_sample_period_CMockExpectAnyArgsAndReturn(UNITY_LINE_TYPE cmock_line, int cmock_to_return)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_set_sample_period_CALL_INSTANCE));
++  CMOCK_mgi_set_sample_period_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_set_sample_period_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_set_sample_period_CallInstance = CMock_Guts_MemChain(Mock.mgi_set_sample_period_CallInstance, cmock_guts_index);
++  Mock.mgi_set_sample_period_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  cmock_call_instance->ReturnVal = cmock_to_return;
++  cmock_call_instance->ExpectAnyArgsBool = (char)1;
++}
++
++void mgi_set_sample_period_CMockExpectAndReturn(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, uint32_t period, int cmock_to_return)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_set_sample_period_CALL_INSTANCE));
++  CMOCK_mgi_set_sample_period_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_set_sample_period_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_set_sample_period_CallInstance = CMock_Guts_MemChain(Mock.mgi_set_sample_period_CallInstance, cmock_guts_index);
++  Mock.mgi_set_sample_period_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  CMockExpectParameters_mgi_set_sample_period(cmock_call_instance, smcf_mgi, 1, period);
++  cmock_call_instance->ReturnVal = cmock_to_return;
++}
++
++void mgi_set_sample_period_AddCallback(CMOCK_mgi_set_sample_period_CALLBACK Callback)
++{
++  Mock.mgi_set_sample_period_IgnoreBool = (char)0;
++  Mock.mgi_set_sample_period_CallbackBool = (char)1;
++  Mock.mgi_set_sample_period_CallbackFunctionPointer = Callback;
++}
++
++void mgi_set_sample_period_Stub(CMOCK_mgi_set_sample_period_CALLBACK Callback)
++{
++  Mock.mgi_set_sample_period_IgnoreBool = (char)0;
++  Mock.mgi_set_sample_period_CallbackBool = (char)0;
++  Mock.mgi_set_sample_period_CallbackFunctionPointer = Callback;
++}
++
++void mgi_set_sample_period_CMockExpectWithArrayAndReturn(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth, uint32_t period, int cmock_to_return)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_set_sample_period_CALL_INSTANCE));
++  CMOCK_mgi_set_sample_period_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_set_sample_period_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_set_sample_period_CallInstance = CMock_Guts_MemChain(Mock.mgi_set_sample_period_CallInstance, cmock_guts_index);
++  Mock.mgi_set_sample_period_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  CMockExpectParameters_mgi_set_sample_period(cmock_call_instance, smcf_mgi, smcf_mgi_Depth, period);
++  cmock_call_instance->ReturnVal = cmock_to_return;
++}
++
++void mgi_set_sample_period_CMockReturnMemThruPtr_smcf_mgi(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, size_t cmock_size)
++{
++  CMOCK_mgi_set_sample_period_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_set_sample_period_CALL_INSTANCE*)CMock_Guts_GetAddressFor(CMock_Guts_MemEndOfChain(Mock.mgi_set_sample_period_CallInstance));
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringPtrPreExp);
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Used = 1;
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Val = smcf_mgi;
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Size = cmock_size;
++}
++
++void mgi_set_sample_period_CMockIgnoreArg_smcf_mgi(UNITY_LINE_TYPE cmock_line)
++{
++  CMOCK_mgi_set_sample_period_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_set_sample_period_CALL_INSTANCE*)CMock_Guts_GetAddressFor(CMock_Guts_MemEndOfChain(Mock.mgi_set_sample_period_CallInstance));
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringIgnPreExp);
++  cmock_call_instance->IgnoreArg_smcf_mgi = 1;
++}
++
++void mgi_set_sample_period_CMockIgnoreArg_period(UNITY_LINE_TYPE cmock_line)
++{
++  CMOCK_mgi_set_sample_period_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_set_sample_period_CALL_INSTANCE*)CMock_Guts_GetAddressFor(CMock_Guts_MemEndOfChain(Mock.mgi_set_sample_period_CallInstance));
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringIgnPreExp);
++  cmock_call_instance->IgnoreArg_period = 1;
++}
++
++uint32_t mgi_get_error_code(struct smcf_mgi_reg* smcf_mgi)
++{
++  UNITY_LINE_TYPE cmock_line = TEST_LINE_NUM;
++  CMOCK_mgi_get_error_code_CALL_INSTANCE* cmock_call_instance;
++  UNITY_SET_DETAIL(CMockString_mgi_get_error_code);
++  cmock_call_instance = (CMOCK_mgi_get_error_code_CALL_INSTANCE*)CMock_Guts_GetAddressFor(Mock.mgi_get_error_code_CallInstance);
++  Mock.mgi_get_error_code_CallInstance = CMock_Guts_MemNext(Mock.mgi_get_error_code_CallInstance);
++  if (Mock.mgi_get_error_code_IgnoreBool)
++  {
++    UNITY_CLR_DETAILS();
++    if (cmock_call_instance == NULL)
++      return Mock.mgi_get_error_code_FinalReturn;
++    Mock.mgi_get_error_code_FinalReturn = cmock_call_instance->ReturnVal;
++    return cmock_call_instance->ReturnVal;
++  }
++  if (!Mock.mgi_get_error_code_CallbackBool &&
++      Mock.mgi_get_error_code_CallbackFunctionPointer != NULL)
++  {
++    uint32_t cmock_cb_ret = Mock.mgi_get_error_code_CallbackFunctionPointer(smcf_mgi, Mock.mgi_get_error_code_CallbackCalls++);
++    UNITY_CLR_DETAILS();
++    return cmock_cb_ret;
++  }
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringCalledMore);
++  cmock_line = cmock_call_instance->LineNumber;
++  if (!cmock_call_instance->ExpectAnyArgsBool)
++  {
++  if (!cmock_call_instance->IgnoreArg_smcf_mgi)
++  {
++    UNITY_SET_DETAILS(CMockString_mgi_get_error_code,CMockString_smcf_mgi);
++    if (cmock_call_instance->Expected_smcf_mgi == NULL)
++      { UNITY_TEST_ASSERT_NULL(smcf_mgi, cmock_line, CMockStringExpNULL); }
++    else
++      { UNITY_TEST_ASSERT_EQUAL_MEMORY_ARRAY((void*)(cmock_call_instance->Expected_smcf_mgi), (void*)(smcf_mgi), sizeof(struct smcf_mgi_reg), cmock_call_instance->Expected_smcf_mgi_Depth, cmock_line, CMockStringMismatch); }
++  }
++  }
++  if (Mock.mgi_get_error_code_CallbackFunctionPointer != NULL)
++  {
++    cmock_call_instance->ReturnVal = Mock.mgi_get_error_code_CallbackFunctionPointer(smcf_mgi, Mock.mgi_get_error_code_CallbackCalls++);
++  }
++  if (cmock_call_instance->ReturnThruPtr_smcf_mgi_Used)
++  {
++    UNITY_TEST_ASSERT_NOT_NULL(smcf_mgi, cmock_line, CMockStringPtrIsNULL);
++    memcpy((void*)smcf_mgi, (void*)cmock_call_instance->ReturnThruPtr_smcf_mgi_Val,
++      cmock_call_instance->ReturnThruPtr_smcf_mgi_Size);
++  }
++  UNITY_CLR_DETAILS();
++  return cmock_call_instance->ReturnVal;
++}
++
++void CMockExpectParameters_mgi_get_error_code(CMOCK_mgi_get_error_code_CALL_INSTANCE* cmock_call_instance, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth);
++void CMockExpectParameters_mgi_get_error_code(CMOCK_mgi_get_error_code_CALL_INSTANCE* cmock_call_instance, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth)
++{
++  cmock_call_instance->Expected_smcf_mgi = smcf_mgi;
++  cmock_call_instance->Expected_smcf_mgi_Depth = smcf_mgi_Depth;
++  cmock_call_instance->IgnoreArg_smcf_mgi = 0;
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Used = 0;
++}
++
++void mgi_get_error_code_CMockIgnoreAndReturn(UNITY_LINE_TYPE cmock_line, uint32_t cmock_to_return)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_get_error_code_CALL_INSTANCE));
++  CMOCK_mgi_get_error_code_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_error_code_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_get_error_code_CallInstance = CMock_Guts_MemChain(Mock.mgi_get_error_code_CallInstance, cmock_guts_index);
++  Mock.mgi_get_error_code_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  cmock_call_instance->ReturnVal = cmock_to_return;
++  Mock.mgi_get_error_code_IgnoreBool = (char)1;
++}
++
++void mgi_get_error_code_CMockStopIgnore(void)
++{
++  if(Mock.mgi_get_error_code_IgnoreBool)
++    Mock.mgi_get_error_code_CallInstance = CMock_Guts_MemNext(Mock.mgi_get_error_code_CallInstance);
++  Mock.mgi_get_error_code_IgnoreBool = (char)0;
++}
++
++void mgi_get_error_code_CMockExpectAnyArgsAndReturn(UNITY_LINE_TYPE cmock_line, uint32_t cmock_to_return)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_get_error_code_CALL_INSTANCE));
++  CMOCK_mgi_get_error_code_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_error_code_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_get_error_code_CallInstance = CMock_Guts_MemChain(Mock.mgi_get_error_code_CallInstance, cmock_guts_index);
++  Mock.mgi_get_error_code_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  cmock_call_instance->ReturnVal = cmock_to_return;
++  cmock_call_instance->ExpectAnyArgsBool = (char)1;
++}
++
++void mgi_get_error_code_CMockExpectAndReturn(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, uint32_t cmock_to_return)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_get_error_code_CALL_INSTANCE));
++  CMOCK_mgi_get_error_code_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_error_code_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_get_error_code_CallInstance = CMock_Guts_MemChain(Mock.mgi_get_error_code_CallInstance, cmock_guts_index);
++  Mock.mgi_get_error_code_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  CMockExpectParameters_mgi_get_error_code(cmock_call_instance, smcf_mgi, 1);
++  cmock_call_instance->ReturnVal = cmock_to_return;
++}
++
++void mgi_get_error_code_AddCallback(CMOCK_mgi_get_error_code_CALLBACK Callback)
++{
++  Mock.mgi_get_error_code_IgnoreBool = (char)0;
++  Mock.mgi_get_error_code_CallbackBool = (char)1;
++  Mock.mgi_get_error_code_CallbackFunctionPointer = Callback;
++}
++
++void mgi_get_error_code_Stub(CMOCK_mgi_get_error_code_CALLBACK Callback)
++{
++  Mock.mgi_get_error_code_IgnoreBool = (char)0;
++  Mock.mgi_get_error_code_CallbackBool = (char)0;
++  Mock.mgi_get_error_code_CallbackFunctionPointer = Callback;
++}
++
++void mgi_get_error_code_CMockExpectWithArrayAndReturn(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth, uint32_t cmock_to_return)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_get_error_code_CALL_INSTANCE));
++  CMOCK_mgi_get_error_code_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_error_code_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_get_error_code_CallInstance = CMock_Guts_MemChain(Mock.mgi_get_error_code_CallInstance, cmock_guts_index);
++  Mock.mgi_get_error_code_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  CMockExpectParameters_mgi_get_error_code(cmock_call_instance, smcf_mgi, smcf_mgi_Depth);
++  cmock_call_instance->ReturnVal = cmock_to_return;
++}
++
++void mgi_get_error_code_CMockReturnMemThruPtr_smcf_mgi(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, size_t cmock_size)
++{
++  CMOCK_mgi_get_error_code_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_error_code_CALL_INSTANCE*)CMock_Guts_GetAddressFor(CMock_Guts_MemEndOfChain(Mock.mgi_get_error_code_CallInstance));
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringPtrPreExp);
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Used = 1;
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Val = smcf_mgi;
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Size = cmock_size;
++}
++
++void mgi_get_error_code_CMockIgnoreArg_smcf_mgi(UNITY_LINE_TYPE cmock_line)
++{
++  CMOCK_mgi_get_error_code_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_error_code_CALL_INSTANCE*)CMock_Guts_GetAddressFor(CMock_Guts_MemEndOfChain(Mock.mgi_get_error_code_CallInstance));
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringIgnPreExp);
++  cmock_call_instance->IgnoreArg_smcf_mgi = 1;
++}
++
++uint32_t mgi_get_valid_error(struct smcf_mgi_reg* smcf_mgi)
++{
++  UNITY_LINE_TYPE cmock_line = TEST_LINE_NUM;
++  CMOCK_mgi_get_valid_error_CALL_INSTANCE* cmock_call_instance;
++  UNITY_SET_DETAIL(CMockString_mgi_get_valid_error);
++  cmock_call_instance = (CMOCK_mgi_get_valid_error_CALL_INSTANCE*)CMock_Guts_GetAddressFor(Mock.mgi_get_valid_error_CallInstance);
++  Mock.mgi_get_valid_error_CallInstance = CMock_Guts_MemNext(Mock.mgi_get_valid_error_CallInstance);
++  if (Mock.mgi_get_valid_error_IgnoreBool)
++  {
++    UNITY_CLR_DETAILS();
++    if (cmock_call_instance == NULL)
++      return Mock.mgi_get_valid_error_FinalReturn;
++    Mock.mgi_get_valid_error_FinalReturn = cmock_call_instance->ReturnVal;
++    return cmock_call_instance->ReturnVal;
++  }
++  if (!Mock.mgi_get_valid_error_CallbackBool &&
++      Mock.mgi_get_valid_error_CallbackFunctionPointer != NULL)
++  {
++    uint32_t cmock_cb_ret = Mock.mgi_get_valid_error_CallbackFunctionPointer(smcf_mgi, Mock.mgi_get_valid_error_CallbackCalls++);
++    UNITY_CLR_DETAILS();
++    return cmock_cb_ret;
++  }
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringCalledMore);
++  cmock_line = cmock_call_instance->LineNumber;
++  if (!cmock_call_instance->ExpectAnyArgsBool)
++  {
++  if (!cmock_call_instance->IgnoreArg_smcf_mgi)
++  {
++    UNITY_SET_DETAILS(CMockString_mgi_get_valid_error,CMockString_smcf_mgi);
++    if (cmock_call_instance->Expected_smcf_mgi == NULL)
++      { UNITY_TEST_ASSERT_NULL(smcf_mgi, cmock_line, CMockStringExpNULL); }
++    else
++      { UNITY_TEST_ASSERT_EQUAL_MEMORY_ARRAY((void*)(cmock_call_instance->Expected_smcf_mgi), (void*)(smcf_mgi), sizeof(struct smcf_mgi_reg), cmock_call_instance->Expected_smcf_mgi_Depth, cmock_line, CMockStringMismatch); }
++  }
++  }
++  if (Mock.mgi_get_valid_error_CallbackFunctionPointer != NULL)
++  {
++    cmock_call_instance->ReturnVal = Mock.mgi_get_valid_error_CallbackFunctionPointer(smcf_mgi, Mock.mgi_get_valid_error_CallbackCalls++);
++  }
++  if (cmock_call_instance->ReturnThruPtr_smcf_mgi_Used)
++  {
++    UNITY_TEST_ASSERT_NOT_NULL(smcf_mgi, cmock_line, CMockStringPtrIsNULL);
++    memcpy((void*)smcf_mgi, (void*)cmock_call_instance->ReturnThruPtr_smcf_mgi_Val,
++      cmock_call_instance->ReturnThruPtr_smcf_mgi_Size);
++  }
++  UNITY_CLR_DETAILS();
++  return cmock_call_instance->ReturnVal;
++}
++
++void CMockExpectParameters_mgi_get_valid_error(CMOCK_mgi_get_valid_error_CALL_INSTANCE* cmock_call_instance, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth);
++void CMockExpectParameters_mgi_get_valid_error(CMOCK_mgi_get_valid_error_CALL_INSTANCE* cmock_call_instance, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth)
++{
++  cmock_call_instance->Expected_smcf_mgi = smcf_mgi;
++  cmock_call_instance->Expected_smcf_mgi_Depth = smcf_mgi_Depth;
++  cmock_call_instance->IgnoreArg_smcf_mgi = 0;
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Used = 0;
++}
++
++void mgi_get_valid_error_CMockIgnoreAndReturn(UNITY_LINE_TYPE cmock_line, uint32_t cmock_to_return)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_get_valid_error_CALL_INSTANCE));
++  CMOCK_mgi_get_valid_error_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_valid_error_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_get_valid_error_CallInstance = CMock_Guts_MemChain(Mock.mgi_get_valid_error_CallInstance, cmock_guts_index);
++  Mock.mgi_get_valid_error_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  cmock_call_instance->ReturnVal = cmock_to_return;
++  Mock.mgi_get_valid_error_IgnoreBool = (char)1;
++}
++
++void mgi_get_valid_error_CMockStopIgnore(void)
++{
++  if(Mock.mgi_get_valid_error_IgnoreBool)
++    Mock.mgi_get_valid_error_CallInstance = CMock_Guts_MemNext(Mock.mgi_get_valid_error_CallInstance);
++  Mock.mgi_get_valid_error_IgnoreBool = (char)0;
++}
++
++void mgi_get_valid_error_CMockExpectAnyArgsAndReturn(UNITY_LINE_TYPE cmock_line, uint32_t cmock_to_return)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_get_valid_error_CALL_INSTANCE));
++  CMOCK_mgi_get_valid_error_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_valid_error_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_get_valid_error_CallInstance = CMock_Guts_MemChain(Mock.mgi_get_valid_error_CallInstance, cmock_guts_index);
++  Mock.mgi_get_valid_error_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  cmock_call_instance->ReturnVal = cmock_to_return;
++  cmock_call_instance->ExpectAnyArgsBool = (char)1;
++}
++
++void mgi_get_valid_error_CMockExpectAndReturn(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, uint32_t cmock_to_return)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_get_valid_error_CALL_INSTANCE));
++  CMOCK_mgi_get_valid_error_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_valid_error_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_get_valid_error_CallInstance = CMock_Guts_MemChain(Mock.mgi_get_valid_error_CallInstance, cmock_guts_index);
++  Mock.mgi_get_valid_error_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  CMockExpectParameters_mgi_get_valid_error(cmock_call_instance, smcf_mgi, 1);
++  cmock_call_instance->ReturnVal = cmock_to_return;
++}
++
++void mgi_get_valid_error_AddCallback(CMOCK_mgi_get_valid_error_CALLBACK Callback)
++{
++  Mock.mgi_get_valid_error_IgnoreBool = (char)0;
++  Mock.mgi_get_valid_error_CallbackBool = (char)1;
++  Mock.mgi_get_valid_error_CallbackFunctionPointer = Callback;
++}
++
++void mgi_get_valid_error_Stub(CMOCK_mgi_get_valid_error_CALLBACK Callback)
++{
++  Mock.mgi_get_valid_error_IgnoreBool = (char)0;
++  Mock.mgi_get_valid_error_CallbackBool = (char)0;
++  Mock.mgi_get_valid_error_CallbackFunctionPointer = Callback;
++}
++
++void mgi_get_valid_error_CMockExpectWithArrayAndReturn(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth, uint32_t cmock_to_return)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_get_valid_error_CALL_INSTANCE));
++  CMOCK_mgi_get_valid_error_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_valid_error_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_get_valid_error_CallInstance = CMock_Guts_MemChain(Mock.mgi_get_valid_error_CallInstance, cmock_guts_index);
++  Mock.mgi_get_valid_error_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  CMockExpectParameters_mgi_get_valid_error(cmock_call_instance, smcf_mgi, smcf_mgi_Depth);
++  cmock_call_instance->ReturnVal = cmock_to_return;
++}
++
++void mgi_get_valid_error_CMockReturnMemThruPtr_smcf_mgi(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, size_t cmock_size)
++{
++  CMOCK_mgi_get_valid_error_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_valid_error_CALL_INSTANCE*)CMock_Guts_GetAddressFor(CMock_Guts_MemEndOfChain(Mock.mgi_get_valid_error_CallInstance));
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringPtrPreExp);
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Used = 1;
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Val = smcf_mgi;
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Size = cmock_size;
++}
++
++void mgi_get_valid_error_CMockIgnoreArg_smcf_mgi(UNITY_LINE_TYPE cmock_line)
++{
++  CMOCK_mgi_get_valid_error_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_valid_error_CALL_INSTANCE*)CMock_Guts_GetAddressFor(CMock_Guts_MemEndOfChain(Mock.mgi_get_valid_error_CallInstance));
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringIgnPreExp);
++  cmock_call_instance->IgnoreArg_smcf_mgi = 1;
++}
++
++uint32_t mgi_get_second_error(struct smcf_mgi_reg* smcf_mgi)
++{
++  UNITY_LINE_TYPE cmock_line = TEST_LINE_NUM;
++  CMOCK_mgi_get_second_error_CALL_INSTANCE* cmock_call_instance;
++  UNITY_SET_DETAIL(CMockString_mgi_get_second_error);
++  cmock_call_instance = (CMOCK_mgi_get_second_error_CALL_INSTANCE*)CMock_Guts_GetAddressFor(Mock.mgi_get_second_error_CallInstance);
++  Mock.mgi_get_second_error_CallInstance = CMock_Guts_MemNext(Mock.mgi_get_second_error_CallInstance);
++  if (Mock.mgi_get_second_error_IgnoreBool)
++  {
++    UNITY_CLR_DETAILS();
++    if (cmock_call_instance == NULL)
++      return Mock.mgi_get_second_error_FinalReturn;
++    Mock.mgi_get_second_error_FinalReturn = cmock_call_instance->ReturnVal;
++    return cmock_call_instance->ReturnVal;
++  }
++  if (!Mock.mgi_get_second_error_CallbackBool &&
++      Mock.mgi_get_second_error_CallbackFunctionPointer != NULL)
++  {
++    uint32_t cmock_cb_ret = Mock.mgi_get_second_error_CallbackFunctionPointer(smcf_mgi, Mock.mgi_get_second_error_CallbackCalls++);
++    UNITY_CLR_DETAILS();
++    return cmock_cb_ret;
++  }
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringCalledMore);
++  cmock_line = cmock_call_instance->LineNumber;
++  if (!cmock_call_instance->ExpectAnyArgsBool)
++  {
++  if (!cmock_call_instance->IgnoreArg_smcf_mgi)
++  {
++    UNITY_SET_DETAILS(CMockString_mgi_get_second_error,CMockString_smcf_mgi);
++    if (cmock_call_instance->Expected_smcf_mgi == NULL)
++      { UNITY_TEST_ASSERT_NULL(smcf_mgi, cmock_line, CMockStringExpNULL); }
++    else
++      { UNITY_TEST_ASSERT_EQUAL_MEMORY_ARRAY((void*)(cmock_call_instance->Expected_smcf_mgi), (void*)(smcf_mgi), sizeof(struct smcf_mgi_reg), cmock_call_instance->Expected_smcf_mgi_Depth, cmock_line, CMockStringMismatch); }
++  }
++  }
++  if (Mock.mgi_get_second_error_CallbackFunctionPointer != NULL)
++  {
++    cmock_call_instance->ReturnVal = Mock.mgi_get_second_error_CallbackFunctionPointer(smcf_mgi, Mock.mgi_get_second_error_CallbackCalls++);
++  }
++  if (cmock_call_instance->ReturnThruPtr_smcf_mgi_Used)
++  {
++    UNITY_TEST_ASSERT_NOT_NULL(smcf_mgi, cmock_line, CMockStringPtrIsNULL);
++    memcpy((void*)smcf_mgi, (void*)cmock_call_instance->ReturnThruPtr_smcf_mgi_Val,
++      cmock_call_instance->ReturnThruPtr_smcf_mgi_Size);
++  }
++  UNITY_CLR_DETAILS();
++  return cmock_call_instance->ReturnVal;
++}
++
++void CMockExpectParameters_mgi_get_second_error(CMOCK_mgi_get_second_error_CALL_INSTANCE* cmock_call_instance, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth);
++void CMockExpectParameters_mgi_get_second_error(CMOCK_mgi_get_second_error_CALL_INSTANCE* cmock_call_instance, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth)
++{
++  cmock_call_instance->Expected_smcf_mgi = smcf_mgi;
++  cmock_call_instance->Expected_smcf_mgi_Depth = smcf_mgi_Depth;
++  cmock_call_instance->IgnoreArg_smcf_mgi = 0;
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Used = 0;
++}
++
++void mgi_get_second_error_CMockIgnoreAndReturn(UNITY_LINE_TYPE cmock_line, uint32_t cmock_to_return)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_get_second_error_CALL_INSTANCE));
++  CMOCK_mgi_get_second_error_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_second_error_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_get_second_error_CallInstance = CMock_Guts_MemChain(Mock.mgi_get_second_error_CallInstance, cmock_guts_index);
++  Mock.mgi_get_second_error_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  cmock_call_instance->ReturnVal = cmock_to_return;
++  Mock.mgi_get_second_error_IgnoreBool = (char)1;
++}
++
++void mgi_get_second_error_CMockStopIgnore(void)
++{
++  if(Mock.mgi_get_second_error_IgnoreBool)
++    Mock.mgi_get_second_error_CallInstance = CMock_Guts_MemNext(Mock.mgi_get_second_error_CallInstance);
++  Mock.mgi_get_second_error_IgnoreBool = (char)0;
++}
++
++void mgi_get_second_error_CMockExpectAnyArgsAndReturn(UNITY_LINE_TYPE cmock_line, uint32_t cmock_to_return)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_get_second_error_CALL_INSTANCE));
++  CMOCK_mgi_get_second_error_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_second_error_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_get_second_error_CallInstance = CMock_Guts_MemChain(Mock.mgi_get_second_error_CallInstance, cmock_guts_index);
++  Mock.mgi_get_second_error_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  cmock_call_instance->ReturnVal = cmock_to_return;
++  cmock_call_instance->ExpectAnyArgsBool = (char)1;
++}
++
++void mgi_get_second_error_CMockExpectAndReturn(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, uint32_t cmock_to_return)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_get_second_error_CALL_INSTANCE));
++  CMOCK_mgi_get_second_error_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_second_error_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_get_second_error_CallInstance = CMock_Guts_MemChain(Mock.mgi_get_second_error_CallInstance, cmock_guts_index);
++  Mock.mgi_get_second_error_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  CMockExpectParameters_mgi_get_second_error(cmock_call_instance, smcf_mgi, 1);
++  cmock_call_instance->ReturnVal = cmock_to_return;
++}
++
++void mgi_get_second_error_AddCallback(CMOCK_mgi_get_second_error_CALLBACK Callback)
++{
++  Mock.mgi_get_second_error_IgnoreBool = (char)0;
++  Mock.mgi_get_second_error_CallbackBool = (char)1;
++  Mock.mgi_get_second_error_CallbackFunctionPointer = Callback;
++}
++
++void mgi_get_second_error_Stub(CMOCK_mgi_get_second_error_CALLBACK Callback)
++{
++  Mock.mgi_get_second_error_IgnoreBool = (char)0;
++  Mock.mgi_get_second_error_CallbackBool = (char)0;
++  Mock.mgi_get_second_error_CallbackFunctionPointer = Callback;
++}
++
++void mgi_get_second_error_CMockExpectWithArrayAndReturn(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth, uint32_t cmock_to_return)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_get_second_error_CALL_INSTANCE));
++  CMOCK_mgi_get_second_error_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_second_error_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_get_second_error_CallInstance = CMock_Guts_MemChain(Mock.mgi_get_second_error_CallInstance, cmock_guts_index);
++  Mock.mgi_get_second_error_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  CMockExpectParameters_mgi_get_second_error(cmock_call_instance, smcf_mgi, smcf_mgi_Depth);
++  cmock_call_instance->ReturnVal = cmock_to_return;
++}
++
++void mgi_get_second_error_CMockReturnMemThruPtr_smcf_mgi(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, size_t cmock_size)
++{
++  CMOCK_mgi_get_second_error_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_second_error_CALL_INSTANCE*)CMock_Guts_GetAddressFor(CMock_Guts_MemEndOfChain(Mock.mgi_get_second_error_CallInstance));
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringPtrPreExp);
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Used = 1;
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Val = smcf_mgi;
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Size = cmock_size;
++}
++
++void mgi_get_second_error_CMockIgnoreArg_smcf_mgi(UNITY_LINE_TYPE cmock_line)
++{
++  CMOCK_mgi_get_second_error_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_second_error_CALL_INSTANCE*)CMock_Guts_GetAddressFor(CMock_Guts_MemEndOfChain(Mock.mgi_get_second_error_CallInstance));
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringIgnPreExp);
++  cmock_call_instance->IgnoreArg_smcf_mgi = 1;
++}
++
++uint32_t mgi_get_error_monitor_id(struct smcf_mgi_reg* smcf_mgi)
++{
++  UNITY_LINE_TYPE cmock_line = TEST_LINE_NUM;
++  CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE* cmock_call_instance;
++  UNITY_SET_DETAIL(CMockString_mgi_get_error_monitor_id);
++  cmock_call_instance = (CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE*)CMock_Guts_GetAddressFor(Mock.mgi_get_error_monitor_id_CallInstance);
++  Mock.mgi_get_error_monitor_id_CallInstance = CMock_Guts_MemNext(Mock.mgi_get_error_monitor_id_CallInstance);
++  if (Mock.mgi_get_error_monitor_id_IgnoreBool)
++  {
++    UNITY_CLR_DETAILS();
++    if (cmock_call_instance == NULL)
++      return Mock.mgi_get_error_monitor_id_FinalReturn;
++    Mock.mgi_get_error_monitor_id_FinalReturn = cmock_call_instance->ReturnVal;
++    return cmock_call_instance->ReturnVal;
++  }
++  if (!Mock.mgi_get_error_monitor_id_CallbackBool &&
++      Mock.mgi_get_error_monitor_id_CallbackFunctionPointer != NULL)
++  {
++    uint32_t cmock_cb_ret = Mock.mgi_get_error_monitor_id_CallbackFunctionPointer(smcf_mgi, Mock.mgi_get_error_monitor_id_CallbackCalls++);
++    UNITY_CLR_DETAILS();
++    return cmock_cb_ret;
++  }
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringCalledMore);
++  cmock_line = cmock_call_instance->LineNumber;
++  if (!cmock_call_instance->ExpectAnyArgsBool)
++  {
++  if (!cmock_call_instance->IgnoreArg_smcf_mgi)
++  {
++    UNITY_SET_DETAILS(CMockString_mgi_get_error_monitor_id,CMockString_smcf_mgi);
++    if (cmock_call_instance->Expected_smcf_mgi == NULL)
++      { UNITY_TEST_ASSERT_NULL(smcf_mgi, cmock_line, CMockStringExpNULL); }
++    else
++      { UNITY_TEST_ASSERT_EQUAL_MEMORY_ARRAY((void*)(cmock_call_instance->Expected_smcf_mgi), (void*)(smcf_mgi), sizeof(struct smcf_mgi_reg), cmock_call_instance->Expected_smcf_mgi_Depth, cmock_line, CMockStringMismatch); }
++  }
++  }
++  if (Mock.mgi_get_error_monitor_id_CallbackFunctionPointer != NULL)
++  {
++    cmock_call_instance->ReturnVal = Mock.mgi_get_error_monitor_id_CallbackFunctionPointer(smcf_mgi, Mock.mgi_get_error_monitor_id_CallbackCalls++);
++  }
++  if (cmock_call_instance->ReturnThruPtr_smcf_mgi_Used)
++  {
++    UNITY_TEST_ASSERT_NOT_NULL(smcf_mgi, cmock_line, CMockStringPtrIsNULL);
++    memcpy((void*)smcf_mgi, (void*)cmock_call_instance->ReturnThruPtr_smcf_mgi_Val,
++      cmock_call_instance->ReturnThruPtr_smcf_mgi_Size);
++  }
++  UNITY_CLR_DETAILS();
++  return cmock_call_instance->ReturnVal;
++}
++
++void CMockExpectParameters_mgi_get_error_monitor_id(CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE* cmock_call_instance, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth);
++void CMockExpectParameters_mgi_get_error_monitor_id(CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE* cmock_call_instance, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth)
++{
++  cmock_call_instance->Expected_smcf_mgi = smcf_mgi;
++  cmock_call_instance->Expected_smcf_mgi_Depth = smcf_mgi_Depth;
++  cmock_call_instance->IgnoreArg_smcf_mgi = 0;
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Used = 0;
++}
++
++void mgi_get_error_monitor_id_CMockIgnoreAndReturn(UNITY_LINE_TYPE cmock_line, uint32_t cmock_to_return)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE));
++  CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_get_error_monitor_id_CallInstance = CMock_Guts_MemChain(Mock.mgi_get_error_monitor_id_CallInstance, cmock_guts_index);
++  Mock.mgi_get_error_monitor_id_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  cmock_call_instance->ReturnVal = cmock_to_return;
++  Mock.mgi_get_error_monitor_id_IgnoreBool = (char)1;
++}
++
++void mgi_get_error_monitor_id_CMockStopIgnore(void)
++{
++  if(Mock.mgi_get_error_monitor_id_IgnoreBool)
++    Mock.mgi_get_error_monitor_id_CallInstance = CMock_Guts_MemNext(Mock.mgi_get_error_monitor_id_CallInstance);
++  Mock.mgi_get_error_monitor_id_IgnoreBool = (char)0;
++}
++
++void mgi_get_error_monitor_id_CMockExpectAnyArgsAndReturn(UNITY_LINE_TYPE cmock_line, uint32_t cmock_to_return)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE));
++  CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_get_error_monitor_id_CallInstance = CMock_Guts_MemChain(Mock.mgi_get_error_monitor_id_CallInstance, cmock_guts_index);
++  Mock.mgi_get_error_monitor_id_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  cmock_call_instance->ReturnVal = cmock_to_return;
++  cmock_call_instance->ExpectAnyArgsBool = (char)1;
++}
++
++void mgi_get_error_monitor_id_CMockExpectAndReturn(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, uint32_t cmock_to_return)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE));
++  CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_get_error_monitor_id_CallInstance = CMock_Guts_MemChain(Mock.mgi_get_error_monitor_id_CallInstance, cmock_guts_index);
++  Mock.mgi_get_error_monitor_id_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  CMockExpectParameters_mgi_get_error_monitor_id(cmock_call_instance, smcf_mgi, 1);
++  cmock_call_instance->ReturnVal = cmock_to_return;
++}
++
++void mgi_get_error_monitor_id_AddCallback(CMOCK_mgi_get_error_monitor_id_CALLBACK Callback)
++{
++  Mock.mgi_get_error_monitor_id_IgnoreBool = (char)0;
++  Mock.mgi_get_error_monitor_id_CallbackBool = (char)1;
++  Mock.mgi_get_error_monitor_id_CallbackFunctionPointer = Callback;
++}
++
++void mgi_get_error_monitor_id_Stub(CMOCK_mgi_get_error_monitor_id_CALLBACK Callback)
++{
++  Mock.mgi_get_error_monitor_id_IgnoreBool = (char)0;
++  Mock.mgi_get_error_monitor_id_CallbackBool = (char)0;
++  Mock.mgi_get_error_monitor_id_CallbackFunctionPointer = Callback;
++}
++
++void mgi_get_error_monitor_id_CMockExpectWithArrayAndReturn(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth, uint32_t cmock_to_return)
++{
++  CMOCK_MEM_INDEX_TYPE cmock_guts_index = CMock_Guts_MemNew(sizeof(CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE));
++  CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE*)CMock_Guts_GetAddressFor(cmock_guts_index);
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringOutOfMemory);
++  memset(cmock_call_instance, 0, sizeof(*cmock_call_instance));
++  Mock.mgi_get_error_monitor_id_CallInstance = CMock_Guts_MemChain(Mock.mgi_get_error_monitor_id_CallInstance, cmock_guts_index);
++  Mock.mgi_get_error_monitor_id_IgnoreBool = (char)0;
++  cmock_call_instance->LineNumber = cmock_line;
++  cmock_call_instance->ExpectAnyArgsBool = (char)0;
++  CMockExpectParameters_mgi_get_error_monitor_id(cmock_call_instance, smcf_mgi, smcf_mgi_Depth);
++  cmock_call_instance->ReturnVal = cmock_to_return;
++}
++
++void mgi_get_error_monitor_id_CMockReturnMemThruPtr_smcf_mgi(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, size_t cmock_size)
++{
++  CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE*)CMock_Guts_GetAddressFor(CMock_Guts_MemEndOfChain(Mock.mgi_get_error_monitor_id_CallInstance));
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringPtrPreExp);
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Used = 1;
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Val = smcf_mgi;
++  cmock_call_instance->ReturnThruPtr_smcf_mgi_Size = cmock_size;
++}
++
++void mgi_get_error_monitor_id_CMockIgnoreArg_smcf_mgi(UNITY_LINE_TYPE cmock_line)
++{
++  CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE* cmock_call_instance = (CMOCK_mgi_get_error_monitor_id_CALL_INSTANCE*)CMock_Guts_GetAddressFor(CMock_Guts_MemEndOfChain(Mock.mgi_get_error_monitor_id_CallInstance));
++  UNITY_TEST_ASSERT_NOT_NULL(cmock_call_instance, cmock_line, CMockStringIgnPreExp);
++  cmock_call_instance->IgnoreArg_smcf_mgi = 1;
++}
++
+ bool mgi_is_the_source_triggered_the_interrupt(struct smcf_mgi_reg* smcf_mgi, uint32_t interrupt_source_pos)
+ {
+   UNITY_LINE_TYPE cmock_line = TEST_LINE_NUM;
+diff --git a/module/smcf/test/mocks/Mockmgi.h b/module/smcf/test/mocks/Mockmgi.h
+index 077229aa4..454388bc7 100644
+--- a/module/smcf/test/mocks/Mockmgi.h
++++ b/module/smcf/test/mocks/Mockmgi.h
+@@ -346,6 +346,26 @@ void mgi_enable_sample_CMockExpectWithArray(UNITY_LINE_TYPE cmock_line, struct s
+ void mgi_enable_sample_CMockReturnMemThruPtr_smcf_mgi(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, size_t cmock_size);
+ #define mgi_enable_sample_IgnoreArg_smcf_mgi() mgi_enable_sample_CMockIgnoreArg_smcf_mgi(__LINE__)
+ void mgi_enable_sample_CMockIgnoreArg_smcf_mgi(UNITY_LINE_TYPE cmock_line);
++#define mgi_disable_sample_Ignore() mgi_disable_sample_CMockIgnore()
++void mgi_disable_sample_CMockIgnore(void);
++#define mgi_disable_sample_StopIgnore() mgi_disable_sample_CMockStopIgnore()
++void mgi_disable_sample_CMockStopIgnore(void);
++#define mgi_disable_sample_ExpectAnyArgs() mgi_disable_sample_CMockExpectAnyArgs(__LINE__)
++void mgi_disable_sample_CMockExpectAnyArgs(UNITY_LINE_TYPE cmock_line);
++#define mgi_disable_sample_Expect(smcf_mgi) mgi_disable_sample_CMockExpect(__LINE__, smcf_mgi)
++void mgi_disable_sample_CMockExpect(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi);
++typedef void (* CMOCK_mgi_disable_sample_CALLBACK)(struct smcf_mgi_reg* smcf_mgi, int cmock_num_calls);
++void mgi_disable_sample_AddCallback(CMOCK_mgi_disable_sample_CALLBACK Callback);
++void mgi_disable_sample_Stub(CMOCK_mgi_disable_sample_CALLBACK Callback);
++#define mgi_disable_sample_StubWithCallback mgi_disable_sample_Stub
++#define mgi_disable_sample_ExpectWithArray(smcf_mgi, smcf_mgi_Depth) mgi_disable_sample_CMockExpectWithArray(__LINE__, smcf_mgi, smcf_mgi_Depth)
++void mgi_disable_sample_CMockExpectWithArray(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth);
++#define mgi_disable_sample_ReturnThruPtr_smcf_mgi(smcf_mgi) mgi_disable_sample_CMockReturnMemThruPtr_smcf_mgi(__LINE__, smcf_mgi, sizeof(struct smcf_mgi_reg))
++#define mgi_disable_sample_ReturnArrayThruPtr_smcf_mgi(smcf_mgi, cmock_len) mgi_disable_sample_CMockReturnMemThruPtr_smcf_mgi(__LINE__, smcf_mgi, cmock_len * sizeof(*smcf_mgi))
++#define mgi_disable_sample_ReturnMemThruPtr_smcf_mgi(smcf_mgi, cmock_size) mgi_disable_sample_CMockReturnMemThruPtr_smcf_mgi(__LINE__, smcf_mgi, cmock_size)
++void mgi_disable_sample_CMockReturnMemThruPtr_smcf_mgi(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, size_t cmock_size);
++#define mgi_disable_sample_IgnoreArg_smcf_mgi() mgi_disable_sample_CMockIgnoreArg_smcf_mgi(__LINE__)
++void mgi_disable_sample_CMockIgnoreArg_smcf_mgi(UNITY_LINE_TYPE cmock_line);
+ #define mgi_is_sample_ongoing_IgnoreAndReturn(cmock_retval) mgi_is_sample_ongoing_CMockIgnoreAndReturn(__LINE__, cmock_retval)
+ void mgi_is_sample_ongoing_CMockIgnoreAndReturn(UNITY_LINE_TYPE cmock_line, bool cmock_to_return);
+ #define mgi_is_sample_ongoing_StopIgnore() mgi_is_sample_ongoing_CMockStopIgnore()
+@@ -616,6 +636,108 @@ void mgi_is_data_valid_CMockReturnMemThruPtr_smcf_mgi(UNITY_LINE_TYPE cmock_line
+ void mgi_is_data_valid_CMockIgnoreArg_smcf_mgi(UNITY_LINE_TYPE cmock_line);
+ #define mgi_is_data_valid_IgnoreArg_monitor() mgi_is_data_valid_CMockIgnoreArg_monitor(__LINE__)
+ void mgi_is_data_valid_CMockIgnoreArg_monitor(UNITY_LINE_TYPE cmock_line);
++#define mgi_set_sample_period_IgnoreAndReturn(cmock_retval) mgi_set_sample_period_CMockIgnoreAndReturn(__LINE__, cmock_retval)
++void mgi_set_sample_period_CMockIgnoreAndReturn(UNITY_LINE_TYPE cmock_line, int cmock_to_return);
++#define mgi_set_sample_period_StopIgnore() mgi_set_sample_period_CMockStopIgnore()
++void mgi_set_sample_period_CMockStopIgnore(void);
++#define mgi_set_sample_period_ExpectAnyArgsAndReturn(cmock_retval) mgi_set_sample_period_CMockExpectAnyArgsAndReturn(__LINE__, cmock_retval)
++void mgi_set_sample_period_CMockExpectAnyArgsAndReturn(UNITY_LINE_TYPE cmock_line, int cmock_to_return);
++#define mgi_set_sample_period_ExpectAndReturn(smcf_mgi, period, cmock_retval) mgi_set_sample_period_CMockExpectAndReturn(__LINE__, smcf_mgi, period, cmock_retval)
++void mgi_set_sample_period_CMockExpectAndReturn(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, uint32_t period, int cmock_to_return);
++typedef int (* CMOCK_mgi_set_sample_period_CALLBACK)(struct smcf_mgi_reg* smcf_mgi, uint32_t period, int cmock_num_calls);
++void mgi_set_sample_period_AddCallback(CMOCK_mgi_set_sample_period_CALLBACK Callback);
++void mgi_set_sample_period_Stub(CMOCK_mgi_set_sample_period_CALLBACK Callback);
++#define mgi_set_sample_period_StubWithCallback mgi_set_sample_period_Stub
++#define mgi_set_sample_period_ExpectWithArrayAndReturn(smcf_mgi, smcf_mgi_Depth, period, cmock_retval) mgi_set_sample_period_CMockExpectWithArrayAndReturn(__LINE__, smcf_mgi, smcf_mgi_Depth, period, cmock_retval)
++void mgi_set_sample_period_CMockExpectWithArrayAndReturn(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth, uint32_t period, int cmock_to_return);
++#define mgi_set_sample_period_ReturnThruPtr_smcf_mgi(smcf_mgi) mgi_set_sample_period_CMockReturnMemThruPtr_smcf_mgi(__LINE__, smcf_mgi, sizeof(struct smcf_mgi_reg))
++#define mgi_set_sample_period_ReturnArrayThruPtr_smcf_mgi(smcf_mgi, cmock_len) mgi_set_sample_period_CMockReturnMemThruPtr_smcf_mgi(__LINE__, smcf_mgi, cmock_len * sizeof(*smcf_mgi))
++#define mgi_set_sample_period_ReturnMemThruPtr_smcf_mgi(smcf_mgi, cmock_size) mgi_set_sample_period_CMockReturnMemThruPtr_smcf_mgi(__LINE__, smcf_mgi, cmock_size)
++void mgi_set_sample_period_CMockReturnMemThruPtr_smcf_mgi(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, size_t cmock_size);
++#define mgi_set_sample_period_IgnoreArg_smcf_mgi() mgi_set_sample_period_CMockIgnoreArg_smcf_mgi(__LINE__)
++void mgi_set_sample_period_CMockIgnoreArg_smcf_mgi(UNITY_LINE_TYPE cmock_line);
++#define mgi_set_sample_period_IgnoreArg_period() mgi_set_sample_period_CMockIgnoreArg_period(__LINE__)
++void mgi_set_sample_period_CMockIgnoreArg_period(UNITY_LINE_TYPE cmock_line);
++#define mgi_get_error_code_IgnoreAndReturn(cmock_retval) mgi_get_error_code_CMockIgnoreAndReturn(__LINE__, cmock_retval)
++void mgi_get_error_code_CMockIgnoreAndReturn(UNITY_LINE_TYPE cmock_line, uint32_t cmock_to_return);
++#define mgi_get_error_code_StopIgnore() mgi_get_error_code_CMockStopIgnore()
++void mgi_get_error_code_CMockStopIgnore(void);
++#define mgi_get_error_code_ExpectAnyArgsAndReturn(cmock_retval) mgi_get_error_code_CMockExpectAnyArgsAndReturn(__LINE__, cmock_retval)
++void mgi_get_error_code_CMockExpectAnyArgsAndReturn(UNITY_LINE_TYPE cmock_line, uint32_t cmock_to_return);
++#define mgi_get_error_code_ExpectAndReturn(smcf_mgi, cmock_retval) mgi_get_error_code_CMockExpectAndReturn(__LINE__, smcf_mgi, cmock_retval)
++void mgi_get_error_code_CMockExpectAndReturn(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, uint32_t cmock_to_return);
++typedef uint32_t (* CMOCK_mgi_get_error_code_CALLBACK)(struct smcf_mgi_reg* smcf_mgi, int cmock_num_calls);
++void mgi_get_error_code_AddCallback(CMOCK_mgi_get_error_code_CALLBACK Callback);
++void mgi_get_error_code_Stub(CMOCK_mgi_get_error_code_CALLBACK Callback);
++#define mgi_get_error_code_StubWithCallback mgi_get_error_code_Stub
++#define mgi_get_error_code_ExpectWithArrayAndReturn(smcf_mgi, smcf_mgi_Depth, cmock_retval) mgi_get_error_code_CMockExpectWithArrayAndReturn(__LINE__, smcf_mgi, smcf_mgi_Depth, cmock_retval)
++void mgi_get_error_code_CMockExpectWithArrayAndReturn(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth, uint32_t cmock_to_return);
++#define mgi_get_error_code_ReturnThruPtr_smcf_mgi(smcf_mgi) mgi_get_error_code_CMockReturnMemThruPtr_smcf_mgi(__LINE__, smcf_mgi, sizeof(struct smcf_mgi_reg))
++#define mgi_get_error_code_ReturnArrayThruPtr_smcf_mgi(smcf_mgi, cmock_len) mgi_get_error_code_CMockReturnMemThruPtr_smcf_mgi(__LINE__, smcf_mgi, cmock_len * sizeof(*smcf_mgi))
++#define mgi_get_error_code_ReturnMemThruPtr_smcf_mgi(smcf_mgi, cmock_size) mgi_get_error_code_CMockReturnMemThruPtr_smcf_mgi(__LINE__, smcf_mgi, cmock_size)
++void mgi_get_error_code_CMockReturnMemThruPtr_smcf_mgi(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, size_t cmock_size);
++#define mgi_get_error_code_IgnoreArg_smcf_mgi() mgi_get_error_code_CMockIgnoreArg_smcf_mgi(__LINE__)
++void mgi_get_error_code_CMockIgnoreArg_smcf_mgi(UNITY_LINE_TYPE cmock_line);
++#define mgi_get_valid_error_IgnoreAndReturn(cmock_retval) mgi_get_valid_error_CMockIgnoreAndReturn(__LINE__, cmock_retval)
++void mgi_get_valid_error_CMockIgnoreAndReturn(UNITY_LINE_TYPE cmock_line, uint32_t cmock_to_return);
++#define mgi_get_valid_error_StopIgnore() mgi_get_valid_error_CMockStopIgnore()
++void mgi_get_valid_error_CMockStopIgnore(void);
++#define mgi_get_valid_error_ExpectAnyArgsAndReturn(cmock_retval) mgi_get_valid_error_CMockExpectAnyArgsAndReturn(__LINE__, cmock_retval)
++void mgi_get_valid_error_CMockExpectAnyArgsAndReturn(UNITY_LINE_TYPE cmock_line, uint32_t cmock_to_return);
++#define mgi_get_valid_error_ExpectAndReturn(smcf_mgi, cmock_retval) mgi_get_valid_error_CMockExpectAndReturn(__LINE__, smcf_mgi, cmock_retval)
++void mgi_get_valid_error_CMockExpectAndReturn(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, uint32_t cmock_to_return);
++typedef uint32_t (* CMOCK_mgi_get_valid_error_CALLBACK)(struct smcf_mgi_reg* smcf_mgi, int cmock_num_calls);
++void mgi_get_valid_error_AddCallback(CMOCK_mgi_get_valid_error_CALLBACK Callback);
++void mgi_get_valid_error_Stub(CMOCK_mgi_get_valid_error_CALLBACK Callback);
++#define mgi_get_valid_error_StubWithCallback mgi_get_valid_error_Stub
++#define mgi_get_valid_error_ExpectWithArrayAndReturn(smcf_mgi, smcf_mgi_Depth, cmock_retval) mgi_get_valid_error_CMockExpectWithArrayAndReturn(__LINE__, smcf_mgi, smcf_mgi_Depth, cmock_retval)
++void mgi_get_valid_error_CMockExpectWithArrayAndReturn(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth, uint32_t cmock_to_return);
++#define mgi_get_valid_error_ReturnThruPtr_smcf_mgi(smcf_mgi) mgi_get_valid_error_CMockReturnMemThruPtr_smcf_mgi(__LINE__, smcf_mgi, sizeof(struct smcf_mgi_reg))
++#define mgi_get_valid_error_ReturnArrayThruPtr_smcf_mgi(smcf_mgi, cmock_len) mgi_get_valid_error_CMockReturnMemThruPtr_smcf_mgi(__LINE__, smcf_mgi, cmock_len * sizeof(*smcf_mgi))
++#define mgi_get_valid_error_ReturnMemThruPtr_smcf_mgi(smcf_mgi, cmock_size) mgi_get_valid_error_CMockReturnMemThruPtr_smcf_mgi(__LINE__, smcf_mgi, cmock_size)
++void mgi_get_valid_error_CMockReturnMemThruPtr_smcf_mgi(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, size_t cmock_size);
++#define mgi_get_valid_error_IgnoreArg_smcf_mgi() mgi_get_valid_error_CMockIgnoreArg_smcf_mgi(__LINE__)
++void mgi_get_valid_error_CMockIgnoreArg_smcf_mgi(UNITY_LINE_TYPE cmock_line);
++#define mgi_get_second_error_IgnoreAndReturn(cmock_retval) mgi_get_second_error_CMockIgnoreAndReturn(__LINE__, cmock_retval)
++void mgi_get_second_error_CMockIgnoreAndReturn(UNITY_LINE_TYPE cmock_line, uint32_t cmock_to_return);
++#define mgi_get_second_error_StopIgnore() mgi_get_second_error_CMockStopIgnore()
++void mgi_get_second_error_CMockStopIgnore(void);
++#define mgi_get_second_error_ExpectAnyArgsAndReturn(cmock_retval) mgi_get_second_error_CMockExpectAnyArgsAndReturn(__LINE__, cmock_retval)
++void mgi_get_second_error_CMockExpectAnyArgsAndReturn(UNITY_LINE_TYPE cmock_line, uint32_t cmock_to_return);
++#define mgi_get_second_error_ExpectAndReturn(smcf_mgi, cmock_retval) mgi_get_second_error_CMockExpectAndReturn(__LINE__, smcf_mgi, cmock_retval)
++void mgi_get_second_error_CMockExpectAndReturn(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, uint32_t cmock_to_return);
++typedef uint32_t (* CMOCK_mgi_get_second_error_CALLBACK)(struct smcf_mgi_reg* smcf_mgi, int cmock_num_calls);
++void mgi_get_second_error_AddCallback(CMOCK_mgi_get_second_error_CALLBACK Callback);
++void mgi_get_second_error_Stub(CMOCK_mgi_get_second_error_CALLBACK Callback);
++#define mgi_get_second_error_StubWithCallback mgi_get_second_error_Stub
++#define mgi_get_second_error_ExpectWithArrayAndReturn(smcf_mgi, smcf_mgi_Depth, cmock_retval) mgi_get_second_error_CMockExpectWithArrayAndReturn(__LINE__, smcf_mgi, smcf_mgi_Depth, cmock_retval)
++void mgi_get_second_error_CMockExpectWithArrayAndReturn(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth, uint32_t cmock_to_return);
++#define mgi_get_second_error_ReturnThruPtr_smcf_mgi(smcf_mgi) mgi_get_second_error_CMockReturnMemThruPtr_smcf_mgi(__LINE__, smcf_mgi, sizeof(struct smcf_mgi_reg))
++#define mgi_get_second_error_ReturnArrayThruPtr_smcf_mgi(smcf_mgi, cmock_len) mgi_get_second_error_CMockReturnMemThruPtr_smcf_mgi(__LINE__, smcf_mgi, cmock_len * sizeof(*smcf_mgi))
++#define mgi_get_second_error_ReturnMemThruPtr_smcf_mgi(smcf_mgi, cmock_size) mgi_get_second_error_CMockReturnMemThruPtr_smcf_mgi(__LINE__, smcf_mgi, cmock_size)
++void mgi_get_second_error_CMockReturnMemThruPtr_smcf_mgi(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, size_t cmock_size);
++#define mgi_get_second_error_IgnoreArg_smcf_mgi() mgi_get_second_error_CMockIgnoreArg_smcf_mgi(__LINE__)
++void mgi_get_second_error_CMockIgnoreArg_smcf_mgi(UNITY_LINE_TYPE cmock_line);
++#define mgi_get_error_monitor_id_IgnoreAndReturn(cmock_retval) mgi_get_error_monitor_id_CMockIgnoreAndReturn(__LINE__, cmock_retval)
++void mgi_get_error_monitor_id_CMockIgnoreAndReturn(UNITY_LINE_TYPE cmock_line, uint32_t cmock_to_return);
++#define mgi_get_error_monitor_id_StopIgnore() mgi_get_error_monitor_id_CMockStopIgnore()
++void mgi_get_error_monitor_id_CMockStopIgnore(void);
++#define mgi_get_error_monitor_id_ExpectAnyArgsAndReturn(cmock_retval) mgi_get_error_monitor_id_CMockExpectAnyArgsAndReturn(__LINE__, cmock_retval)
++void mgi_get_error_monitor_id_CMockExpectAnyArgsAndReturn(UNITY_LINE_TYPE cmock_line, uint32_t cmock_to_return);
++#define mgi_get_error_monitor_id_ExpectAndReturn(smcf_mgi, cmock_retval) mgi_get_error_monitor_id_CMockExpectAndReturn(__LINE__, smcf_mgi, cmock_retval)
++void mgi_get_error_monitor_id_CMockExpectAndReturn(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, uint32_t cmock_to_return);
++typedef uint32_t (* CMOCK_mgi_get_error_monitor_id_CALLBACK)(struct smcf_mgi_reg* smcf_mgi, int cmock_num_calls);
++void mgi_get_error_monitor_id_AddCallback(CMOCK_mgi_get_error_monitor_id_CALLBACK Callback);
++void mgi_get_error_monitor_id_Stub(CMOCK_mgi_get_error_monitor_id_CALLBACK Callback);
++#define mgi_get_error_monitor_id_StubWithCallback mgi_get_error_monitor_id_Stub
++#define mgi_get_error_monitor_id_ExpectWithArrayAndReturn(smcf_mgi, smcf_mgi_Depth, cmock_retval) mgi_get_error_monitor_id_CMockExpectWithArrayAndReturn(__LINE__, smcf_mgi, smcf_mgi_Depth, cmock_retval)
++void mgi_get_error_monitor_id_CMockExpectWithArrayAndReturn(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, int smcf_mgi_Depth, uint32_t cmock_to_return);
++#define mgi_get_error_monitor_id_ReturnThruPtr_smcf_mgi(smcf_mgi) mgi_get_error_monitor_id_CMockReturnMemThruPtr_smcf_mgi(__LINE__, smcf_mgi, sizeof(struct smcf_mgi_reg))
++#define mgi_get_error_monitor_id_ReturnArrayThruPtr_smcf_mgi(smcf_mgi, cmock_len) mgi_get_error_monitor_id_CMockReturnMemThruPtr_smcf_mgi(__LINE__, smcf_mgi, cmock_len * sizeof(*smcf_mgi))
++#define mgi_get_error_monitor_id_ReturnMemThruPtr_smcf_mgi(smcf_mgi, cmock_size) mgi_get_error_monitor_id_CMockReturnMemThruPtr_smcf_mgi(__LINE__, smcf_mgi, cmock_size)
++void mgi_get_error_monitor_id_CMockReturnMemThruPtr_smcf_mgi(UNITY_LINE_TYPE cmock_line, struct smcf_mgi_reg* smcf_mgi, size_t cmock_size);
++#define mgi_get_error_monitor_id_IgnoreArg_smcf_mgi() mgi_get_error_monitor_id_CMockIgnoreArg_smcf_mgi(__LINE__)
++void mgi_get_error_monitor_id_CMockIgnoreArg_smcf_mgi(UNITY_LINE_TYPE cmock_line);
+ #define mgi_is_the_source_triggered_the_interrupt_IgnoreAndReturn(cmock_retval) mgi_is_the_source_triggered_the_interrupt_CMockIgnoreAndReturn(__LINE__, cmock_retval)
+ void mgi_is_the_source_triggered_the_interrupt_CMockIgnoreAndReturn(UNITY_LINE_TYPE cmock_line, bool cmock_to_return);
+ #define mgi_is_the_source_triggered_the_interrupt_StopIgnore() mgi_is_the_source_triggered_the_interrupt_CMockStopIgnore()
+-- 
+2.43.0
+

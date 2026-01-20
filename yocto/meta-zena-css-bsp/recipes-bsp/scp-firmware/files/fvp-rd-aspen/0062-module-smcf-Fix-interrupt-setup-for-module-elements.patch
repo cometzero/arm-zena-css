@@ -1,0 +1,83 @@
+From b7bd25011cab857d8a10cb7f4e178449812a2613 Mon Sep 17 00:00:00 2001
+From: Maximilian Berndt <maximilian.berndt@arm.com>
+Date: Thu, 9 Oct 2025 16:14:52 +0100
+Subject: [PATCH] module/smcf: Fix interrupt setup for module elements
+
+- Add error handling
+- Clear pending interrupts before enabling
+- Enable interrupts via fwk call
+- Adapt unit test to expect additional function calls
+
+Upstream-Status: Pending
+
+Signed-off-by: Maximilian Berndt <maximilian.berndt@arm.com>
+---
+ module/smcf/src/mod_smcf.c                    | 23 ++++++++++++++++++-
+ module/smcf/test/module/interface_unit_test.c |  4 +++-
+ 2 files changed, 25 insertions(+), 2 deletions(-)
+
+diff --git a/module/smcf/src/mod_smcf.c b/module/smcf/src/mod_smcf.c
+index 8915cd6d6..ba9a6fb63 100644
+--- a/module/smcf/src/mod_smcf.c
++++ b/module/smcf/src/mod_smcf.c
+@@ -467,14 +467,35 @@ static void smcf_enable_interrupt(struct smcf_element_ctx *element_ctx)
+ static void smcf_element_init_setup_interrupt(
+     struct smcf_element_ctx *element_ctx)
+ {
++    int status;
++
+     if (element_ctx->config->irq == FWK_INTERRUPT_NONE) {
+         return;
+     }
+ 
+-    fwk_interrupt_set_isr_param(
++    status = fwk_interrupt_set_isr_param(
+         element_ctx->config->irq,
+         smcf_interrupt_handlers,
+         (uintptr_t)element_ctx);
++    if (status != FWK_SUCCESS) {
++        FWK_LOG_ERR("[SMCF] Error: Can not set ISR. status: %d", status);
++        fwk_unexpected();
++    }
++
++    status = fwk_interrupt_clear_pending(element_ctx->config->irq);
++    if (status != FWK_SUCCESS) {
++        FWK_LOG_ERR(
++            "[SMCF] Error: Can not clear pending interrupt. status: %d",
++            status);
++        fwk_unexpected();
++    }
++
++    status = fwk_interrupt_enable(element_ctx->config->irq);
++    if (status != FWK_SUCCESS) {
++        FWK_LOG_ERR(
++            "[SMCF] Error: Can not enable interrupt. status: %d", status);
++        fwk_unexpected();
++    }
+ 
+     smcf_enable_interrupt(element_ctx);
+ }
+diff --git a/module/smcf/test/module/interface_unit_test.c b/module/smcf/test/module/interface_unit_test.c
+index 97ceb9534..ec5612a43 100644
+--- a/module/smcf/test/module/interface_unit_test.c
++++ b/module/smcf/test/module/interface_unit_test.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2024, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2024-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -67,6 +67,8 @@ void utest_smcf_element_init(void)
+         smcf_interrupt_handlers,
+         (uintptr_t)element_ctx,
+         FWK_SUCCESS);
++    fwk_interrupt_clear_pending_ExpectAndReturn(config.irq, FWK_SUCCESS);
++    fwk_interrupt_enable_ExpectAndReturn(config.irq, FWK_SUCCESS);
+ 
+     status = smcf_element_init(mgi_0_id, MGI0_MLI_COUNT, (const void *)&config);
+ 
+-- 
+2.43.0
+

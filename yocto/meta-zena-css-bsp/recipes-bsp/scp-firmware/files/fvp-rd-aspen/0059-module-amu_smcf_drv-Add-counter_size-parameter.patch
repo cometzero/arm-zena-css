@@ -1,0 +1,51 @@
+From 62149ef8e12b3cceaece8263731d0ddf7728781b Mon Sep 17 00:00:00 2001
+From: Maximilian Berndt <maximilian.berndt@arm.com>
+Date: Thu, 8 Jan 2026 16:07:28 +0000
+Subject: [PATCH] module/amu_smcf_drv: Add counter_size parameter
+
+The current implementation doesn't support counter offsets smaller than
+64 bits, but TC4 AMU counters have 32 bit offsets.
+
+This commit adds a new counter_size parameter to specify the counter
+size, which is taken as minimum counter offset. That allows counter
+offsets smaller than 64 bits, as required by TC4.
+
+Upstream-Status: Pending
+
+Signed-off-by: Noe Galea-Sevilla <noe.galea-sevilla@arm.com>
+---
+ module/amu_smcf_drv/include/mod_amu_smcf_drv.h | 3 +++
+ module/amu_smcf_drv/src/mod_amu_smcf_drv.c     | 3 ++-
+ 2 files changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/module/amu_smcf_drv/include/mod_amu_smcf_drv.h b/module/amu_smcf_drv/include/mod_amu_smcf_drv.h
+index 5d2189e4f..c74edc767 100644
+--- a/module/amu_smcf_drv/include/mod_amu_smcf_drv.h
++++ b/module/amu_smcf_drv/include/mod_amu_smcf_drv.h
+@@ -31,6 +31,9 @@ struct amu_smcf_drv_element_config {
+ 
+     /*! SMCF Tag buffer size */
+     uint32_t amu_tag_buffer_size;
++
++    /*! Size of the counter in bytes */
++    uint8_t counter_size;
+ };
+ 
+ /*!
+diff --git a/module/amu_smcf_drv/src/mod_amu_smcf_drv.c b/module/amu_smcf_drv/src/mod_amu_smcf_drv.c
+index a252abf87..a6390dabc 100644
+--- a/module/amu_smcf_drv/src/mod_amu_smcf_drv.c
++++ b/module/amu_smcf_drv/src/mod_amu_smcf_drv.c
+@@ -152,7 +152,8 @@ static int amu_smcf_drv_element_init(
+      * COUNTER_OFFSET(I) >= COUNTER_OFFSET(I-1) + COUNTER_DATA_SZ
+      */
+     for (i = 1; i < counters_count; ++i) {
+-        min_possible_offset = amu_counter_offsets[i - 1] + sizeof(uint64_t);
++        min_possible_offset =
++            amu_counter_offsets[i - 1] + core_counters_cfg->counter_size;
+         if (amu_counter_offsets[i] < min_possible_offset) {
+             return FWK_E_ALIGN;
+         }
+-- 
+2.43.0
+

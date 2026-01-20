@@ -72,6 +72,21 @@ SRC_URI:append = " \
     file://0054-prod-rdaspen-Introduce-sanity-check-for-SCR-configur.patch \
     file://0055-prod-rdaspen-Introduce-sanity-check-for-ATU-configur.patch \
     file://0056-prod-rd-aspen-Add-the-IO-Block-to-the-configurations.patch \
+    file://0057-module-smcf-Add-Stop-Sampling-in-smcf-module.patch \
+    file://0058-module-amu_smcf_drv-add-support-for-configuring-amu_.patch \
+    file://0059-module-amu_smcf_drv-Add-counter_size-parameter.patch \
+    file://0060-module-sensor_smcf_drv-Add-support-for-configuring-t.patch \
+    file://0061-module-smcf-Add-sampling-period-to-element-configura.patch \
+    file://0062-module-smcf-Fix-interrupt-setup-for-module-elements.patch \
+    file://0063-module-smcf-Add-MGI-error-handling-ISR.patch \
+    file://0064-module-smcf-Change-function-name-according-to-file-w.patch \
+    file://0065-module-smcf-Add-regenerated-mock-files.patch \
+    file://0066-product-rd-aspen-Enable-SMCF-module.patch \
+    file://0067-product-rd-aspen-Enable-AMU-SMCF-Driver-module.patch \
+    file://0068-product-rd-aspen-Enable-sensor-and-sensor_smcf_drv-m.patch \
+    file://0069-product-rd-aspen-Add-smcf-platform-module.patch \
+    file://0070-product-rd-aspen-Add-smcf-client-module.patch \
+    file://0071-product-rd-aspen-Add-test-smcf-module.patch \
 "
 # cSpell:enable
 

@@ -1,0 +1,148 @@
+From 741b615aa79527d9b3c0bf3cb804b2a90b2b6497 Mon Sep 17 00:00:00 2001
+From: Maximilian Berndt <maximilian.berndt@arm.com>
+Date: Fri, 31 Oct 2025 10:26:34 +0000
+Subject: [PATCH] product/rd-aspen: Enable sensor and sensor_smcf_drv module
+
+- Enable sensor and sensor_smcf_drv module
+- Add configuration for both
+
+The configuration contains one element. No tag buffer is included.
+
+Upstream-Status: Pending
+
+Signed-off-by: Maximilian Berndt <maximilian.berndt@arm.com>
+---
+ .../rdaspen/si0_ramfw/CMakeLists.txt          |  2 +
+ .../rdaspen/si0_ramfw/Firmware.cmake          |  2 +
+ .../rdaspen/si0_ramfw/config_sensor.c         | 44 +++++++++++++++++++
+ .../si0_ramfw/config_sensor_smcf_drv.c        | 41 +++++++++++++++++
+ 4 files changed, 89 insertions(+)
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/config_sensor.c
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/config_sensor_smcf_drv.c
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt b/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
+index 7e9d4ab40..0a6105c66 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
++++ b/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
+@@ -48,6 +48,8 @@ target_sources(rdaspen-si0-bl2 PRIVATE
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_mock_psu.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_smcf.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_amu_smcf_drv.c"
++    "${CMAKE_CURRENT_SOURCE_DIR}/config_sensor_smcf_drv.c"
++    "${CMAKE_CURRENT_SOURCE_DIR}/config_sensor.c"
+     )
+ 
+ if(SCP_ENABLE_SCMI_PERF_FAST_CHANNELS)
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+index 5b45ed7c4..ae71e03c4 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
++++ b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+@@ -93,6 +93,8 @@ list(APPEND SCP_MODULES
+     "fch-polled"
+     "smcf"
+     "amu-smcf-drv"
++    "sensor-smcf-drv"
++    "sensor"
+ )
+ 
+ if(SCP_ENABLE_DEBUGGER)
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_sensor.c b/product/automotive-rd/rdaspen/si0_ramfw/config_sensor.c
+new file mode 100644
+index 000000000..6e0865202
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_sensor.c
+@@ -0,0 +1,44 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2026, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Configuration data for module 'sensor'.
++ */
++
++#include "platform_core.h"
++#include "si0_irq.h"
++#include "si0_mmap.h"
++#include "smcf_utils.h"
++
++#include <si0_smcf.h>
++
++#include <mod_sensor.h>
++#include <mod_sensor_smcf_drv.h>
++
++#include <fwk_log.h>
++#include <fwk_mm.h>
++#include <fwk_module.h>
++#include <fwk_module_idx.h>
++
++#include <stdio.h>
++
++static const struct fwk_element element_table[2] = {
++    [SI0_SMCF_MLI_IDX_SMD_SENSOR_0] = {
++        .name = "MGI_SMD_EXPANSION_SENSOR_DEV",
++        .sub_element_count = 1,
++        .data = &((struct mod_sensor_dev_config) {
++            .driver_id = FWK_ID_MODULE(FWK_MODULE_IDX_SENSOR_SMCF_DRV),
++            .driver_api_id = FWK_ID_API(
++                FWK_MODULE_IDX_SENSOR_SMCF_DRV,
++                MOD_SENSOR_SMCF_DRV_API_IDX_GET_VALUE),
++        }),
++    },
++    [1] = { 0 },
++};
++
++struct fwk_module_config config_sensor = {
++    .elements = FWK_MODULE_STATIC_ELEMENTS_PTR(element_table),
++};
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_sensor_smcf_drv.c b/product/automotive-rd/rdaspen/si0_ramfw/config_sensor_smcf_drv.c
+new file mode 100644
+index 000000000..512f39e5c
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_sensor_smcf_drv.c
+@@ -0,0 +1,41 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2026, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Configuration data for module 'sensor_smcf_drv'.
++ */
++
++#include "platform_core.h"
++#include "smcf_utils.h"
++
++#include <si0_smcf.h>
++
++#include <mod_sensor_smcf_drv.h>
++
++#include <fwk_module.h>
++#include <fwk_module_idx.h>
++
++#define MGI_SMD_EXP_SENSOR_MAX_SAMPLES_SIZE UINT8_C(48)
++
++static const struct fwk_element element_table[2] = {
++    [SI0_SMCF_MLI_IDX_SMD_SENSOR_0] = {
++        .name = "MGI_SMD_EXPANSION_SENSOR_SMCF_DRV_DEV",
++        .data = &((struct sensor_smcf_drv_element_config) {
++            .smcf_mli_id = FWK_ID_SUB_ELEMENT(
++                FWK_MODULE_IDX_SMCF,
++                SI0_SMCF_MGI_IDX_SMD_SMCF_EXPANSION_MGI,
++                SI0_SMCF_SMD_SMCF_EXPANSION_MGI_MLI_IDX_0),
++            .max_samples_size = MGI_SMD_EXP_SENSOR_MAX_SAMPLES_SIZE,
++            .sensor_tag_buffer_size = 0U,
++        }),
++        .sub_element_count = 1,
++    },
++    [1] = { 0 },
++};
++
++struct fwk_module_config config_sensor_smcf_drv = {
++    .elements = FWK_MODULE_STATIC_ELEMENTS_PTR(element_table),
++};
+-- 
+2.43.0
+

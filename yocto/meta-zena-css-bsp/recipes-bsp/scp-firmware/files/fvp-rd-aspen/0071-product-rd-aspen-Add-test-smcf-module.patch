@@ -1,0 +1,254 @@
+From fc95914dc61577bfbbfe4b54666279c27e63c484 Mon Sep 17 00:00:00 2001
+From: Maximilian Berndt <maximilian.berndt@arm.com>
+Date: Wed, 29 Oct 2025 19:44:04 +0000
+Subject: [PATCH] product/rd-aspen: Add test-smcf module
+
+Add an integration test module for SMCF to toggle between print and
+no-print behavior for data samples in SI Cl0 shell.
+
+Upstream-Status: Pending
+
+Signed-off-by: Maximilian Berndt <maximilian.berndt@arm.com>
+---
+ .../module/test_smcf/CMakeLists.txt           |  18 +++
+ .../module/test_smcf/Module.cmake             |  10 ++
+ .../module/test_smcf/src/mod_test_smcf.c      | 123 ++++++++++++++++++
+ .../rdaspen/si0_ramfw/Firmware.cmake          |   6 +-
+ .../si0_ramfw/config_integration_test.c       |  12 +-
+ 5 files changed, 166 insertions(+), 3 deletions(-)
+ create mode 100644 product/automotive-rd/module/test_smcf/CMakeLists.txt
+ create mode 100644 product/automotive-rd/module/test_smcf/Module.cmake
+ create mode 100644 product/automotive-rd/module/test_smcf/src/mod_test_smcf.c
+
+diff --git a/product/automotive-rd/module/test_smcf/CMakeLists.txt b/product/automotive-rd/module/test_smcf/CMakeLists.txt
+new file mode 100644
+index 000000000..019d731d6
+--- /dev/null
++++ b/product/automotive-rd/module/test_smcf/CMakeLists.txt
+@@ -0,0 +1,18 @@
++#
++# Arm SCP/MCP Software
++# Copyright (c) 2026, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++
++add_library(${SCP_MODULE_TARGET} SCP_MODULE)
++
++target_include_directories(${SCP_MODULE_TARGET}
++    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include"
++    PRIVATE "${PROJECT_SOURCE_DIR}/module/integration_test/include")
++
++target_sources(${SCP_MODULE_TARGET}
++    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/mod_test_smcf.c")
++
++target_link_libraries(
++    ${SCP_MODULE_TARGET} PRIVATE module-integration-test module-smcf-client)
+diff --git a/product/automotive-rd/module/test_smcf/Module.cmake b/product/automotive-rd/module/test_smcf/Module.cmake
+new file mode 100644
+index 000000000..0d9201fe4
+--- /dev/null
++++ b/product/automotive-rd/module/test_smcf/Module.cmake
+@@ -0,0 +1,10 @@
++#
++# Arm SCP/MCP Software
++# Copyright (c) 2026, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++
++set(SCP_MODULE "test-smcf")
++
++set(SCP_MODULE_TARGET "module-test-smcf")
+diff --git a/product/automotive-rd/module/test_smcf/src/mod_test_smcf.c b/product/automotive-rd/module/test_smcf/src/mod_test_smcf.c
+new file mode 100644
+index 000000000..3f1ae092a
+--- /dev/null
++++ b/product/automotive-rd/module/test_smcf/src/mod_test_smcf.c
+@@ -0,0 +1,123 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2026, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include <si0_smcf.h>
++
++#include <mod_integration_test.h>
++#include <mod_smcf_client.h>
++
++#include <fwk_core.h>
++#include <fwk_id.h>
++#include <fwk_log.h>
++#include <fwk_module.h>
++#include <fwk_notification.h>
++#include <fwk_time.h>
++
++#include <string.h>
++
++#define MOD_NAME "[TEST_SMCF] "
++
++static struct mod_smcf_client_control_api *ctrl_api;
++
++static int run(
++    unsigned int case_idx,
++    unsigned int step_idx,
++    const struct fwk_event *event)
++{
++    int status = ctrl_api->toggle_print();
++    FWK_LOG_INFO(MOD_NAME "Set SMCF print to %s", status ? "on" : "off");
++    return FWK_SUCCESS;
++}
++
++static const char *test_name(unsigned int case_idx)
++{
++    return "test_smcf";
++}
++
++void test_smcf_setup(void)
++{
++}
++
++void test_smcf_teardown(void)
++{
++}
++
++static const struct mod_integration_test_api test_api = {
++    .run = run,
++    .test_name = test_name,
++    .setup = test_smcf_setup,
++    .teardown = test_smcf_teardown
++};
++
++static int test_smcf_init(
++    fwk_id_t module_id,
++    unsigned int unused,
++    const void *data)
++{
++    return FWK_SUCCESS;
++}
++
++static int test_smcf_start(fwk_id_t id)
++{
++    return FWK_SUCCESS;
++}
++
++static int test_smcf_process_bind_request(
++    fwk_id_t requester_id,
++    fwk_id_t target_id,
++    fwk_id_t api_id,
++    const void **api)
++{
++    if (fwk_id_get_api_idx(api_id) != MOD_INTEGRATION_TEST_API_IDX_TEST) {
++        return FWK_E_PARAM;
++    }
++    *api = &test_api;
++    return FWK_SUCCESS;
++}
++
++static int test_smcf_bind(fwk_id_t id, unsigned int round)
++{
++    int status;
++
++    /* Only bind in the first round of calls */
++    if (round > 0) {
++        return FWK_SUCCESS;
++    }
++
++    status = fwk_module_bind(
++        FWK_ID_MODULE(FWK_MODULE_IDX_SMCF_CLIENT),
++        FWK_ID_API(FWK_MODULE_IDX_SMCF_CLIENT, MOD_SMCF_CLIENT_API_IDX_CONTROL),
++        &ctrl_api);
++    if (status != FWK_SUCCESS) {
++        fwk_unexpected();
++        return status;
++    }
++    return FWK_SUCCESS;
++}
++
++#ifdef BUILD_HAS_NOTIFICATION
++static int test_smcf_process_notification(
++    const struct fwk_event *event,
++    struct fwk_event *resp_event)
++{
++    return FWK_SUCCESS;
++}
++#endif /* BUILD_HAS_NOTIFICATION */
++
++struct fwk_module_config config_test_smcf = { 0 };
++
++const struct fwk_module module_test_smcf = {
++    .type = FWK_MODULE_TYPE_SERVICE,
++    .init = test_smcf_init,
++    .start = test_smcf_start,
++    .process_bind_request = test_smcf_process_bind_request,
++    .api_count = MOD_INTEGRATION_TEST_API_COUNT,
++    .bind = test_smcf_bind,
++#ifdef BUILD_HAS_NOTIFICATION
++    .process_notification = test_smcf_process_notification,
++#endif /* BUILD_HAS_NOTIFICATION */
++};
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+index fde0d9d0d..d6923ab0d 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
++++ b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+@@ -54,7 +54,8 @@ list(PREPEND SCP_MODULE_PATHS
+      "${CMAKE_CURRENT_LIST_DIR}/../module/scmi_pfdi_monitor"
+      "${CMAKE_CURRENT_LIST_DIR}/../module/safety_island_platform"
+      "${CMAKE_CURRENT_LIST_DIR}/../module/platform_smcf"
+-     "${CMAKE_CURRENT_LIST_DIR}/../module/smcf_client")
++     "${CMAKE_CURRENT_LIST_DIR}/../module/smcf_client"
++     "${CMAKE_CURRENT_LIST_DIR}/../../module/test_smcf")
+ 
+ list(APPEND SCP_MODULES
+     "armv8r-mpu"
+@@ -106,7 +107,8 @@ if(SCP_ENABLE_DEBUGGER)
+         "integration-test"
+         "test-fmu"
+         "test-ssu"
+-        "test-sbistc")
++        "test-sbistc"
++        "test-smcf")
+ endif()
+ 
+ if(SCP_ENABLE_SCMI_PFDI_MONITOR)
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_integration_test.c b/product/automotive-rd/rdaspen/si0_ramfw/config_integration_test.c
+index 9fa1aec00..62ef70e44 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_integration_test.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_integration_test.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -12,6 +12,7 @@ enum integration_test {
+     TEST_FMU,
+     TEST_SSU,
+     TEST_SBISTC,
++    TEST_SMCF,
+     TEST_COUNT,
+ };
+ 
+@@ -40,6 +41,15 @@ static const struct fwk_element config_integration_test_elements[] = {
+             .num_test_cases = 32,
+         },
+     },
++    [TEST_SMCF] = {
++        .name = "smcf",
++        .data = &(struct mod_integration_test_config){
++            .test_id = FWK_ID_MODULE_INIT(FWK_MODULE_IDX_TEST_SMCF),
++            .run_at_start = false,
++            .num_test_cases = 1,
++        },
++    },
++
+     [TEST_COUNT] = {0},
+ };
+ 
+-- 
+2.43.0
+

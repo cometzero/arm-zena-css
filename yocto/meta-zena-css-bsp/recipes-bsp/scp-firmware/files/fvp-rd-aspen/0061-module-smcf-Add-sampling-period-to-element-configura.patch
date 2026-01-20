@@ -1,0 +1,66 @@
+From 5c0a2748fff3e33a89d0f4c8852d6f7cc4c283d5 Mon Sep 17 00:00:00 2001
+From: Maximilian Berndt <maximilian.berndt@arm.com>
+Date: Tue, 14 Oct 2025 09:42:50 +0100
+Subject: [PATCH] module/smcf: Add sampling period to element configuration
+
+This commit adds support to define a sampling period if sampling type
+is SMCF_SAMPLE_TYPE_PERIODIC. Sampling period can be configured per
+element, i.e. on a per-MGI level. If sampling type is not
+SMCF_SAMPLE_TYPE_PERIODIC, sample_period config parameter is ignored.
+
+Upstream-Status: Pending
+
+Signed-off-by: Maximilian Berndt <maximilian.berndt@arm.com>
+---
+ module/smcf/include/mod_smcf.h | 4 ++++
+ module/smcf/src/mgi.h          | 3 +++
+ module/smcf/src/mod_smcf.c     | 4 ++++
+ 3 files changed, 11 insertions(+)
+
+diff --git a/module/smcf/include/mod_smcf.h b/module/smcf/include/mod_smcf.h
+index d1036e676..b8dbe64ca 100644
+--- a/module/smcf/include/mod_smcf.h
++++ b/module/smcf/include/mod_smcf.h
+@@ -46,6 +46,10 @@ struct mod_smcf_element_config {
+ 
+     /*! Data location and header format */
+     struct mod_smcf_data_config data_config;
++
++    /*! Sampling period in clock cycles, if sampling type is
++     * SMCF_SAMPLE_TYPE_PERIODIC */
++    unsigned int sample_period;
+ };
+ 
+ /*!
+diff --git a/module/smcf/src/mgi.h b/module/smcf/src/mgi.h
+index af6c62e8c..7d5b9e6bb 100644
+--- a/module/smcf/src/mgi.h
++++ b/module/smcf/src/mgi.h
+@@ -526,6 +526,9 @@ uint32_t mgi_get_end_sample_id(struct smcf_mgi_reg *smcf_mgi);
+ /* Check data valid */
+ bool mgi_is_data_valid(struct smcf_mgi_reg *smcf_mgi, uint32_t monitor);
+ 
++/* Set sample period value */
++int mgi_set_sample_period(struct smcf_mgi_reg *smcf_mgi, uint32_t period);
++
+ /*
+  * Interrupts
+  */
+diff --git a/module/smcf/src/mod_smcf.c b/module/smcf/src/mod_smcf.c
+index 7d118c838..8915cd6d6 100644
+--- a/module/smcf/src/mod_smcf.c
++++ b/module/smcf/src/mod_smcf.c
+@@ -412,6 +412,10 @@ static int smcf_element_init_config_sample_type(
+     case SMCF_SAMPLE_TYPE_PERIODIC:
+         status = mgi_set_sample_type(
+             element_ctx->mgi, SMCF_MGI_SAMPLE_TYPE_PERIODIC);
++        if (status == FWK_SUCCESS) {
++            status = mgi_set_sample_period(
++                element_ctx->mgi, element_ctx->config->sample_period);
++        }
+         break;
+ 
+     case SMCF_SAMPLE_TYPE_DATA_READ:
+-- 
+2.43.0
+
