@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -20,6 +20,6 @@ class AspenSystemdBootTest(OERuntimeTestCase):
         """
         self.target.expect(self.console, 'Boot in ', timeout=120)
 
-        # Verify that the EFI stub logs the Linux kernel boot process.
-        self.target.expect(self.console, 'EFI stub: Booting Linux Kernel..',
+        # Verify that the Linux kernel starts to boot
+        self.target.expect(self.console, 'Booting Linux on physical CPU',
                            timeout=120)
