@@ -72,7 +72,7 @@ config USE_CASE_SR_DT_ACS
     depends on !RD_ASPEN_RTL
     bool "Arm SystemReady Devicetree Architecture Compliance Suite (ACS) Tests"
 
-comment "Linux Distribution Installation (Debian, openSUSE and Fedora)"
+comment "Linux Distribution Installation (Debian, openSUSE and Rocky Linux)"
     depends on !RD_ASPEN_RTL
 
 config USE_CASE_LINUX_DISTRO_DEBIAN
@@ -83,9 +83,9 @@ config USE_CASE_LINUX_DISTRO_OPENSUSE
     depends on !RD_ASPEN_RTL
     bool "openSUSE Linux Distro Installation"
 
-config USE_CASE_LINUX_DISTRO_FEDORA
+config USE_CASE_LINUX_DISTRO_ROCKY
     depends on !RD_ASPEN_RTL
-    bool "Fedora Linux Distro Installation"
+    bool "Rocky Linux Distro Installation"
 
 comment "BSP Build"
 
@@ -103,10 +103,10 @@ config RUN_TESTS
     default n
 
 comment "Distros Unattended Installation Setup"
-    depends on USE_CASE_LINUX_DISTRO_FEDORA || USE_CASE_LINUX_DISTRO_OPENSUSE || USE_CASE_LINUX_DISTRO_DEBIAN
+    depends on USE_CASE_LINUX_DISTRO_ROCKY || USE_CASE_LINUX_DISTRO_OPENSUSE || USE_CASE_LINUX_DISTRO_DEBIAN
 
 config RUN_DISTROS_UNATTENDED_TESTS
-    depends on USE_CASE_LINUX_DISTRO_FEDORA || USE_CASE_LINUX_DISTRO_OPENSUSE || USE_CASE_LINUX_DISTRO_DEBIAN
+    depends on USE_CASE_LINUX_DISTRO_ROCKY || USE_CASE_LINUX_DISTRO_OPENSUSE || USE_CASE_LINUX_DISTRO_DEBIAN
     bool "Run Unattended Installation"
     default y
 
@@ -130,7 +130,7 @@ config KAS_INCLUDE_ARCHITECTURE
     default "yocto/kas/arm-systemready-devicetree-acs.yml" if USE_CASE_SR_DT_ACS
     default "yocto/kas/arm-systemready-linux-distros-debian.yml" if USE_CASE_LINUX_DISTRO_DEBIAN
     default "yocto/kas/arm-systemready-linux-distros-opensuse.yml" if USE_CASE_LINUX_DISTRO_OPENSUSE
-    default "yocto/kas/arm-systemready-linux-distros-fedora.yml" if USE_CASE_LINUX_DISTRO_FEDORA
+    default "yocto/kas/arm-systemready-linux-distros-rocky.yml" if USE_CASE_LINUX_DISTRO_ROCKY
 
 config KAS_INCLUDE_UEFI_CAPSULE
     string

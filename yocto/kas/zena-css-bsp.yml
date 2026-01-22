@@ -168,6 +168,10 @@ repos:
         repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0036-arm-systemready-Increase-timeout-for-Fedora.patch"
+      0037-arm-systemready-Replace-Fedora-with-Rocky-Linux.patch:
+        repo: arm-zena-css
+        path: "yocto/kas/patches/meta-arm/\
+          0037-arm-systemready-Replace-Fedora-with-Rocky-Linux.patch"
 
   meta-openembedded:
     layers:

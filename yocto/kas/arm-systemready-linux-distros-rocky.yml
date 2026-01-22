@@ -7,7 +7,7 @@ header:
   version: 16
   includes:
     - repo: meta-arm
-      file: kas/arm-systemready-linux-distros-fedora.yml
+      file: kas/arm-systemready-linux-distros-rocky.yml
     - yocto/kas/arm-systemready-linux-distros-unattended-installation.yml
 
 local_conf_header:
