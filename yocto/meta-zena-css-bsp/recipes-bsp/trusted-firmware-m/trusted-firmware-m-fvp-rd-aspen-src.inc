@@ -119,6 +119,7 @@ SRC_URI:append = " \
     file://0058-bl2-add-crt_memmove-to-BL2-sources-to-fix-linker-err.patch \
     file://0059-rse-css-aspen-Override-platform-specific-AES-KW-key.patch \
     file://0060-rse-css-aspen-Enable-MCUBoot-image-encryption-feature.patch \
+    file://0061-rse-css-aspen-Add-terminal-ATU-ID.patch \
 "
 
 # cSpell:enable
