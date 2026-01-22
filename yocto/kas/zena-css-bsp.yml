@@ -172,6 +172,10 @@ repos:
         repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0037-arm-systemready-Replace-Fedora-with-Rocky-Linux.patch"
+      0038-arm-systemready-Enable-sniff-tests-for-Rocky-Linux.patch:
+        repo: arm-zena-css
+        path: "yocto/kas/patches/meta-arm/\
+          0038-arm-systemready-Enable-sniff-tests-for-Rocky-Linux.patch"
 
   meta-openembedded:
     layers:
