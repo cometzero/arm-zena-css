@@ -1,0 +1,194 @@
+From ece67e504a78b650e3e90536791bb983321086d0 Mon Sep 17 00:00:00 2001
+From: Ahmed Azeem <ahmed.azeem@arm.com>
+Date: Mon, 19 Jan 2026 10:50:16 +0000
+Subject: [PATCH] refac(rdaspen): remove rse comms from measured boot
+
+Refactors the RSE comms and dedicates a unique file in
+the RD-Aspen platform. This allows RSE comms to be enabled
+without the need for measured boot.
+
+It also introduces flags ENABLE_RSE_COMMS_BL2 to conditionally
+include the RSE comms to BL2.
+
+Upstream-Status: Pending
+Signed-off-by: Ahmed Azeem <ahmed.azeem@arm.com>
+---
+ .../rdaspen/include/rdaspen_rse_comms.h       | 18 ++++++++++++
+ .../platform/rdaspen/platform.mk              | 29 +++++++++++++------
+ .../platform/rdaspen/rdaspen_measured_boot.c  | 18 ++----------
+ .../platform/rdaspen/rdaspen_rse_comms.c      | 23 +++++++++++++++
+ 4 files changed, 63 insertions(+), 25 deletions(-)
+ create mode 100644 plat/arm/board/automotive_rd/platform/rdaspen/include/rdaspen_rse_comms.h
+ create mode 100644 plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_rse_comms.c
+
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/include/rdaspen_rse_comms.h b/plat/arm/board/automotive_rd/platform/rdaspen/include/rdaspen_rse_comms.h
+new file mode 100644
+index 000000000..1184c29cd
+--- /dev/null
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/include/rdaspen_rse_comms.h
+@@ -0,0 +1,18 @@
++/*
++ * Copyright (c) 2026, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#ifndef RDASPEN_RSE_COMMS_H
++#define RDASPEN_RSE_COMMS_H
++
++/*
++ * Initialize the communication channel between AP and RSE.
++ * This is a platform-specific implementation for RD-Aspen,
++ * responsible for setting up the MHU-based mailbox used by
++ * the AP to communicate with the RSE.
++ */
++int plat_rse_comms_init(void);
++
++#endif /* RDASPEN_RSE_COMMS_H */
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+index c294a55ef..a27b92997 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+@@ -1,4 +1,4 @@
+-# Copyright (c) 2025, Arm Limited. All rights reserved.
++# Copyright (c) 2025-2026, Arm Limited. All rights reserved.
+ #
+ # SPDX-License-Identifier: BSD-3-Clause
+ #
+@@ -9,7 +9,8 @@ RDASPEN_BASE		 =	plat/arm/board/automotive_rd/platform/rdaspen
+ RDASPEN_CPU_SOURCES	:=	lib/cpus/aarch64/cortex_a720_ae.S
+ 
+ PLAT_INCLUDES		+=	-I${RDASPEN_BASE}/include/ 	\
+-				-I${RDASPEN_BASE}/ras/include/
++				-I${RDASPEN_BASE}/ras/include/	\
++				-Idrivers/arm/mhu
+ 
+ ifeq (${SCMI_PFDI_MONITOR}, 1)
+ PLAT_INCLUDES		+=	-Idrivers/arm/css/scmi \
+@@ -49,7 +50,9 @@ RESET_TO_BL2				:=	1
+ SVE_VECTOR_LEN				:=	128
+ USE_GIC_DRIVER				:=	3
+ USE_COHERENT_MEM			:=	0
++
+ PLAT_MHU 				:= 	MHUv3
++RSE_COMMS_BOOT_MK			:= 	drivers/arm/rse/rse_comms.mk
+ 
+ # Enable the DSU driver and save DSU PMU registers on cluster off
+ # and restore them on cluster on
+@@ -73,7 +76,7 @@ endif
+ ERRATA_A720_AE_3699562			:=	1
+ 
+ include drivers/arm/gic/v3/gicv3.mk
+-include drivers/arm/rse/rse_comms.mk
++include ${RSE_COMMS_BOOT_MK}
+ 
+ PLAT_BL_COMMON_SOURCES	+=	${RDASPEN_BASE}/rdaspen_plat.c	\
+ 				${RDASPEN_BASE}/include/rdaspen_helpers.S
+@@ -94,8 +97,14 @@ BL31_SOURCES	+=	${RDASPEN_CPU_SOURCES}	\
+ 			drivers/delay_timer/generic_delay_timer.c  \
+ 			lib/utils/mem_region.c	\
+ 			plat/arm/common/arm_nor_psci_mem_protect.c \
+-			drivers/arm/dsu/dsu.c \
+-			${RSE_COMMS_SOURCES}
++			drivers/arm/dsu/dsu.c
++
++ifeq ($(PLAT_MHU),MHUv3)
++BL31_SOURCES	+=	$(addprefix drivers/arm/mhu/,		\
++					mhu_v3_x.c		\
++					mhu_wrapper_v3_x.c	\
++				)
++endif
+ 
+ ifeq ($(ENABLE_FEAT_RAS),1)
+ ifeq ($(HANDLE_EA_EL3_FIRST_NS),1)
+@@ -152,11 +161,13 @@ PLAT_BL_COMMON_SOURCES	:= $(filter-out						\
+ ifeq (${MEASURED_BOOT},1)
+ 	MEASURED_BOOT_MK	:= drivers/measured_boot/rse/rse_measured_boot.mk
+ 	include ${MEASURED_BOOT_MK}
+-	PLAT_MHU		:= MHUv3
+-	RSE_COMMS_BOOT_MK	:= drivers/arm/rse/rse_comms.mk
+-	include ${RSE_COMMS_BOOT_MK}
+ 	MEASURED_BOOT_SOURCES	+= lib/psa/measured_boot.c
+-	MEASURED_BOOT_SOURCES	+= ${RSE_COMMS_SOURCES}
++	ENABLE_RSE_COMMS_BL2	:= 1
+ 	BL2_SOURCES		+= ${MEASURED_BOOT_SOURCES}
+ 	PLAT_BL_COMMON_SOURCES	+= ${RDASPEN_BASE}/rdaspen_measured_boot.c
+ endif
++
++ifeq ($(ENABLE_RSE_COMMS_BL2),1)
++BL2_SOURCES	+=	${RDASPEN_BASE}/rdaspen_rse_comms.c	\
++			${RSE_COMMS_SOURCES}
++endif
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_measured_boot.c b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_measured_boot.c
+index fe8d92776..e2c683a88 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_measured_boot.c
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_measured_boot.c
+@@ -1,18 +1,16 @@
+ /*
+- * Copyright (c) 2025, Arm Limited. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+ 
+-#include <drivers/arm/mhu.h>
+-#include <drivers/arm/rse_comms.h>
+ #include <drivers/measured_boot/metadata.h>
+ #include <drivers/measured_boot/rse/rse_measured_boot.h>
+ #include <plat/arm/common/plat_arm.h>
+ #include <tools_share/tbbr_oid.h>
+ #include <tools_share/zero_oid.h>
+ 
+-static int plat_rse_comms_init(void);
++#include "rdaspen_rse_comms.h"
+ 
+ /*
+  * Platform specific table with image IDs and metadata. Intentionally not a
+@@ -100,15 +98,3 @@ int plat_mboot_measure_key(const void *pk_oid, const void *pk_ptr,
+ 	return rse_mboot_set_signer_id(rdaspen_rse_mboot_metadata, pk_oid, pk_ptr,
+ 				       pk_len);
+ }
+-
+-static int plat_rse_comms_init(void)
+-{
+-	struct mhu_addr mhu_addresses;
+-
+-	/* Get sender and receiver frames for AP-RSE communication */
+-	mhu_addresses.sender_base = AP_RSE_SECURE_MHU_V3_PBX;
+-	mhu_addresses.receiver_base = AP_RSE_SECURE_MHU_V3_MBX;
+-
+-	/* Initialize the communication channel between AP and RSE */
+-	return rse_mbx_init(&mhu_addresses);
+-}
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_rse_comms.c b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_rse_comms.c
+new file mode 100644
+index 000000000..bfa22df01
+--- /dev/null
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_rse_comms.c
+@@ -0,0 +1,23 @@
++/*
++ * Copyright (c) 2026, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include <drivers/arm/mhu.h>
++#include <drivers/arm/rse_comms.h>
++#include <platform_def.h>
++
++#include "rdaspen_rse_comms.h"
++
++int plat_rse_comms_init(void)
++{
++	struct mhu_addr mhu_addresses;
++
++	/* Get sender and receiver frames for AP-RSE communication */
++	mhu_addresses.sender_base = AP_RSE_SECURE_MHU_V3_PBX;
++	mhu_addresses.receiver_base = AP_RSE_SECURE_MHU_V3_MBX;
++
++	/* Initialize the communication channel between AP and RSE */
++	return rse_mbx_init(&mhu_addresses);
++}
+-- 
+2.34.1
+
