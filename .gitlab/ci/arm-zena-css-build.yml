@@ -157,14 +157,14 @@ Bsp-Image-Build-systemready-linux-distros-debian:
     - !reference [".common:rules", rules]
     - !reference [".frequency-jobs:rules", rules]
 
-Bsp-Image-Build-systemready-linux-distros-fedora:
+Bsp-Image-Build-systemready-linux-distros-rocky:
   extends: .kas_image_build_systemready_linux_distros
   variables:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
-      yocto/kas/arm-systemready-linux-distros-fedora.yml
+      yocto/kas/arm-systemready-linux-distros-rocky.yml
       yocto/kas/repos.pinned.yml
-    # Fedora requires more memory
+    # Rocky requires more memory
     KUBERNETES_MEMORY_LIMIT: 40Gi
     KUBERNETES_MEMORY_REQUEST: 40Gi
   rules:
@@ -207,6 +207,9 @@ Bsp-Image-Build-systemready-devicetree-acs:
         arm64-fvp-rd-aspen-cfg1"
       artifacts: true
     - job: "Bsp-Image-Test-systemready-linux-distros-opensuse-\
+        arm64-fvp-rd-aspen-cfg1"
+      artifacts: true
+    - job: "Bsp-Image-Test-systemready-linux-distros-rocky-\
         arm64-fvp-rd-aspen-cfg1"
       artifacts: true
   before_script:
@@ -283,11 +286,11 @@ Fetch-Only-SystemReady-Distros:
       yocto/kas/zena-css-bsp.yml
       yocto/kas/arm-systemready-firmware.yml
       yocto/kas/arm-systemready-linux-distros-debian.yml
-      yocto/kas/arm-systemready-linux-distros-fedora.yml
+      yocto/kas/arm-systemready-linux-distros-rocky.yml
       yocto/kas/arm-systemready-linux-distros-opensuse.yml
       yocto/kas/repos.pinned.yml
     KAS_BITBAKE_TARGET: "arm-systemready-linux-distros-debian \
-      arm-systemready-linux-distros-fedora \
+      arm-systemready-linux-distros-rocky \
       arm-systemready-linux-distros-opensuse"
   rules:
     - !reference [".common:rules", rules]

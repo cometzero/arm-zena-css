@@ -7,9 +7,14 @@ header:
   version: 16
   includes:
     - repo: meta-arm
-      file: kas/arm-systemready-linux-distros-rocky.yml
+      file: kas/arm-systemready-firmware.yml
+    # Use the local unattended-installation fragment so CI can keep
+    # TESTIMAGE_AUTO=0 in the Build stage (and run tests only in the Test stage)
     - yocto/kas/arm-systemready-linux-distros-unattended-installation.yml
 
 local_conf_header:
   arm-systemready-linux-distros: |
     TMPDIR = "${TOPDIR}/tmp_systemready"
+
+target:
+  - arm-systemready-linux-distros-rocky

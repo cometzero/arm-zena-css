@@ -91,20 +91,20 @@ Bsp-Image-Test-systemready-linux-distros-debian-arm64-fvp-rd-aspen-cfg1:
     - !reference [".common:rules", rules]
     - !reference [".frequency-jobs:rules", rules]
 
-Bsp-Image-Test-systemready-linux-distros-fedora-arm64-fvp-rd-aspen-cfg1:
+Bsp-Image-Test-systemready-linux-distros-rocky-arm64-fvp-rd-aspen-cfg1:
   extends: .kas_image_test_systemready_linux_distros
   variables:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
-      yocto/kas/arm-systemready-linux-distros-fedora.yml
+      yocto/kas/arm-systemready-linux-distros-rocky.yml
       yocto/kas/repos.pinned.yml
     OPTIONAL_EXISTING_IMAGE_FILENAME: "bsp-image-build-systemready-\
-      linux-distros-fedora---arm64--fvp-rd-aspen--cfg1-*-images.tgz"
-    # Fedora requires more memory
+      linux-distros-rocky---arm64--fvp-rd-aspen--cfg1-*-images.tgz"
+    # Rocky requires more memory
     KUBERNETES_MEMORY_LIMIT: 40Gi
     KUBERNETES_MEMORY_REQUEST: 40Gi
   needs:
-    - job: "Bsp-Image-Build-systemready-linux-distros-fedora: \
+    - job: "Bsp-Image-Build-systemready-linux-distros-rocky: \
       [arm64, fvp-rd-aspen, cfg1]"
       artifacts: true
       optional: true
