@@ -1,4 +1,4 @@
-From 22e4fc82c2e204a6677d6ef12800e6dac494c189 Mon Sep 17 00:00:00 2001
+From fec9ec042f07cc6125504d3011c4d381a29d217c Mon Sep 17 00:00:00 2001
 From: Ahmed Azeem <ahmed.azeem@arm.com>
 Date: Sat, 24 May 2025 15:31:36 +0100
 Subject: [PATCH] feat(rdaspen): Asm helpers RAS CPU
@@ -13,15 +13,15 @@ Signed-off-by: Ahmed Azeem <ahmed.azeem@arm.com>
  .../platform/rdaspen/platform.mk              |  1 +
  .../rdaspen/ras/include/rdaspen_ras.h         |  5 +++
  .../platform/rdaspen/ras/rdaspen_ras.c        |  5 +++
- .../rdaspen/ras/rdaspen_ras_helpers.S         | 41 +++++++++++++++++++
- 4 files changed, 52 insertions(+)
+ .../rdaspen/ras/rdaspen_ras_helpers.S         | 40 +++++++++++++++++++
+ 4 files changed, 51 insertions(+)
  create mode 100644 plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras_helpers.S
 
 diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
-index ef5de19fa..f8cf65d1b 100644
+index 299eff4a2..84ed0e645 100644
 --- a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
 +++ b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
-@@ -78,6 +78,7 @@ BL31_SOURCES	+=	${RDASPEN_CPU_SOURCES}	\
+@@ -79,6 +79,7 @@ BL31_SOURCES	+=	${RDASPEN_CPU_SOURCES}	\
  			${RDASPEN_BASE}/rdaspen_bl31_setup.c	\
  			${RDASPEN_BASE}/rdaspen_topology.c	\
  			${RDASPEN_BASE}/ras/rdaspen_ras.c	\
@@ -63,10 +63,10 @@ index c4bcdb9e6..a7e11d3f8 100644
  	return 0;
 diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras_helpers.S b/plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras_helpers.S
 new file mode 100644
-index 000000000..60719c25b
+index 000000000..58d969ea5
 --- /dev/null
 +++ b/plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras_helpers.S
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,40 @@
 +/*
 + * Copyright (c) 2025, ARM Limited and Contributors. All rights reserved.
 + *
@@ -86,8 +86,8 @@ index 000000000..60719c25b
 + * Clear the fault genration register to inject new error
 + */
 +func clear_cpu_pfg_ctrl_register
-+        msr     ERXPFGCTL_EL1, xzr
-+        ret
++	msr     ERXPFGCTL_EL1, xzr
++	ret
 +endfunc clear_cpu_pfg_ctrl_register
 +
 +/*
@@ -95,8 +95,8 @@ index 000000000..60719c25b
 + * Clear the fault generation countdown register
 + */
 +func clear_cpu_pfg_cdn_register
-+        msr     ERXPFGCDN_EL1, xzr
-+        ret
++	msr     ERXPFGCDN_EL1, xzr
++	ret
 +endfunc clear_cpu_pfg_cdn_register
 +
 +/*
@@ -107,7 +107,6 @@ index 000000000..60719c25b
 +	msr  ERXMISC0_EL1, xzr
 +	ret
 +endfunc clear_cpu_erx_misc0_register
-+
 -- 
-2.43.0
+2.34.1
 

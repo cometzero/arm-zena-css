@@ -8,8 +8,8 @@ inherit pv-tracker
 
 # cSpell:disable-next-line
 # renovate: name=fvp-rd-aspen/trusted-firmware-a url=https://review.trustedfirmware.org/TF-A/trusted-firmware-a branch=master
-SRCREV_tfa = "6251d6ed1ffa7080edc55fa75f525e19ecf5edbd"
-PV = "2.13.0+git${SRCPV}"
+SRCREV_tfa = "bacd68ff6d993d7a65791c8693de2e1e738bc4cf"
+PV = "2.14.0+git${SRCPV}"
 # cSpell:disable-next-line
 SRCBRANCH = "master"
 
@@ -31,52 +31,49 @@ FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 
 # cSpell:disable
 SRC_URI:append = " \
-    file://0001-feat-rdaspen-enable-measured-boot.patch \
-    file://0002-feat-pfdi-add-platform-fault-detection-interface-dri.patch \
-    file://0003-feat-pfdi-introduce-SMC-service-handlers-for-PFDI.patch \
-    file://0004-feat-pfdi-add-default-force-error-handler-and-pfdi-f.patch \
-    file://0005-feat-rdaspen-Integrate-Platform-Fault-Detection-Inte.patch \
-    file://0006-feat-pfdi-Add-support-to-get-OoR-PFDI-tests-results.patch \
-    file://0007-feat-pfdi-Run-OoR-PFDI-tests-on-primary-core.patch \
-    file://0008-feat-pfdi-Trigger-secondary-cores-PFDI-tests-from-pr.patch \
-    file://0009-feat-aspen-Prevent-secondary-core-boot-if-OoR-PFDI-t.patch \
-    file://0010-feat-rdaspen-ras-RAS-intr-handling-for-PC-CPU.patch \
-    file://0011-feat-rdaspen-Enable-generic-timer.patch \
-    file://0012-feat-rdaspen-Asm-helpers-RAS-CPU.patch \
-    file://0013-rdaspen-ras-sync-Add-AP-side-RAS-sync-and-clear.patch \
-    file://0014-feat-rdaspen-Add-SBIST-related-Definitions.patch \
-    file://0015-feat-rdaspen-Add-SBISTC-handling-for-PFDI-FORCE_ERRO.patch \
-    file://0016-feat-pfdi-Add-post_run-hook.patch \
-    file://0017-feat-pfdi_monitor-Introduce-SCMI-PFDI-Monitor.patch \
-    file://0018-feat-arm-allow-shared-RAM-size-to-be-configured-by-p.patch \
-    file://0019-feat-rdaspen-Enable-SCMI-PFDI-Monitor.patch \
-    file://0020-feat-rdaspen-Add-implementation-of-Transient-Fault-P.patch \
-    file://0021-fix-pfdi-Align-parameter-validation-with-latest-PFDI.patch \
-    file://0022-fix-rdaspen-Use-standard-format-for-psci-power-state.patch \
-    file://0023-feat-rdaspen-fdts-add-support-for-cpu-idle-states.patch \
-    file://0024-feat-pfdi-add-stub-implementation-of-firmware-check.patch \
-    file://0025-fix-pfdi-align-with-PFDI-beta-specification.patch \
-    file://0026-fdts-rdaspen-enable-DVFS-for-AP-cores.patch \
-    file://0027-fix-pfdi-Add-wait-for-secondaries-to-reach-AFF_STATE.patch \
-    file://0028-fix-rdaspen-Update-AP-SI-CL0-MHUv3-base-addr-handlin.patch \
-    file://0029-fdts-rdaspen-Fix-names-and-properties-for-DVFS-in-de.patch \
-    file://0030-fix-rdaspen-Use-the-correct-timer-frame.patch \
-    file://0031-fix-pfdi-Align-with-PFDI-beta-specification.patch \
-    file://0032-fix-rdaspen-Configure-PFDI-source-to-avoid-patching-.patch \
-    file://0033-feat-rdaspen-ras-add-buffer-in-device-tree-and-set-i.patch \
-    file://0034-feat-rdaspen-ras-generate-CPER-at-TF-A-EL3.patch \
-    file://0035-feat-rdaspen-ras-dump-the-CPER-buffer-contents.patch \
-    file://0036-feat-rdaspen-copy-fwu-metadata-to-bl33-dram.patch \
-    file://0037-fix-rdaspen-workaround-data-write-issue-with-mmu-cac.patch \
-    file://0038-refac-rdaspen-ras-remove-mhu-sync.patch \
-    file://0039-feat-rdaspen-add-support-for-AP-GIC-multiview.patch \
-    file://0040-feat-rdaspen-Add-AP-standalone-reset-support.patch \
-    file://0041-fix-psci-Fix-GIC-bring-up-order-for-graceful-reset.patch \
-    file://0042-fix-rdaspen-Initialize-BL31-runtime-console.patch \
-    file://0043-feat-rdaspen-add-SMMU-node-to-device-tree.patch \
-    file://0044-fix-rdaspen-ras-Mark-CPER-affinity-level-valid.patch \
-    file://0045-refac-rdaspen-remove-rse-comms-from-measured-boot.patch \
-    file://0046-fix-rdaspen-dts-make-cache-nodes-DT-spec-compliant.patch \
+    file://0001-feat-pfdi-add-platform-fault-detection-interface-dri.patch \
+    file://0002-feat-pfdi-introduce-SMC-service-handlers-for-PFDI.patch \
+    file://0003-feat-pfdi-add-default-force-error-handler-and-pfdi-f.patch \
+    file://0004-feat-rdaspen-Integrate-Platform-Fault-Detection-Inte.patch \
+    file://0005-feat-pfdi-Add-support-to-get-OoR-PFDI-tests-results.patch \
+    file://0006-feat-pfdi-Run-OoR-PFDI-tests-on-primary-core.patch \
+    file://0007-feat-pfdi-Trigger-secondary-cores-PFDI-tests-from-pr.patch \
+    file://0008-feat-aspen-Prevent-secondary-core-boot-if-OoR-PFDI-t.patch \
+    file://0009-feat-rdaspen-ras-RAS-intr-handling-for-PC-CPU.patch \
+    file://0010-feat-rdaspen-Enable-generic-timer.patch \
+    file://0011-feat-rdaspen-Asm-helpers-RAS-CPU.patch \
+    file://0012-rdaspen-ras-sync-Add-AP-side-RAS-sync-and-clear.patch \
+    file://0013-feat-rdaspen-Add-SBIST-related-Definitions.patch \
+    file://0014-feat-rdaspen-Add-SBISTC-handling-for-PFDI-FORCE_ERRO.patch \
+    file://0015-feat-pfdi-Add-post_run-hook.patch \
+    file://0016-feat-pfdi_monitor-Introduce-SCMI-PFDI-Monitor.patch \
+    file://0017-feat-arm-allow-shared-RAM-size-to-be-configured-by-p.patch \
+    file://0018-feat-rdaspen-Enable-SCMI-PFDI-Monitor.patch \
+    file://0019-feat-rdaspen-Add-implementation-of-Transient-Fault-P.patch \
+    file://0020-fix-pfdi-Align-parameter-validation-with-latest-PFDI.patch \
+    file://0021-fix-rdaspen-Use-standard-format-for-psci-power-state.patch \
+    file://0022-feat-rdaspen-fdts-add-support-for-cpu-idle-states.patch \
+    file://0023-feat-pfdi-add-stub-implementation-of-firmware-check.patch \
+    file://0024-fix-pfdi-align-with-PFDI-beta-specification.patch \
+    file://0025-fdts-rdaspen-enable-DVFS-for-AP-cores.patch \
+    file://0026-fix-pfdi-Add-wait-for-secondaries-to-reach-AFF_STATE.patch \
+    file://0027-fix-rdaspen-Update-AP-SI-CL0-MHUv3-base-addr-handlin.patch \
+    file://0028-fdts-rdaspen-Fix-names-and-properties-for-DVFS-in-de.patch \
+    file://0029-fix-rdaspen-Use-the-correct-timer-frame.patch \
+    file://0030-fix-pfdi-Align-with-PFDI-beta-specification.patch \
+    file://0031-fix-rdaspen-Configure-PFDI-source-to-avoid-patching-.patch \
+    file://0032-feat-rdaspen-ras-add-buffer-in-device-tree-and-set-i.patch \
+    file://0033-feat-rdaspen-ras-generate-CPER-at-TF-A-EL3.patch \
+    file://0034-feat-rdaspen-ras-dump-the-CPER-buffer-contents.patch \
+    file://0035-refac-rdaspen-ras-remove-mhu-sync.patch \
+    file://0036-feat-rdaspen-add-support-for-AP-GIC-multiview.patch \
+    file://0037-feat-rdaspen-Add-AP-standalone-reset-support.patch \
+    file://0038-fix-psci-Fix-GIC-bring-up-order-for-graceful-reset.patch \
+    file://0039-fix-rdaspen-Initialize-BL31-runtime-console.patch \
+    file://0040-feat-rdaspen-add-SMMU-node-to-device-tree.patch \
+    file://0041-fix-rdaspen-ras-Mark-CPER-affinity-level-valid.patch \
+    file://0042-refac-rdaspen-remove-rse-comms-from-measured-boot.patch \
+    file://0043-fix-rdaspen-dts-make-cache-nodes-DT-spec-compliant.patch \
 "
 # cSpell:enable
 

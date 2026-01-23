@@ -1,4 +1,4 @@
-From 44d868d221410cad5eefe7421db47b36cc07d9dd Mon Sep 17 00:00:00 2001
+From 62253f1ad765621666996c8e0937cfe1fcb5a2bb Mon Sep 17 00:00:00 2001
 From: Ziad Elhanafy <ziad.elhanafy@arm.com>
 Date: Wed, 3 Sep 2025 17:58:44 +0100
 Subject: [PATCH] fix(rdaspen): Update AP->SI CL0 MHUv3 base addr handling
@@ -210,18 +210,18 @@ index cc74e27d7..0ddb2acc9 100644
 +
  #endif /* MHU_H */
 diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
-index 802a4f847..376159f8d 100644
+index de3768cce..76b1a73eb 100644
 --- a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
 +++ b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
-@@ -47,6 +47,7 @@ RESET_TO_BL2				:=	1
- SVE_VECTOR_LEN				:=	128
- USE_GIC_DRIVER				:=	3
- USE_COHERENT_MEM			:=	0
-+PLAT_MHU 				:= 	MHUv3
+@@ -48,6 +48,7 @@ RESET_TO_BL2					:=	1
+ SVE_VECTOR_LEN					:=	128
+ USE_GIC_DRIVER					:=	3
+ USE_COHERENT_MEM				:=	0
++PLAT_MHU 					:= 	MHUv3
  
  # Enable the DSU driver and save DSU PMU registers on cluster off
  # and restore them on cluster on
-@@ -68,6 +69,9 @@ endif
+@@ -69,6 +70,9 @@ endif
  # ERRATA
  ERRATA_A720_AE_3699562			:=	1
  
@@ -231,7 +231,7 @@ index 802a4f847..376159f8d 100644
  PLAT_BL_COMMON_SOURCES	+=	${RDASPEN_BASE}/rdaspen_plat.c	\
  				${RDASPEN_BASE}/include/rdaspen_helpers.S
  
-@@ -87,7 +91,8 @@ BL31_SOURCES	+=	${RDASPEN_CPU_SOURCES}	\
+@@ -88,7 +92,8 @@ BL31_SOURCES	+=	${RDASPEN_CPU_SOURCES}	\
  			drivers/delay_timer/generic_delay_timer.c  \
  			lib/utils/mem_region.c	\
  			plat/arm/common/arm_nor_psci_mem_protect.c \
@@ -294,5 +294,5 @@ index a71b66a02..04e076dd6 100644
  }
  #endif
 -- 
-2.43.0
+2.34.1
 

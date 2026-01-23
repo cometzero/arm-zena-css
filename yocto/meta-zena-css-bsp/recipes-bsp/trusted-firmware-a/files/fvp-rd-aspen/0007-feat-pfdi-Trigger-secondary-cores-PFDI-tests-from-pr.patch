@@ -1,4 +1,4 @@
-From 5919c7aa873de0c71e3c64ad89b4da49cb525712 Mon Sep 17 00:00:00 2001
+From 3879cacd15840bb1687a73456e9ed4053acdfb5f Mon Sep 17 00:00:00 2001
 From: Ziad Elhanafy <ziad.elhanafy@arm.com>
 Date: Tue, 15 Apr 2025 15:26:34 +0100
 Subject: [PATCH] feat(pfdi): Trigger secondary cores PFDI tests from primary
@@ -11,23 +11,16 @@ they run the OoR PFDI tests before re-entering the off state.
 Upstream-Status: Pending
 Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
 ---
- bl31/aarch64/bl31_entrypoint.S |  6 ++-
+ bl31/aarch64/bl31_entrypoint.S |  4 ++
  drivers/arm/pfdi/pfdi_mod.c    | 72 +++++++++++++++++++++++++++++++++-
  include/plat/common/platform.h |  1 +
- 3 files changed, 76 insertions(+), 3 deletions(-)
+ 3 files changed, 75 insertions(+), 2 deletions(-)
 
 diff --git a/bl31/aarch64/bl31_entrypoint.S b/bl31/aarch64/bl31_entrypoint.S
-index c9d07ef7a..ad4518123 100644
+index d4564270c..57cc7be3f 100644
 --- a/bl31/aarch64/bl31_entrypoint.S
 +++ b/bl31/aarch64/bl31_entrypoint.S
-@@ -1,5 +1,5 @@
- /*
-- * Copyright (c) 2013-2021, ARM Limited and Contributors. All rights reserved.
-+ * Copyright (c) 2013-2025, ARM Limited and Contributors. All rights reserved.
-  *
-  * SPDX-License-Identifier: BSD-3-Clause
-  */
-@@ -154,6 +154,10 @@ func bl31_warm_entrypoint
+@@ -171,6 +171,10 @@ func bl31_warm_entrypoint
  
  	bl	bl31_warmboot
  
@@ -150,5 +143,5 @@ index 010068a86..aa88c9beb 100644
  #if MEASURED_BOOT
  int plat_mboot_measure_image(unsigned int image_id, image_info_t *image_data);
 -- 
-2.43.0
+2.34.1
 

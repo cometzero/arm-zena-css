@@ -1,4 +1,4 @@
-From 64ff354298ffe4eb7b5f5b13d4d27d064a5de137 Mon Sep 17 00:00:00 2001
+From 6f3f5412eaec711dc9bbb8bab07d00252b80681a Mon Sep 17 00:00:00 2001
 From: Akshay Godase <Akshay.Godase@arm.com>
 Date: Wed, 13 Aug 2025 14:52:49 +0530
 Subject: [PATCH] feat(rdaspen): Add implementation of Transient Fault
@@ -40,7 +40,7 @@ index fd20f7ccc..cc7c50bd0 100644
   * Timeout Constants for RAS Event Handling
   */
 diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras.c b/plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras.c
-index 15084efd2..1710db229 100644
+index 15084efd2..ecb01211b 100644
 --- a/plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras.c
 +++ b/plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras.c
 @@ -14,6 +14,50 @@
@@ -72,7 +72,7 @@ index 15084efd2..1710db229 100644
 +{
 +	return ((tfp_source >= TFP_ERROR_STRING_OFFSET) &&
 +			(tfp_source < (ARRAY_SIZE(tfp_error_strings)
-+		   				+ TFP_ERROR_STRING_OFFSET)));
++					+ TFP_ERROR_STRING_OFFSET)));
 +}
 +
 +static void rdaspen_check_tfp_error(uint64_t err_status)
@@ -115,5 +115,5 @@ index 15084efd2..1710db229 100644
  	uint64_t timeout = timeout_init_us(RAS_SYNC_TIMEOUT_US);
  
 -- 
-2.43.0
+2.34.1
 

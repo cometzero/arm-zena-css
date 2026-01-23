@@ -1,4 +1,4 @@
-From 292c7812d9cc4d8d7ad76c01e4b9434aabba0d84 Mon Sep 17 00:00:00 2001
+From 6f49ac44e7f55c0977793bd841a2017e9a547ceb Mon Sep 17 00:00:00 2001
 From: Archish Venkatesh <Archish.Venkatesh@arm.com>
 Date: Thu, 28 Aug 2025 12:25:12 +0530
 Subject: [PATCH] fix(rdaspen): Use standard format for psci power states
@@ -14,22 +14,22 @@ Signed-off-by: Archish Venkatesh <archish.venkatesh@arm.com>
  1 file changed, 2 deletions(-)
 
 diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
-index 093dae25f..802a4f847 100644
+index f94c8f23c..de3768cce 100644
 --- a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
 +++ b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
-@@ -18,12 +18,10 @@ endif
- 
- override ARM_FW_CONFIG_LOAD_ENABLE	:=	1
- override ARM_PLAT_MT			:=	1
--override ARM_RECOM_STATE_ID_ENC		:=	1
- override CSS_LOAD_SCP_IMAGES		:=	0
- override CTX_INCLUDE_AARCH32_REGS	:=	0
- override NEED_BL1			:=	0
- override NEED_BL2U			:=	0
--override PSCI_EXTENDED_STATE_ID		:=	1
+@@ -19,12 +19,10 @@ endif
+ override ARM_FW_CONFIG_LOAD_ENABLE		:=	1
+ override ARM_PLAT_MT				:=	1
+ override ARM_PLAT_PROVIDES_BL2_MEM_PARAMS	:=	1
+-override ARM_RECOM_STATE_ID_ENC			:=	1
+ override CSS_LOAD_SCP_IMAGES			:=	0
+ override CTX_INCLUDE_AARCH32_REGS		:=	0
+ override NEED_BL1				:=	0
+ override NEED_BL2U				:=	0
+-override PSCI_EXTENDED_STATE_ID			:=	1
  
  # SVE related flags
- override CTX_INCLUDE_FPREGS		:=	1
+ override CTX_INCLUDE_FPREGS			:=	1
 -- 
-2.43.0
+2.34.1
 

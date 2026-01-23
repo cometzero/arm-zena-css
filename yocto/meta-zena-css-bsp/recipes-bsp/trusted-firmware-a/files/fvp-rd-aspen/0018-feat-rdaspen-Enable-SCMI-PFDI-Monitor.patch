@@ -1,4 +1,4 @@
-From 59d386e70727b793c15156d5431904b946ddfe46 Mon Sep 17 00:00:00 2001
+From c39bbe1888b200afe40615135a914869cdd69555 Mon Sep 17 00:00:00 2001
 From: Ziad Elhanafy <ziad.elhanafy@arm.com>
 Date: Tue, 22 Apr 2025 10:43:07 +0100
 Subject: [PATCH] feat(rdaspen): Enable SCMI PFDI Monitor
@@ -78,7 +78,7 @@ index ff18b2fc6..1a6a5a246 100644
 +
  #endif  /* PLATFORM_DEF_H */
 diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
-index 2aaac04bd..093dae25f 100644
+index 5765ecd5e..f94c8f23c 100644
 --- a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
 +++ b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
 @@ -11,6 +11,11 @@ RDASPEN_CPU_SOURCES	:=	lib/cpus/aarch64/cortex_a720_ae.S
@@ -90,9 +90,9 @@ index 2aaac04bd..093dae25f 100644
 +				-Idrivers/arm/css/scmi/vendor
 +endif
 +
- override ARM_FW_CONFIG_LOAD_ENABLE	:=	1
- override ARM_PLAT_MT			:=	1
- override ARM_RECOM_STATE_ID_ENC		:=	1
+ override ARM_FW_CONFIG_LOAD_ENABLE		:=	1
+ override ARM_PLAT_MT				:=	1
+ override ARM_PLAT_PROVIDES_BL2_MEM_PARAMS	:=	1
 diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
 index d0d7ef71e..a71b66a02 100644
 --- a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
@@ -157,5 +157,5 @@ index d0d7ef71e..a71b66a02 100644
 +}
 +#endif
 -- 
-2.43.0
+2.34.1
 

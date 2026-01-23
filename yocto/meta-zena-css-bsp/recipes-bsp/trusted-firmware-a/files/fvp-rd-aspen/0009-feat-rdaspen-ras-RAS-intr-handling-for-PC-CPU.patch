@@ -1,4 +1,4 @@
-From 76849fca8692572dc58d799727731ab48ec1cab5 Mon Sep 17 00:00:00 2001
+From abc91f3343ff4b3c083588e363d88b47cd28a03a Mon Sep 17 00:00:00 2001
 From: Ahmed Azeem <ahmed.azeem@arm.com>
 Date: Wed, 7 May 2025 17:28:36 +0100
 Subject: [PATCH] feat(rdaspen/ras): RAS intr handling for PC CPU
@@ -27,7 +27,7 @@ Signed-off-by: Ahmed Tiba <ahmed.tiba@arm.com>
  create mode 100644 plat/arm/board/automotive_rd/platform/rdaspen/ras/rdaspen_ras.c
 
 diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
-index 7c384b32b..4b81184a2 100644
+index 7de1d7e46..6ba9f474c 100644
 --- a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
 +++ b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
 @@ -8,7 +8,8 @@
@@ -38,9 +38,9 @@ index 7c384b32b..4b81184a2 100644
 +PLAT_INCLUDES		+=	-I${RDASPEN_BASE}/include/ 	\
 +				-I${RDASPEN_BASE}/ras/include/
  
- override ARM_FW_CONFIG_LOAD_ENABLE	:=	1
- override ARM_PLAT_MT			:=	1
-@@ -49,6 +50,12 @@ USE_COHERENT_MEM			:=	0
+ override ARM_FW_CONFIG_LOAD_ENABLE		:=	1
+ override ARM_PLAT_MT				:=	1
+@@ -50,6 +51,12 @@ USE_COHERENT_MEM				:=	0
  USE_DSU_DRIVER				:=	1
  PRESERVE_DSU_PMU_REGS			:=	1
  
@@ -53,7 +53,7 @@ index 7c384b32b..4b81184a2 100644
  ifeq (${PFDI_SUPPORT}, 1)
  BL31_SOURCES		+=	${RDASPEN_BASE}/rdaspen_pfdi.c
  endif
-@@ -70,6 +77,7 @@ BL2_SOURCES	+=	${RDASPEN_CPU_SOURCES}	\
+@@ -71,6 +78,7 @@ BL2_SOURCES	+=	${RDASPEN_CPU_SOURCES}	\
  BL31_SOURCES	+=	${RDASPEN_CPU_SOURCES}	\
  			${RDASPEN_BASE}/rdaspen_bl31_setup.c	\
  			${RDASPEN_BASE}/rdaspen_topology.c	\
@@ -239,5 +239,5 @@ index 3e9be3a7a..789308cff 100644
  /*
   * A dummy implementation of the platform handler for Group0 secure interrupt.
 -- 
-2.43.0
+2.34.1
 

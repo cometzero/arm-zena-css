@@ -1,4 +1,4 @@
-From aaf7978f9e7b15fa5971d6f197c770b05659a89f Mon Sep 17 00:00:00 2001
+From e0a3150824363da372e09a74067dd80db76e76c2 Mon Sep 17 00:00:00 2001
 From: Athul P Satheesan <athul.ps@arm.com>
 Date: Fri, 16 Jan 2026 14:27:24 +0000
 Subject: [PATCH] feat(rdaspen): Add AP standalone reset support
@@ -15,29 +15,29 @@ Signed-off-by: Athul P Satheesan <athul.ps@arm.com>
  4 files changed, 28 insertions(+), 5 deletions(-)
 
 diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
-index f466b3216..830e96752 100644
+index e33ff67a1..9ab70d1b0 100644
 --- a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
 +++ b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
-@@ -358,4 +358,7 @@
- #define FWU_METADATA_BL33_ADDR		0x82000000UL
- #define FWU_METADATA_BL33_SIZE		0x1000U
+@@ -355,4 +355,7 @@
+ #define RDASPEN_SCMI_PFDI_MONITOR_SIZE_MAX		\
+ 	(RDASPEN_SCMI_PFDI_MONITOR_SIZE_PER_CHANNEL * PLAT_ARM_SCMI_PFDI_MONITOR_CHANNEL_COUNT)
  
 +#define PLAT_REBOOT_PRI     GIC_HIGHEST_SEC_PRIORITY
 +#define PLAT_EHF_DESC       EHF_PRI_DESC(PLAT_PRI_BITS, PLAT_REBOOT_PRI)
 +
  #endif  /* PLATFORM_DEF_H */
 diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
-index 08589e000..c294a55ef 100644
+index 99d32c4bf..56f43d43a 100644
 --- a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
 +++ b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
-@@ -20,6 +20,8 @@ override ARM_FW_CONFIG_LOAD_ENABLE	:=	1
- override ARM_PLAT_MT			:=	1
- override CSS_LOAD_SCP_IMAGES		:=	0
- override CTX_INCLUDE_AARCH32_REGS	:=	0
-+override CSS_SYSTEM_GRACEFUL_RESET      :=      1
-+override EL3_EXCEPTION_HANDLING         :=      1
- override NEED_BL1			:=	0
- override NEED_BL2U			:=	0
+@@ -21,6 +21,8 @@ override ARM_PLAT_MT				:=	1
+ override ARM_PLAT_PROVIDES_BL2_MEM_PARAMS	:=	1
+ override CSS_LOAD_SCP_IMAGES			:=	0
+ override CTX_INCLUDE_AARCH32_REGS		:=	0
++override CSS_SYSTEM_GRACEFUL_RESET		:=      1
++override EL3_EXCEPTION_HANDLING			:=      1
+ override NEED_BL1				:=	0
+ override NEED_BL2U				:=	0
  
 diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
 index 42c45c81b..37b0eff9a 100644
@@ -125,5 +125,5 @@ index 3397e7cb2..fe8d92776 100644
  	},
  	{
 -- 
-2.43.0
+2.34.1
 
