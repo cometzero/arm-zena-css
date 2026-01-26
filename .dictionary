@@ -243,6 +243,7 @@ setenv
 setuptools
 shellcheck
 shutil
+smmu
 socs
 sourceparams
 sphinxcontrib
