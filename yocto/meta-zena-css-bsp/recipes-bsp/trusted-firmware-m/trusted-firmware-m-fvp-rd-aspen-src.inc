@@ -120,6 +120,7 @@ SRC_URI:append = " \
     file://0059-rse-css-aspen-Override-platform-specific-AES-KW-key.patch \
     file://0060-rse-css-aspen-Enable-MCUBoot-image-encryption-feature.patch \
     file://0061-rse-css-aspen-Add-terminal-ATU-ID.patch \
+    file://0062-rse-css-aspen-Add-ATU-mapping-for-SMCF-support.patch \
 "
 
 # cSpell:enable
