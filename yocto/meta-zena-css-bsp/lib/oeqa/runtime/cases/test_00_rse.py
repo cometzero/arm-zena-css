@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2023-2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2023-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -68,7 +68,7 @@ class RseTest(OERuntimeTestCase):
                            r'MeasuredBoot: Extending measurement '
                            r'for sw_type: BL2',
                            timeout=60)
-        if self.td.get('RD_ASPEN_VARIANT', 'cfg1') == "cfg2":
+        if self.td.get('RD_ASPEN_VARIANT', 'cfg2') != "cfg1":
             self.target.expect(self.rse_console,
                                r'MeasuredBoot: Extending measurement '
                                r'for sw_type: SI_CL1',

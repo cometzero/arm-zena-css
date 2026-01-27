@@ -1,10 +1,10 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2024-2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2024-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
 
-from oeqa.core.decorator.data import skipIfNotInDataVar
+from oeqa.core.decorator.data import skipIfDataVar
 from oeqa.core.decorator.depends import OETestDepends
 from oeqa.runtime.case import OERuntimeTestCase
 
@@ -31,8 +31,8 @@ class AspenBootTest(OERuntimeTestCase):
                            r'\[FWK\] Module initialization complete!',
                            timeout=120)
 
-    @skipIfNotInDataVar('RD_ASPEN_VARIANT', 'cfg2',
-                        'requires RD_ASPEN_VARIANT=cfg2 (CL1 present)')
+    @skipIfDataVar('RD_ASPEN_VARIANT', 'cfg1',
+                   'requires RD_ASPEN_VARIANT=cfg2 (CL1 present)')
     @OETestDepends(['test_00_aspen_boot.AspenBootTest.test_scp'])
     def test_safety_island_cl1(self):
         self.target.expect("safety_island_c1",
