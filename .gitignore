@@ -7,5 +7,8 @@ __pycache__
 *.pyc
 /public
 /documentation/build/
+/documentation/test_automation/autoapi/
 *.log
 /.cspell-external
+*.egg-info/
+/test_automation/logs/

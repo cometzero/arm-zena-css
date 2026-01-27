@@ -13,6 +13,7 @@ apitest
 ARMMMCI
 armv
 Asciinema
+autoapi
 autoboot
 automount
 baremetal
@@ -229,6 +230,7 @@ PSCI
 pseudodb
 pswd
 ptable
+PUBKEY
 PWRSEQ
 pyasn
 pyelftools
@@ -243,6 +245,7 @@ RDEPENDS
 realpath
 RECIPEINFO
 regs
+releasenotes
 remoteproc
 requireinclude
 requirenotfound
