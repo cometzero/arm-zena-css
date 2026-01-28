@@ -51,9 +51,6 @@ choice
 config USE_CASE_DEMOS
     bool "Arm Automotive Solutions Demo"
 
-config USE_CASE_PC_CPU_RAS
-    bool "Primary Compute CPUs RAS Validation"
-
 config USE_CASE_SR_DT_FIRMWARE
     bool "Arm SystemReady Devicetree Firmware Build"
 
@@ -111,7 +108,6 @@ config KAS_INCLUDE_ARCHITECTURE
     string
     default "yocto/kas/arm-systemready-firmware.yml" if USE_CASE_SR_DT_FIRMWARE
     default "yocto/kas/arm-systemready-devicetree-acs.yml" if USE_CASE_SR_DT_ACS
-    default "yocto/kas/tftf-fvp-rd-aspen.yml" if USE_CASE_PC_CPU_RAS
     default "yocto/kas/arm-systemready-linux-distros-debian.yml" if USE_CASE_LINUX_DISTRO_DEBIAN
     default "yocto/kas/arm-systemready-linux-distros-opensuse.yml" if USE_CASE_LINUX_DISTRO_OPENSUSE
     default "yocto/kas/arm-systemready-linux-distros-fedora.yml" if USE_CASE_LINUX_DISTRO_FEDORA
