@@ -42,7 +42,7 @@ SRC_URI += "${@bb.utils.contains('RD_ASPEN_VARIANT', 'cfg1', \
 # cSpell:enable
 
 # cfg1 and cfg2 have different configurations in FWU.
-EXTRA_OEMAKE:append = "${@oe.utils.conditional('RD_ASPEN_VARIANT', 'cfg1', '', ' RD_ASPEN_VARIANT=${RD_ASPEN_VARIANT}', d)}"
+EXTRA_OEMAKE:append = "${@oe.utils.conditional('RD_ASPEN_VARIANT', 'cfg1', '', ' RD_ASPEN_VARIANT=cfg2', d)}"
 
 UEFI_SECURE_BOOT ?= "0"
 
