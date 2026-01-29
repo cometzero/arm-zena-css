@@ -29,7 +29,7 @@ OEQA tests in the BSP
 The Processing Elements and Components tested by the framework are detailed
 below.
 The testing scripts can be found in
-:repo:`yocto/meta-arm-bsp-extras/lib/oeqa/runtime/cases` and
+:repo:`yocto/meta-zena-css-bsp/lib/oeqa/runtime/cases` and
 :meta-arm-repo:`meta-arm/lib/oeqa/runtime/cases/`.
 
  * ``test_00_aspen_boot``
@@ -164,7 +164,7 @@ systemd service status of `pfdi-app`, the execution of the PFDI application, and
 the validation of the PFDI command-line interface (CLI).
 
 The script that implements the test is
-:repo:`yocto/meta-arm-auto-solutions/lib/oeqa/runtime/cases/test_10_pfdi.py`.
+:sw-ref-stack-repo:`yocto/meta-arm-auto-solutions/lib/oeqa/runtime/cases/test_10_pfdi.py`.
 
 The following tests are executed to validate PFDI
 
@@ -217,7 +217,7 @@ Safety Diagnostics tests
 ========================
 
 These tests consist of safety island tests that can be found in
-:repo:`yocto/meta-arm-bsp-extras/lib/oeqa/runtime/cases/
+:repo:`yocto/meta-zena-css-bsp/lib/oeqa/runtime/cases/
 test_10_safetydiagnostics_ssu_fmu.py`.
 
 * ``test_10_safetydiagnostics_ssu_fmu``
@@ -236,7 +236,7 @@ Primary Compute CPUs RAS tests
 
 These tests consist of :ref:`rd-aspen_ras_error_processing` tests that can be
 found in
-:repo:`yocto/meta-arm-bsp-extras/lib/oeqa/runtime/cases/test_00_tftf.py`.
+:repo:`yocto/meta-zena-css-bsp/lib/oeqa/runtime/cases/test_00_tftf.py`.
 
 The validation for RAS are :link_subs:`rd-aspen:tf-a-tests-doc` based, and
 a special build configuration is used where :link_subs:`rd-aspen:u-boot`
@@ -254,7 +254,7 @@ Safety Island Cluster 1
 ========================
 
 This test validates Safety Island Cluster 1 and is implemented in
-:repo:`yocto/meta-arm-auto-solutions/lib/oeqa/runtime/cases/test_10_safety_island.py`.
+:sw-ref-stack-repo:`yocto/meta-arm-auto-solutions/lib/oeqa/runtime/cases/test_10_safety_island.py`.
 
 * ``test_10_safety_island``
    * ``test_cluster1``
@@ -274,7 +274,7 @@ improvements in cryptographic operations. On the FVP, the Arm Cryptographic Exte
 is simulated with a cryptography plugin.
 
 The script that implements the test is
-:repo:`yocto/meta-arm-auto-solutions/lib/oeqa/runtime/cases/test_50_cryptographic_extension.py`.
+:sw-ref-stack-repo:`yocto/meta-arm-auto-solutions/lib/oeqa/runtime/cases/test_50_cryptographic_extension.py`.
 
 * ``test_50_cryptographic_extension``
    * ``test_cryptographic_extension_performance``
@@ -324,7 +324,7 @@ platform. It includes tests for usage, entry and exit latency, residency, and
 transitions between different CPU idle states and CPU idle governors.
 
 The script that implements the test is
-:repo:`yocto/meta-arm-auto-solutions/lib/oeqa/runtime/cases/test_60_cpuidle_cstates.py`.
+:sw-ref-stack-repo:`yocto/meta-arm-auto-solutions/lib/oeqa/runtime/cases/test_60_cpuidle_cstates.py`.
 
 The following tests validate CPU idle functionality:
 
@@ -385,7 +385,7 @@ frequency policies, governors, frequency ranges, and the SCMI-based scaling
 driver functionality.
 
 The script that implements the test is
-:repo:`yocto/meta-arm-auto-solutions/lib/oeqa/runtime/cases/test_60_cpu_frequency.py`.
+:sw-ref-stack-repo:`yocto/meta-arm-auto-solutions/lib/oeqa/runtime/cases/test_60_cpu_frequency.py`.
 
 The following tests validate CPU frequency scaling functionality:
 
@@ -462,14 +462,14 @@ Integration tests validating Xen
 ================================
 
 These tests consist of Xen integration tests that can be found in
-:repo:`yocto/meta-arm-auto-solutions/lib/oeqa/runtime/cases/test_40_virtualization.py`.
+:sw-ref-stack-repo:`yocto/meta-arm-auto-solutions/lib/oeqa/runtime/cases/test_40_virtualization.py`.
 
 * DomU lifecycle management
     Test verifies DomU Lifecycle management, including status checking,
     destroy and restart.
     It uses ``ptest-runner`` to execute ``01-xendomains.bats``
     Bash Automated Test System (BATS) tests in
-    :repo:`yocto/meta-arm-auto-solutions/recipes-test/xen/files/tests/01-xendomains.bats`
+    :sw-ref-stack-repo:`yocto/meta-arm-auto-solutions/recipes-test/xen/files/tests/01-xendomains.bats`
 
 * FVP Guest Devices
     * ``networking``
@@ -491,7 +491,7 @@ Mission Based Power Profile (MBPP) demonstration tests
 These tests validate the Mission Based Power Profile (MBPP) demonstration script.
 
 The script that implements the test is
-:repo:`yocto/meta-arm-auto-solutions/lib/oeqa/runtime/cases/test_70_mission_based_profiles.py`.
+:sw-ref-stack-repo:`yocto/meta-arm-auto-solutions/lib/oeqa/runtime/cases/test_70_mission_based_profiles.py`.
 
 * ``test_01_script_exists_and_is_executable``
    Verifies that the ``mbpp.sh`` script exists in the ``/root`` directory and has

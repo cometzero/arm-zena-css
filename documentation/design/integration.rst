@@ -11,13 +11,13 @@ Integration
 The Yocto Project version used by the Reference Software Stack
 is |yocto version|.
 
-*******************************
-meta-arm-bsp-extras Yocto layer
-*******************************
+*****************************
+meta-zena-css-bsp Yocto layer
+*****************************
 
-The ``meta-arm-bsp-extras`` layer primarily depends on the ``meta-arm`` layer
+The ``meta-zena-css-bsp`` layer primarily depends on the ``meta-arm`` layer
 which implements the ``fvp-rd-aspen`` bitbake ``MACHINE`` definition to enable
-the Arm Automotive Solutions to run on the Arm Reference Design RD-Aspen FVP
+the Arm Zena CSS to run on the Arm Reference Design RD-Aspen FVP
 (FVP_RD_Aspen).
 
 Yocto build configuration

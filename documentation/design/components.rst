@@ -104,7 +104,7 @@ In CSS-Aspen, SCP-firmware is responsible for:
  * System Control and Management Interface (SCMI, platform-side)
 
 The ``rd-aspen`` platform is currently implemented as downstream patches at
-:repo:`yocto/meta-arm-bsp-extras/recipes-bsp/scp-firmware/files/fvp-rd-aspen`.
+:repo:`yocto/meta-zena-css-bsp/recipes-bsp/scp-firmware/files/fvp-rd-aspen`.
 
 GIC Multiple Views
 ~~~~~~~~~~~~~~~~~~
@@ -245,7 +245,7 @@ Downstream changes - RD-Aspen
 -----------------------------
 
 The RD-Aspen platform is currently implemented in TF-A as downstream patches at
-:repo:`yocto/meta-arm-bsp-extras/recipes-bsp/trusted-firmware-a/files/fvp-rd-aspen`.
+:repo:`yocto/meta-zena-css-bsp/recipes-bsp/trusted-firmware-a/files/fvp-rd-aspen`.
 
 * Implement the RD-Aspen platform port.
 * Add device tree for RD-Aspen.
@@ -265,7 +265,7 @@ Downstream changes - RD-Aspen
 
 The RD-Aspen platform is currently implemented in TF-A-Tests as downstream
 patches at
-:repo:`yocto/meta-arm-bsp-extras/recipes-bsp/trusted-firmware-a/files/fvp-rd-aspen/tests`.
+:repo:`yocto/meta-zena-css-bsp/recipes-bsp/trusted-firmware-a/files/fvp-rd-aspen/tests`.
 
 * Implement the RD-Aspen platform port.
 * Introduce platform tests for CPU RAS.
@@ -287,7 +287,7 @@ Downstream Changes - RD-Aspen
 -----------------------------
 
 Patch files can be found at
-:repo:`yocto/meta-arm-bsp-extras/recipes-security/optee/files/fvp-rd-aspen/`
+:repo:`yocto/meta-zena-css-bsp/recipes-security/optee/files/fvp-rd-aspen/`
 to:
 
 * Implement the RD-Aspen platform port.
@@ -314,7 +314,7 @@ Downstream Changes - RD-Aspen
 -----------------------------
 
 Patch files can be found at
-:repo:`yocto/meta-arm-bsp-extras/recipes-security/trusted-services/files/fvp-rd-aspen/`
+:repo:`yocto/meta-zena-css-bsp/recipes-security/trusted-services/files/fvp-rd-aspen/`
 to:
 
 * Implement the RD-Aspen platform port.
@@ -334,7 +334,7 @@ Linux kernel at runtime, minimizing the need for platform-specific configuration
 
 The implementation is based on the VExpress64 board family. Downstream patch
 files can be found at
-:repo:`yocto/meta-arm-bsp-extras/recipes-bsp/u-boot/files/fvp-rd-aspen/`.
+:repo:`yocto/meta-zena-css-bsp/recipes-bsp/u-boot/files/fvp-rd-aspen/`.
 
 .. _rd-aspen_design_components_u-boot_downstream_changes:
 
@@ -342,7 +342,7 @@ Downstream changes - RD-Aspen
 -----------------------------
 
 The ``rd-aspen`` platform is currently implemented in U-Boot as downstream patches at
-:repo:`yocto/meta-arm-bsp-extras/recipes-bsp/u-boot/files/fvp-rd-aspen`.
+:repo:`yocto/meta-zena-css-bsp/recipes-bsp/u-boot/files/fvp-rd-aspen`.
 
 * Migrate ``sev`` and ``wfe`` definitions to common Arm headers.
 * Armv8 Generic Timer to use event stream for ``udelay``.

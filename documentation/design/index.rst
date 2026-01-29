@@ -31,4 +31,3 @@ Solution design
    rse_image_encryption
    systemready_devicetree
    validation
-   test_automation
