@@ -23,10 +23,43 @@ the supported use cases.
 Build host environment setup
 ****************************
 
-Please see
-:ref:`Build Host Environment <user_guide/build_host_environment:Build Host Environment Setup>`
-for details on how to set up the build host environment.
+System requirements
+===================
 
+  * x86_64 or aarch64 host to build the stack and execute the FVP
+  * Ubuntu Desktop or Server 22.04 Linux distribution
+  * At least 500GiB of free disk for the download and builds
+  * At least 32GiB of RAM memory
+  * At least 12GiB of swap memory
+
+.. note::
+  You can copy all command examples on this page from the HTML document format by clicking the copy button.
+  In the PDF document format, be aware that special characters are added when lines get wrapped.
+
+Install dependencies
+====================
+
+  * Follow the Yocto Project documentation on
+    :link_subs:`common:how-to-install-pkg` required for the build host. The
+    packages needed to build the Yocto Project documentation manuals are not
+    required.
+
+  * Install the kas tool and its optional dependency (to use the "menu" plugin):
+
+    .. code-block:: text
+      :substitutions:
+
+      sudo -H pip3 install -U pip && sudo -H pip3 install --upgrade kas==|kas version| && sudo apt install python3-newt python3-kconfiglib
+
+    For more details on kas installation, see
+
+    :link_subs:`common:kas-dep-installation`.
+
+  * Install tmux and telnet (required for the ``runfvp`` tool):
+
+    .. code-block:: text
+
+      sudo apt install tmux telnet
 
 ********
 Download
@@ -34,7 +67,7 @@ Download
 
 .. note::
   Performing the builds and FVP execution in **a tmux session is mandatory** for
-  Arm Automotive Solutions because the ``runfvp`` tool that invokes the FVP expects
+  Arm Zena CSS because the ``runfvp`` tool that invokes the FVP expects
   the presence of a tmux session to attach its spawned tmux windows for console
   access to the processing elements.
 
@@ -57,7 +90,7 @@ To reconnect to an existing tmux session:
 
   tmux attach -t arm-auto-solutions
 
-Download the Arm Automotive Solutions repository using Git and checkout a
+Download the Arm Zena CSS repository using Git and checkout a
 release, via:
 
 .. code-block:: text
@@ -65,7 +98,8 @@ release, via:
 
   mkdir -p ~/arm-auto-solutions
   cd ~/arm-auto-solutions
-  git clone |arm auto solutions remote| --branch |arm auto solutions version|
+  git clone |arm zena css remote| --branch |arm zena css version|
+  kas checkout arm-zena-css/yocto/kas/repos.yml
 
 *************************
 Reproducing the use cases
@@ -149,7 +183,7 @@ Run the following to open the configuration menu:
 
 .. code-block:: console
 
-  kas menu sw-ref-stack/Kconfig
+  kas menu arm-zena-css/Kconfig
 
 To build and run any image for an Arm FVP the user has to accept its
 :link_subs:`common:eula` by selecting the corresponding configuration
@@ -163,9 +197,9 @@ is ``RD-Aspen CFG1``. The user can change this to ``RD-Aspen CFG2`` by selecting
 
 .. figure:: ../images/aspen-baremetal-menu.*
    :align: center
-   :alt: Arm Auto Solutions Build Configuration Menu
+   :alt: Arm Zena CSS Build Configuration Menu
 
-   Arm Auto Solutions Build Configuration Menu
+   Arm Zena CSS Build Configuration Menu
 
 |
 
@@ -295,7 +329,7 @@ To run the configuration menu:
 
 .. code-block:: console
 
-  kas menu sw-ref-stack/Kconfig
+  kas menu arm-zena-css/Kconfig
 
 To build a Baremetal Architecture image:
 
@@ -311,7 +345,7 @@ To run the configuration menu:
 
 .. code-block:: console
 
-  kas menu sw-ref-stack/Kconfig
+  kas menu arm-zena-css/Kconfig
 
 To build a Virtualization Architecture image:
 
@@ -856,7 +890,7 @@ Run the configuration menu:
 
 .. code-block:: console
 
-  kas menu sw-ref-stack/Kconfig
+  kas menu arm-zena-css/Kconfig
 
 1. Select ``Platform Variant`` > ``RD-Aspen CFG1`` or ``RD-Aspen CFG2``
 2. Select ``Use Case`` > ``Arm Automotive Solutions Demo``.
@@ -1098,7 +1132,7 @@ Run the configuration menu:
 
 .. code-block:: text
 
-  kas menu sw-ref-stack/Kconfig
+  kas menu arm-zena-css/Kconfig
 
 1. Select ``Platform Variant`` > ``RD-Aspen CFG1`` or ``RD-Aspen CFG2``
 2. Select ``Use Case`` > ``Arm Automotive Solutions Demo``
@@ -1309,7 +1343,7 @@ Run the configuration menu:
 
 .. code-block:: text
 
-  kas menu sw-ref-stack/Kconfig
+  kas menu arm-zena-css/Kconfig
 
 1. Select ``Platform Variant`` > ``RD-Aspen CFG1`` or ``RD-Aspen CFG2``
 2. Select ``Use Case`` > ``Arm Automotive Solutions Demo``
@@ -1430,7 +1464,7 @@ automated :ref:`validation <rd_aspen_crypto_extension_demo_test_validation>`.
 Mission-based power profile demo
 ================================
 
-Mission-based power profile script (:repo:`yocto/meta-arm-auto-solutions/recipes-demos/mbpp/files/mbpp.sh`)
+Mission-based power profile script (:sw-ref-stack-repo:`yocto/meta-arm-auto-solutions/recipes-demos/mbpp/files/mbpp.sh`)
 is used to demonstrate system power and performance settings with different driving modes.
 
 The following table describes governor and cluster selection with different
@@ -1472,7 +1506,7 @@ Run the following command to open the configuration menu:
 
 .. code-block:: console
 
-  kas menu sw-ref-stack/Kconfig
+  kas menu arm-zena-css/Kconfig
 
 .. figure:: ../images/aspen-mission-based-power-profile-demo.*
    :align: center
@@ -1671,7 +1705,7 @@ To run the configuration menu:
 
 .. code-block:: console
 
-  kas menu sw-ref-stack/Kconfig
+  kas menu arm-zena-css/Kconfig
 
 To build a Virtualization Architecture image:
 
@@ -1792,7 +1826,7 @@ To run the configuration menu:
 
 .. code-block:: console
 
-  kas menu sw-ref-stack/Kconfig
+  kas menu arm-zena-css/Kconfig
 
 To build the Arm SystemReady Devicetree Linux distros installation tests:
 
@@ -1804,9 +1838,9 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
 
 .. figure:: ../images/build_config_sr_distro_debian_unattended.*
    :align: center
-   :alt: Arm Auto Solutions Build Configuration Menu - Debian Linux Distro Installation
+   :alt: Arm Zena CSS Build Configuration Menu - Debian Linux Distro Installation
 
-   Arm Auto Solutions Build Configuration Menu - Debian Linux Distro Installation
+   Arm Zena CSS Build Configuration Menu - Debian Linux Distro Installation
 
 |
 
@@ -1877,7 +1911,7 @@ To run the configuration menu:
 
 .. code-block:: console
 
-  kas menu sw-ref-stack/Kconfig
+  kas menu arm-zena-css/Kconfig
 
 To build the Arm SystemReady Devicetree Linux distros installation tests:
 
@@ -1887,9 +1921,9 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
 
 .. figure:: ../images/build_config_sr_distro_debian_manual.*
    :align: center
-   :alt: Arm Auto Solutions Build Configuration Menu - Debian Linux Distro Installation
+   :alt: Arm Zena CSS Build Configuration Menu - Debian Linux Distro Installation
 
-   Arm Auto Solutions Build Configuration Menu - Debian Linux Distro Installation
+   Arm Zena CSS Build Configuration Menu - Debian Linux Distro Installation
 
 |
 
@@ -1961,7 +1995,7 @@ To run the configuration menu:
 
 .. code-block:: console
 
-  kas menu sw-ref-stack/Kconfig
+  kas menu arm-zena-css/Kconfig
 
 To build the Arm SystemReady Devicetree Linux distros installation tests:
 
@@ -1972,9 +2006,9 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
 
 .. figure:: ../images/build_config_sr_distro_opensuse_unattended.*
    :align: center
-   :alt: Arm Auto Solutions Build Configuration Menu - openSUSE Linux Distro Installation
+   :alt: Arm Zena CSS Build Configuration Menu - openSUSE Linux Distro Installation
 
-   Arm Auto Solutions Build Configuration Menu - openSUSE Linux Distro Installation
+   Arm Zena CSS Build Configuration Menu - openSUSE Linux Distro Installation
 
 |
 
@@ -2050,7 +2084,7 @@ To run the configuration menu:
 
 .. code-block:: console
 
-  kas menu sw-ref-stack/Kconfig
+  kas menu arm-zena-css/Kconfig
 
 To build the Arm SystemReady Devicetree Linux distros installation tests:
 
@@ -2062,9 +2096,9 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
 
 .. figure:: ../images/build_config_sr_distro_opensuse_manual.*
    :align: center
-   :alt: Arm Auto Solutions Build Configuration Menu - openSUSE Linux Distro Installation
+   :alt: Arm Zena CSS Build Configuration Menu - openSUSE Linux Distro Installation
 
-   Arm Auto Solutions Build Configuration Menu - openSUSE Linux Distro Installation
+   Arm Zena CSS Build Configuration Menu - openSUSE Linux Distro Installation
 
 |
 
@@ -2197,7 +2231,7 @@ To run the configuration menu:
 
 .. code-block:: console
 
-  kas menu sw-ref-stack/Kconfig
+  kas menu arm-zena-css/Kconfig
 
 To build the Arm SystemReady Devicetree Linux distros installation tests:
 
@@ -2208,9 +2242,9 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
 
 .. figure:: ../images/build_config_sr_distro_fedora_unattended.*
    :align: center
-   :alt: Arm Auto Solutions Build Configuration Menu - Fedora Linux Distro Installation
+   :alt: Arm Zena CSS Build Configuration Menu - Fedora Linux Distro Installation
 
-   Arm Auto Solutions Build Configuration Menu - Fedora Linux Distro Installation
+   Arm Zena CSS Build Configuration Menu - Fedora Linux Distro Installation
 
 |
 
@@ -2279,7 +2313,7 @@ To run the configuration menu:
 
 .. code-block:: console
 
-  kas menu sw-ref-stack/Kconfig
+  kas menu arm-zena-css/Kconfig
 
 To build the Arm SystemReady Devicetree Linux distros installation tests:
 
@@ -2291,9 +2325,9 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
 
 .. figure:: ../images/build_config_sr_distro_fedora_manual.*
    :align: center
-   :alt: Arm Auto Solutions Build Configuration Menu - Fedora Linux Distro Installation
+   :alt: Arm Zena CSS Build Configuration Menu - Fedora Linux Distro Installation
 
-   Arm Auto Solutions Build Configuration Menu - Fedora Linux Distro Installation
+   Arm Zena CSS Build Configuration Menu - Fedora Linux Distro Installation
 
 |
 
@@ -2483,9 +2517,9 @@ See :ref:`rd-aspen_design_systemready_devicetree` for more details.
 
 .. figure:: ../images/build_config_sr_devicetree.*
    :align: center
-   :alt: Arm Auto Solutions Build Configuration Menu - Arm SystemReady Devicetree Firmware Build
+   :alt: Arm Zena CSS Build Configuration Menu - Arm SystemReady Devicetree Firmware Build
 
-   Arm Auto Solutions Build Configuration Menu - Arm SystemReady Devicetree Firmware Build
+   Arm Zena CSS Build Configuration Menu - Arm SystemReady Devicetree Firmware Build
 
 |
 
@@ -2496,7 +2530,7 @@ To run the configuration menu:
 
 .. code-block:: console
 
-  kas menu sw-ref-stack/Kconfig
+  kas menu arm-zena-css/Kconfig
 
 To build the Arm SystemReady Devicetree firmware image:
 
@@ -2542,7 +2576,7 @@ To run the configuration menu:
 
 .. code-block:: console
 
-  kas menu sw-ref-stack/Kconfig
+  kas menu arm-zena-css/Kconfig
 
 To build and run the Arm SystemReady Devicetree ACS tests:
 
@@ -2651,13 +2685,13 @@ Baremetal Architecture
 
 .. code-block:: console
 
-  kas menu sw-ref-stack/Kconfig
+  kas menu arm-zena-css/Kconfig
 
 .. figure:: ../images/aspen-baremetal-menu-automated-validation.*
    :align: center
-   :alt: Arm Auto Solutions Run Automated Validation Menu
+   :alt: Arm Zena CSS Run Automated Validation Menu
 
-   Arm Auto Solutions Run Automated Validation Menu
+   Arm Zena CSS Run Automated Validation Menu
 
 |
 
@@ -2745,13 +2779,13 @@ Run the following to open the configuration menu:
 
 .. code-block:: console
 
-  kas menu sw-ref-stack/Kconfig
+  kas menu arm-zena-css/Kconfig
 
 .. figure:: ../images/aspen-virtualization-menu-automated-validation.*
    :align: center
-   :alt: Arm Auto Solutions Run Automated Validation Menu
+   :alt: Arm Zena CSS Run Automated Validation Menu
 
-   Arm Auto Solutions Run Automated Validation Menu
+   Arm Zena CSS Run Automated Validation Menu
 
 |
 
@@ -2806,7 +2840,7 @@ To run the configuration menu:
 
 .. code-block:: text
 
-  kas menu sw-ref-stack/Kconfig
+  kas menu arm-zena-css/Kconfig
 
 To build a Baremetal Architecture image:
 

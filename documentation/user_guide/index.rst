@@ -4,19 +4,24 @@
  #
  # SPDX-License-Identifier: MIT
 
+.. _user_guide_index:
+
 ##########
 User guide
 ##########
 
-Each platform in this document contains its own detailed user guide.
+This user guide covers Arm Zena CSS (RD-Aspen).
 
-For Zena CSS (RD-Aspen) see :ref:`Zena CSS (RD-Aspen) user guide <rd-aspen/user_guide/index:User Guide>`.
+The build host environment requirements and dependency installation are described below.
 
-All platforms require the same build host environment, including system
-requirements and how to install dependencies, which is described
-below.
+.. toctree::
+   :maxdepth: 1
+   :caption: Contents
+
+   reproduce
+
 
 .. toctree::
    :maxdepth: 1
 
-   build_host_environment
+   customize
