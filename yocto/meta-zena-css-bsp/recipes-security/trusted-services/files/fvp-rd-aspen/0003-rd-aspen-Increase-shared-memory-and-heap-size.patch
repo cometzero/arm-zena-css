@@ -1,4 +1,4 @@
-From 922eef342f5e6fb6288e0b3a29cc2514a6c9d981 Mon Sep 17 00:00:00 2001
+From 28bf913b47b611a9b1cdeb4d5fe892e3a4e45ff7 Mon Sep 17 00:00:00 2001
 From: Debbie Horsfall <debbie.horsfall@arm.com>
 Date: Tue, 19 Aug 2025 13:42:22 +0100
 Subject: [PATCH] rd-aspen: Increase shared memory and heap size
@@ -18,7 +18,7 @@ Signed-off-by: Debbie Horsfall <debbie.horsfall@arm.com>
  2 files changed, 4 insertions(+), 4 deletions(-)
 
 diff --git a/deployments/se-proxy/config/rdaspen-opteesp/CMakeLists.txt b/deployments/se-proxy/config/rdaspen-opteesp/CMakeLists.txt
-index e2f81b910..c43c4114e 100644
+index 62b1c6da..f4635629 100644
 --- a/deployments/se-proxy/config/rdaspen-opteesp/CMakeLists.txt
 +++ b/deployments/se-proxy/config/rdaspen-opteesp/CMakeLists.txt
 @@ -28,8 +28,8 @@ set(TRACE_PREFIX "SEPROXY" CACHE STRING "Trace prefix")
@@ -33,7 +33,7 @@ index e2f81b910..c43c4114e 100644
  target_include_directories(
  	se-proxy PRIVATE
 diff --git a/platform/providers/arm/automotive-rd/rdaspen/platform.cmake b/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
-index c29e5a17f..c87604237 100644
+index c29e5a17..c8760423 100644
 --- a/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
 +++ b/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
 @@ -7,8 +7,8 @@

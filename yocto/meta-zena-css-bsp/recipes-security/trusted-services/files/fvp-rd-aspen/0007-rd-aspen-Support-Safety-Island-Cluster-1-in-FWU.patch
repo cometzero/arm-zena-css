@@ -1,4 +1,4 @@
-From 2d8303db701af1dd7911bdad057e89b71c8bcf7f Mon Sep 17 00:00:00 2001
+From 96a21f81e6e174dab2ceb7a88cbe12a7f07b9f47 Mon Sep 17 00:00:00 2001
 From: Muhammad Hamza <muhammad.hamza@arm.com>
 Date: Tue, 25 Nov 2025 11:05:36 +0000
 Subject: [PATCH] rd-aspen: Support Safety Island Cluster 1 in FWU

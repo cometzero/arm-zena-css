@@ -1,4 +1,4 @@
-From 4f9e883051ef83b06c327ea4c621c4b631424837 Mon Sep 17 00:00:00 2001
+From 9efe2b873362a2cbb75a25199cf9ec4a104a3053 Mon Sep 17 00:00:00 2001
 From: Meet Patel <meet.patel2@arm.com>
 Date: Sat, 25 Oct 2025 15:13:45 +0100
 Subject: [PATCH] rd-aspen: Enable ESRT for FWU
@@ -20,17 +20,18 @@ Upstream-Status: Pending
 
 Signed-off-by: Meet Patel <meet.patel2@arm.com>
 Signed-off-by: David Hu <david.hu2@arm.com>
+Signed-off-by: Shoraya Jain <shoraya.jain@arm.com>
 ---
  .../fwu/psa_fwu_m/agent/component.cmake       |  6 ++
- .../psa_fwu_m/agent/psa_fwu_m_update_agent.c  | 80 +++++++-----------
- .../psa_fwu_m/agent/psa_fwu_m_update_agent.h  | 47 +++++++++++
+ .../psa_fwu_m/agent/psa_fwu_m_update_agent.c  | 80 +++++++----------
+ .../psa_fwu_m/agent/psa_fwu_m_update_agent.h  | 47 ++++++++++
  .../psa_fwu_m/interface/psa_fwu_impl_info_t.h | 24 ++++++
  .../service/fwu/psa_fwu_m/interface/update.h  | 15 +---
  .../infra/automotive-rd/rdaspen/infra.cmake   |  1 +
  .../automotive-rd/rdaspen/rdaspen_config.c    |  6 +-
- .../automotive-rd/rdaspen/rdaspen_fwu_esrt.c  | 84 +++++++++++++++++++
+ .../automotive-rd/rdaspen/rdaspen_fwu_esrt.c  | 85 +++++++++++++++++++
  .../arm/automotive-rd/rdaspen/platform.cmake  |  2 +
- 9 files changed, 202 insertions(+), 63 deletions(-)
+ 9 files changed, 203 insertions(+), 63 deletions(-)
  create mode 100644 components/service/fwu/psa_fwu_m/interface/psa_fwu_impl_info_t.h
  create mode 100644 deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_fwu_esrt.c
 
@@ -49,7 +50,7 @@ index adffc440..7da4bbb4 100644
 +	FWU_DEVICE_IMPL_INFO_DEF_FILE="${FWU_DEVICE_IMPL_INFO_DEF_FILE}"
 +)
 diff --git a/components/service/fwu/psa_fwu_m/agent/psa_fwu_m_update_agent.c b/components/service/fwu/psa_fwu_m/agent/psa_fwu_m_update_agent.c
-index 650a6d04..0928a668 100644
+index 0398edab..5393fc91 100644
 --- a/components/service/fwu/psa_fwu_m/agent/psa_fwu_m_update_agent.c
 +++ b/components/service/fwu/psa_fwu_m/agent/psa_fwu_m_update_agent.c
 @@ -16,49 +16,12 @@
@@ -143,7 +144,7 @@ index 650a6d04..0928a668 100644
 -	for (i = 0; i < image_count; i++) {
 +	for (i = 0; i < image_count - 1; i++) {
  		struct fwu_image_info_entry *entry = &directory->img_info_entry[i];
- 		struct psa_fwu_m_image *image = &agent->images[i];
+ 		struct psa_fwu_m_image *img = &agent->images[i];
  
 @@ -645,6 +614,14 @@ static const struct update_agent_interface interface = {
  	.select_previous = select_previous,
@@ -369,10 +370,10 @@ index f2e1df76..4ee78b2b 100644
  };
 diff --git a/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_fwu_esrt.c b/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_fwu_esrt.c
 new file mode 100644
-index 00000000..103b2ce0
+index 00000000..38c05791
 --- /dev/null
 +++ b/deployments/se-proxy/infra/automotive-rd/rdaspen/rdaspen_fwu_esrt.c
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,85 @@
 +/*
 + * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
 + *
@@ -381,6 +382,7 @@ index 00000000..103b2ce0
 + */
 +
 +#include <stdlib.h>
++#include <string.h>
 +#include "service/fwu/psa_fwu_m/agent/psa_fwu_m_update_agent.h"
 +#include "protocols/service/fwu/fwu_proto.h"
 +#include "common/uuid/uuid.h"

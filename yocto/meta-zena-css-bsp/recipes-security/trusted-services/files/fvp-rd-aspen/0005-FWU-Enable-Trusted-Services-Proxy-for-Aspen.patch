@@ -1,4 +1,4 @@
-From 04414457bd6372b377e38430d5c7267205a8058b Mon Sep 17 00:00:00 2001
+From 13d82019eb64797736c1838acbeca64038b0ac1a Mon Sep 17 00:00:00 2001
 From: Muhammad Hamza <muhammad.hamza@arm.com>
 Date: Wed, 10 Sep 2025 14:38:46 +0100
 Subject: [PATCH] FWU: Enable Trusted Services Proxy for Aspen

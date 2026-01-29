@@ -1,4 +1,4 @@
-From a0e0ac3c5aff7c80e7494d48a9dcb5e9dcf7684e Mon Sep 17 00:00:00 2001
+From 21b5e67b0c6ee39a0d730d31863bacb1d364995e Mon Sep 17 00:00:00 2001
 From: Ziad Elhanafy <ziad.elhanafy@arm.com>
 Date: Thu, 22 May 2025 23:16:40 +0100
 Subject: [PATCH] Initialize initial attestation key ID
