@@ -23,14 +23,9 @@ import sphinx
 # In order to use the custom extension
 sys.path.append(os.path.abspath('ext'))
 
-# Make repo root & test_automation/docs discoverable
-REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-TEST_AUTOMATION_DOCS = os.path.join(REPO_ROOT, 'test_automation', 'docs')
-sys.path.insert(0, REPO_ROOT)  # autoapi to import test_automation,tests,etc.
-
 # -- Project information -----------------------------------------------------
 
-project = 'Arm Automotive Solutions'
+project = 'Arm Zena CSS'
 copyright = '2023-2026, Arm Limited (or its affiliates)'
 author = 'Arm Ltd.'
 
@@ -46,12 +41,6 @@ extensions = [
     'sphinx_rtd_theme',
     'sphinx_copybutton',
     'sphinx_substitution_extensions',
-    # Test Automation docs support
-    'sphinx.ext.autodoc',
-    'sphinx.ext.autodoc.typehints',
-    'sphinx.ext.napoleon',
-    'sphinx.ext.viewcode',
-    'autoapi.extension',
 ]
 
 # Add user_agent to prevent from websites blocking requests
@@ -188,15 +177,20 @@ env_gitlab_ci = os.environ.get('CI_COMMIT_REF_NAME', 'main')
 
 env_rtd = os.environ.get('READTHEDOCS_GIT_IDENTIFIER', env_gitlab_ci)
 
-arm_auto_solutions_version = os.environ.get(
+arm_zena_css_version = os.environ.get(
     'RTD_ENV_ARM_AUTO_SOLUTIONS_VERSION', env_rtd)
 
 # The following variables are mostly used for pdf generation
-version = arm_auto_solutions_version
-release = arm_auto_solutions_version
+version = arm_zena_css_version
+release = arm_zena_css_version
 
 # Common variables for rst_prolog
 kas_version = "4.8.1"
+
+# sw-ref-stack version used for docs links/substitutions.
+# Default to "main" for dev builds. For a release docs build, override:
+# SW_REF_STACK_VERSION=<tag-or-branch>
+sw_ref_stack_version = os.environ.get("SW_REF_STACK_VERSION", "main").strip("'\"")
 
 # The variable yocto_version needs to come first because
 # there are variables that refer to it later.
@@ -293,10 +287,13 @@ rst_prolog = f"""
 .. |Arm| replace:: Arm\\ :sup:`®`
 .. |Cortex| replace:: Arm\\ :sup:`®` Cortex\\ :sup:`®`
 .. |arm auto solutions remote| replace:: https://git.gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/sw-ref-stack.git
-.. |arm auto solutions version| replace:: {arm_auto_solutions_version}
+.. |arm auto solutions version| replace:: {sw_ref_stack_version}
 .. |arm auto solutions repository| replace:: https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/sw-ref-stack
+.. |arm zena css remote| replace:: https://git.gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/arm-zena-css.git
+.. |arm zena css version| replace:: {arm_zena_css_version}
+.. |arm zena css repository| replace:: https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/arm-zena-css
 .. |yocto version| replace:: {yocto_version}
-.. |rd-aspen layer dependency statement| replace:: {arm_auto_solutions_version} branch
+.. |rd-aspen layer dependency statement| replace:: {arm_zena_css_version} branch
 .. |rd-aspen meta-arm branch| replace:: {yocto_version}
 .. |meta-arm repository| replace:: https://git.yoctoproject.org/meta-arm
 .. |rd-aspen meta-arm revision| replace:: {rd_aspen_meta_arm_revision}
@@ -314,9 +311,11 @@ rst_prolog = f"""
 # URL to use for references to repository paths
 repo_url_pattern = os.environ.get(
     'REPO_URL_PATTERN',
-    'https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/sw-ref-stack/-/tree/{ref}/{path}')  # noqa
+    'https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/arm-zena-css/-/tree/{ref}/{path}')  # noqa
 # Read the Docs sometimes adds extra quotes to environment variables
 repo_url_pattern = repo_url_pattern.strip("'")
+
+sw_ref_stack_url_repo_pattern = 'https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/sw-ref-stack/-/tree/{ref}/{path}'  # noqa
 
 meta_arm_url_repo_pattern = 'https://git.yoctoproject.org/meta-arm/tree/{path}?h={ref}'  # noqa
 
@@ -326,7 +325,8 @@ pfdi_version = "v1.0"
 extlinks = {
             'meta-arm-repo': (meta_arm_url_repo_pattern.format(path='%s', ref=yocto_version), '%s'),  # noqa
             'pfdi-repo': (pfdi_url_repo_pattern.format(path='%s', ref=pfdi_version), '%s'),  # noqa
-            'repo': (repo_url_pattern.format(path='%s', ref=arm_auto_solutions_version), '%s'),  # noqa
+            'repo': (repo_url_pattern.format(path='%s', ref=arm_zena_css_version), '%s'),  # noqa
+            'sw-ref-stack-repo': (sw_ref_stack_url_repo_pattern.format(path='%s', ref=sw_ref_stack_version), '%s'),  # noqa
             }
 
 link_subs = {
@@ -491,34 +491,6 @@ linkcheck_ignore = [
     ]
 linkcheck_retries = 3
 linkcheck_anchors = False
-
-# AutoAPI
-autodoc_typehints = "description"
-LOCAL_PKG_ROOT = os.path.join(REPO_ROOT, "test_automation")
-sys.path.insert(0, LOCAL_PKG_ROOT)
-
-autoapi_type = "python"
-autoapi_dirs = [os.path.join(LOCAL_PKG_ROOT, "test_automation"),
-                os.path.join(LOCAL_PKG_ROOT, "tests"),]
-
-autoapi_file_patterns = ["*.py"]
-autoapi_root = os.path.join("test_automation", "autoapi")
-autoapi_python_use_implicit_namespaces = True
-
-# Keep output files (handy for debugging), but don't inject a toctree automatically
-autoapi_generate_api_docs = True
-autoapi_keep_files = True
-autoapi_add_toctree_entry = False  # we'll link autoapi/index manually
-
-autoapi_ignore = [
-    "*/tests/test_bsp_demos/*",
-    "*/tests/test_sample*",
-    "*/__pycache__/*",
-]
-
-html_theme_options["navigation_depth"] = 11
-latex_domain_indices = False
-latex_use_index = False
 
 # Add prefix including continuous numbering to each figure
 numfig = True

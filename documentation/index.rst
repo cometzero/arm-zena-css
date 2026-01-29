@@ -4,6 +4,8 @@
  #
  # SPDX-License-Identifier: MIT
 
+.. _rd-aspen-index:
+
 ########################################
 |Arm| Automotive Solutions documentation
 ########################################
@@ -13,7 +15,6 @@
 
    overview
    user_guide/index
-   rd-aspen/index
+   design/index
    releasenotes
    license_link
-   test_automation/apis_doc

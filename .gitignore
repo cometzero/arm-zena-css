@@ -3,6 +3,7 @@
 /.envrc
 /.vscode
 /venv
+/.venv*
 __pycache__
 *.pyc
 /public
