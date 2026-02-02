@@ -1,0 +1,79 @@
+From d1e1150ab18b26781160065046b7212e02091ebc Mon Sep 17 00:00:00 2001
+From: Maximilian Berndt <maximilian.berndt@arm.com>
+Date: Mon, 2 Feb 2026 14:54:21 +0000
+Subject: [PATCH] module/smcf: Disable event queueing
+
+After entering the debug CLI, requests are not processed anymore.
+Due to this, the event queue fills up resulting in a crash.
+Hence, deactivate queueing while Debugger CLI is active.
+
+Upstream-Status: Pending
+
+Signed-off-by: Maximilian Berndt <maximilian.berndt@arm.com>
+---
+ module/smcf/CMakeLists.txt |  6 +++++-
+ module/smcf/src/mod_smcf.c | 20 +++++++++++++++++---
+ 2 files changed, 22 insertions(+), 4 deletions(-)
+
+diff --git a/module/smcf/CMakeLists.txt b/module/smcf/CMakeLists.txt
+index ef862a604..6d9bf6727 100644
+--- a/module/smcf/CMakeLists.txt
++++ b/module/smcf/CMakeLists.txt
+@@ -1,6 +1,6 @@
+ #
+ # Arm SCP/MCP Software
+-# Copyright (c) 2023-2024, Arm Limited and Contributors. All rights reserved.
++# Copyright (c) 2023-2026, Arm Limited and Contributors. All rights reserved.
+ #
+ # SPDX-License-Identifier: BSD-3-Clause
+ #
+@@ -17,3 +17,7 @@ target_sources(
+                                  "${CMAKE_CURRENT_SOURCE_DIR}/src/mgi.c")
+ 
+ target_link_libraries(${SCP_MODULE_TARGET} PRIVATE module-timer)
++
++if(SCP_ENABLE_DEBUGGER)
++    target_link_libraries(${SCP_MODULE_TARGET} PRIVATE debugger)
++endif()
+diff --git a/module/smcf/src/mod_smcf.c b/module/smcf/src/mod_smcf.c
+index 1134017ba..e5bf4881e 100644
+--- a/module/smcf/src/mod_smcf.c
++++ b/module/smcf/src/mod_smcf.c
+@@ -22,6 +22,9 @@
+ #ifdef BUILD_HAS_NOTIFICATION
+ #    include <fwk_notification.h>
+ #endif
++#ifdef BUILD_HAS_DEBUGGER
++#    include <cli.h>
++#endif
+ 
+ /* SMCF module event indexes */
+ enum pd_event_idx { SMCF_NEW_DATA_SAMPLE, SMCF_EVENT_COUNT };
+@@ -188,10 +191,21 @@ static void sample_data_set_complete_handler(
+         .id = smcf_event_id_new_data_sample,
+     };
+ 
+-    status = fwk_put_event(&req);
+-    if (status != FWK_SUCCESS) {
+-        FWK_LOG_LOCAL("[SMCF] Send data sample event failed!");
++    /*
++     * After entering the debug CLI, requests are not processed anymore.
++     * Due to this, the event queue fills up resulting in a crash.
++     * Hence, deactivate queueing while Debugger CLI is active.
++     */
++#ifdef BUILD_HAS_DEBUGGER
++    if (false == is_cli_running()) {
++#endif
++        status = fwk_put_event(&req);
++        if (status != FWK_SUCCESS) {
++            FWK_LOG_LOCAL("[SMCF] Send data sample event failed!");
++        }
++#ifdef BUILD_HAS_DEBUGGER
+     }
++#endif
+ 
+     mgi_interrupt_source_clear(element_ctx->mgi, irq_source);
+ }
+-- 
+2.43.0
+
