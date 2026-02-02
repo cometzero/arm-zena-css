@@ -32,9 +32,13 @@ SRC_URI:append:fvp-rd-aspen = " \
         file://0018-fwu-Remove-FWU-metadata-from-Arm-PSA-FWU-functions.patch \
         file://boot.cmd \
         file://rd-aspen.cfg \
-        file://rd-aspen-${RD_ASPEN_VARIANT}-extra.cfg \
         file://capsule_dev_priv_key.pem \
         "
+
+# Include different configurations for cfg1 and cfg2
+SRC_URI += "${@bb.utils.contains('RD_ASPEN_VARIANT', 'cfg1', \
+                                 ' file://rd-aspen-cfg1-extra.cfg', \
+                                 ' file://rd-aspen-cfg2-extra.cfg', d)}"
 # cSpell:enable
 
 # cfg1 and cfg2 have different configurations in FWU.
