@@ -127,6 +127,7 @@ SRC_URI:append = " \
     file://0066-rse-css-aspen-Modify-ATU-mapped-peripheral-SRAM-conf.patch \
     file://0067-rse-css-aspen-Support-a-simple-memory-model-instead-.patch \
     file://0068-rse-css-aspen-Stop-SI-clock-gating.patch \
+    file://0069-rse-css-aspen-Enable-SI-UART-debug-allowed-bit.patch \
 "
 
 # cSpell:enable

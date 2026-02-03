@@ -1,0 +1,56 @@
+From acd9f8ef5bff35ce0217f34c4d6de507e6941f71 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Thu, 13 Nov 2025 14:00:35 +0000
+Subject: [PATCH] rse: css-aspen: Enable SI UART debug allowed bit
+
+In the Safety Island, the UARTs are not protected by any safety
+mechanism, as they are not safety relevant. To ensure there is no
+interference from the UARTs in the case of an error (e.g. a spurious
+interrupt to the GIC), the UART outputs are safely gated with the
+DEBUG_ALLOWED signal from the SCR.
+
+Enable DEBUG_ALLOWED signal to see UART messages.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c    | 8 ++++++++
+ .../rse/automotive_rd/css-aspen/host_drivers/scr_drv.h    | 3 +++
+ 2 files changed, 11 insertions(+)
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+index d456aab6c..4b585366f 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+@@ -788,6 +788,14 @@ static int boot_platform_pre_load_si_cl0(void)
+ 
+     clear_safety_island_memory(&HOST_SI_SCR_DEV);
+ 
++    /* In the Safety Island, the UARTs are not protected by any safety mechanism,
++     * as they are not safety relevant. To ensure there is no interference from the UARTs
++     * in the case of an error (e.g. a spurious interrupt to the GIC), the UART outputs are
++     * safely gated with the DEBUG_ALLOWED signal from the SCR.
++     * Enable DEBUG_ALLOWED signal to see UART messages.
++     */
++    scr->safectlr |= (1U << SI_SAFECTRL_DBG_ALLOWED_SHIFT);
++
+     /* Close RSE ATU region configured to access SI System Control Registers */
+     atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_SI_SCR_ATU_ID);
+     if (atu_err != ATU_ERR_NONE) {
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/scr_drv.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/scr_drv.h
+index defe41cc7..6bf59cc36 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/scr_drv.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/scr_drv.h
+@@ -21,6 +21,9 @@ extern "C" {
+ #define MEMPROTCTLR_SH1_MEMPROTEN_BIT   4U
+ #define MEMPROTCTLR_SH2_MEMPROTEN_BIT   5U
+ 
++/* SAFECTRL bit positions */
++#define SI_SAFECTRL_DBG_ALLOWED_SHIFT  0U
++
+ typedef union system_cfg_type{
+     struct{
+         uint32_t cl1_present: 1;
+-- 
+2.34.1
+
