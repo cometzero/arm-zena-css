@@ -1,0 +1,88 @@
+From c90d843d345c32db265df13f510d407762a5ab97 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Wed, 4 Feb 2026 13:44:13 +0000
+Subject: [PATCH] prod/rd-aspen: Bump up the fast channels event interval
+
+The default fast channel rate limit of 4000 creates events at regular
+interval which in turn calls `duplicate_event` framework function call.
+If the events are not addressed at regular interval, it leads to
+`FWK_NOMEM` error while creating a new event.
+
+Bump fast channel event interval to cope up.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ product/automotive-rd/rdaspen/si0_ramfw/config_fch_polled.c | 6 +++---
+ product/automotive-rd/rdaspen/si0_ramfw/config_scmi_perf.c  | 4 ++--
+ .../automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h | 4 +++-
+ 3 files changed, 8 insertions(+), 6 deletions(-)
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_fch_polled.c b/product/automotive-rd/rdaspen/si0_ramfw/config_fch_polled.c
+index 3733e7126..1bdff0a51 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_fch_polled.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_fch_polled.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -105,8 +105,8 @@ static struct mod_fch_polled_config module_config = {
+         FWK_MODULE_IDX_TIMER,
+         1,
+         SI0_CFGD_FAST_CHANNEL_TIMER_IDX),
+-    .fch_poll_rate = FCH_MIN_POLL_RATE_US,
+-    .rate_limit = (4 * 1000),
++    .fch_poll_rate = RDASPEN_FCH_RATE,
++    .rate_limit = RDASPEN_FCH_RATE,
+     .attributes = 0,
+ };
+ 
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_perf.c b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_perf.c
+index eced8f5e5..99311e87f 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_perf.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_perf.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -90,7 +90,7 @@ const struct fwk_module_config config_scmi_perf = {
+         .domains = &domains,
+         .perf_doms_count = FWK_ARRAY_SIZE(domains),
+ #ifdef BUILD_HAS_SCMI_PERF_FAST_CHANNELS
+-        .fast_channels_rate_limit = SCMI_PERF_FC_MIN_RATE_LIMIT
++        .fast_channels_rate_limit = RDASPEN_FCH_RATE,
+ #endif
+     }),
+ };
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h
+index 2b8e29fd3..fc920383e 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -11,6 +11,8 @@
+ #ifndef SI0_CFGD_SCMI_H
+ #define SI0_CFGD_SCMI_H
+ 
++#define RDASPEN_FCH_RATE 40000
++
+ /* SCMI agent identifier indexes in the SCMI agent table */
+ enum si0_scmi_agent_idx {
+     /* 0 is reserved for the platform */
+-- 
+2.34.1
+

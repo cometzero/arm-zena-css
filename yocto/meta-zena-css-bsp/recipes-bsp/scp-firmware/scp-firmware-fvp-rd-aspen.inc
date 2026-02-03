@@ -94,6 +94,7 @@ SRC_URI:append = " \
     file://0076-mod-ni_710ae-Avoid-debug-clock-domain-nodes.patch \
     file://0077-prod-rdaspen-Introduce-clear-memory-module.patch \
     file://0078-prod-rdaspen-Use-a-different-MHUv3-device-for-PFDI-m.patch \
+    file://0079-prod-rd-aspen-Bump-up-the-fast-channels-event-interv.patch \
 "
 # cSpell:enable
 
