@@ -95,6 +95,7 @@ SRC_URI:append = " \
     file://0077-prod-rdaspen-Introduce-clear-memory-module.patch \
     file://0078-prod-rdaspen-Use-a-different-MHUv3-device-for-PFDI-m.patch \
     file://0079-prod-rd-aspen-Bump-up-the-fast-channels-event-interv.patch \
+    file://0080-prod-rdaspen-Remove-RoS-programming-for-RTL-variant.patch \
 "
 # cSpell:enable
 
@@ -116,4 +117,5 @@ EXTRA_OECMAKE += " \
     -D SCP_ENABLE_SCMI_PFDI_MONITOR="${PFDI_MONITOR_SUPPORT}" \
     -D SCP_PC_CONFIGURED_CORES_COUNT=${PC_CPUS_COUNT} \
     -D SCP_PFDI_ONLINE_TIMEOUT_US=100000UL \
+    -D SCP_PLATFORM_VARIANT="${@oe.utils.conditional('RD_ASPEN_VARIANT', 'rtl', 'rtl', 'fvp', d)}" \
 "

@@ -1,0 +1,289 @@
+From 18e8b3cc0e4eaeb1d69577e916333929b2da2047 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Wed, 4 Feb 2026 13:44:13 +0000
+Subject: [PATCH] prod/rdaspen: Remove RoS programming for RTL variant
+
+Add a cmake option to choose between an FVP and an RTL platform
+variant, this would help disable the rest of the system programming
+as it is not part of the CSS.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../rdaspen/module/ros_clock/CMakeLists.txt   |  5 ++-
+ .../module/ros_clock/src/mod_ros_clock.c      | 21 ++++++++-----
+ .../rdaspen/rdaspen_variant.cmake             | 31 +++++++++++++++++++
+ .../rdaspen/si0_ramfw/CMakeLists.txt          | 12 +++++--
+ .../rdaspen/si0_ramfw/Firmware.cmake          | 24 ++++++++++++--
+ .../si0_ramfw/config_integration_test.c       |  2 ++
+ .../rdaspen/si0_ramfw/config_si0_platform.c   |  4 +++
+ 7 files changed, 85 insertions(+), 14 deletions(-)
+ create mode 100644 product/automotive-rd/rdaspen/rdaspen_variant.cmake
+
+diff --git a/product/automotive-rd/rdaspen/module/ros_clock/CMakeLists.txt b/product/automotive-rd/rdaspen/module/ros_clock/CMakeLists.txt
+index 84d5455be..59e2b0f7a 100644
+--- a/product/automotive-rd/rdaspen/module/ros_clock/CMakeLists.txt
++++ b/product/automotive-rd/rdaspen/module/ros_clock/CMakeLists.txt
+@@ -1,6 +1,6 @@
+ #
+ # Arm SCP/MCP Software
+-# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++# Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+ #
+ # SPDX-License-Identifier: BSD-3-Clause
+ #
+@@ -17,3 +17,6 @@ target_sources(
+ 
+ target_link_libraries(${SCP_MODULE_TARGET}
+                         PRIVATE module-clock module-power-domain)
++
++include(${CMAKE_CURRENT_LIST_DIR}/../../rdaspen_variant.cmake)
++rdaspen_apply_platform_variant(${SCP_MODULE_TARGET})
+diff --git a/product/automotive-rd/rdaspen/module/ros_clock/src/mod_ros_clock.c b/product/automotive-rd/rdaspen/module/ros_clock/src/mod_ros_clock.c
+index 1b3a48b60..e511d4540 100644
+--- a/product/automotive-rd/rdaspen/module/ros_clock/src/mod_ros_clock.c
++++ b/product/automotive-rd/rdaspen/module/ros_clock/src/mod_ros_clock.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -100,8 +100,6 @@ static int clock_set_div(
+     enum mod_ros_clock_clock_divider divider_type,
+     uint32_t divider)
+ {
+-    uint32_t clkdiv, divider_msk, divider_pos;
+-
+     /* In case of REFCLK, there is no divider */
+     if (divider_type == MOD_ROS_CLOCK_CLOCK_NO_DIVIDER)
+         return FWK_SUCCESS;
+@@ -113,22 +111,27 @@ static int clock_set_div(
+     if (divider > module_ctx.divider_max)
+         return FWK_E_PARAM;
+ 
+-    /* The resulting divider is the programmed value plus one */
+-    clkdiv = divider - 1;
++    /* Validate divider_type regardless of variant */
++    if ((divider_type != MOD_ROS_CLOCK_CLOCK_DIVIDER_0) &&
++        (divider_type != MOD_ROS_CLOCK_CLOCK_DIVIDER_1))
++        return FWK_E_PARAM;
++
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP)
++    uint32_t clkdiv = divider - 1;
++    uint32_t divider_msk, divider_pos;
+ 
+     if (divider_type == MOD_ROS_CLOCK_CLOCK_DIVIDER_0) {
+         divider_msk = CLK_CONTROL_CLKDIV0_MSK;
+         divider_pos = CLK_CONTROL_CLKDIV0_POS;
+-    } else if (divider_type == MOD_ROS_CLOCK_CLOCK_DIVIDER_1) {
++    } else {
+         divider_msk = CLK_CONTROL_CLKDIV1_MSK;
+         divider_pos = CLK_CONTROL_CLKDIV1_POS;
+-    } else {
+-        return FWK_E_PARAM;
+     }
+ 
+     /* Set */
+     *ctx->config->control_reg =
+         (*ctx->config->control_reg & ~divider_msk) | (clkdiv << divider_pos);
++#endif
+ 
+     return FWK_SUCCESS;
+ }
+@@ -140,10 +143,12 @@ static int clock_set_source(struct ros_clock_dev_ctx *ctx, uint8_t source)
+     if (source > (CLK_CONTROL_CLKSELECT_MSK >> CLK_CONTROL_CLKSELECT_POS))
+         return FWK_E_PARAM;
+ 
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP)
+     /* Set */
+     *ctx->config->control_reg =
+         (*ctx->config->control_reg & ~CLK_CONTROL_CLKSELECT_MSK) |
+         (source << CLK_CONTROL_CLKSELECT_POS);
++#endif
+ 
+     return FWK_SUCCESS;
+ }
+diff --git a/product/automotive-rd/rdaspen/rdaspen_variant.cmake b/product/automotive-rd/rdaspen/rdaspen_variant.cmake
+new file mode 100644
+index 000000000..0d821f69d
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/rdaspen_variant.cmake
+@@ -0,0 +1,31 @@
++#
++# Arm SCP/MCP Software
++# Copyright (c) 2026, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++
++include_guard(GLOBAL)
++
++function(rdaspen_apply_platform_variant target)
++    if(NOT TARGET "${target}")
++        message(FATAL_ERROR
++            "rdaspen_apply_platform_variant: target '${target}' does not exist.")
++    endif()
++
++    target_compile_definitions(${target} PUBLIC
++        RD_ASPEN_VARIANT_FVP=0
++        RD_ASPEN_VARIANT_RTL=1
++    )
++
++    if(SCP_PLATFORM_VARIANT STREQUAL "fvp")
++        target_compile_definitions(${target}
++            PUBLIC PLATFORM_VARIANT=RD_ASPEN_VARIANT_FVP)
++    elseif(SCP_PLATFORM_VARIANT STREQUAL "rtl")
++        target_compile_definitions(${target}
++            PUBLIC PLATFORM_VARIANT=RD_ASPEN_VARIANT_RTL)
++    else()
++        message(FATAL_ERROR
++            "Unknown SCP_PLATFORM_VARIANT='${SCP_PLATFORM_VARIANT}'.Expected 'fvp' or 'rtl'.")
++    endif()
++endfunction()
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt b/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
+index 3b7feba53..9a4a379b2 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
++++ b/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
+@@ -46,13 +46,16 @@ target_sources(rdaspen-si0-bl2 PRIVATE
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_psu.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_scmi_perf.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_mock_psu.c"
++    "${CMAKE_CURRENT_SOURCE_DIR}/config_clear_memory.c")
++
++if(SCP_PLATFORM_VARIANT STREQUAL "fvp")
++target_sources(rdaspen-si0-bl2 PRIVATE
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_smcf.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_amu_smcf_drv.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_sensor_smcf_drv.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_sensor.c"
+-    "${CMAKE_CURRENT_SOURCE_DIR}/config_smcf_client.c"
+-    "${CMAKE_CURRENT_SOURCE_DIR}/config_clear_memory.c"
+-    )
++    "${CMAKE_CURRENT_SOURCE_DIR}/config_smcf_client.c")
++endif()
+ 
+ if(SCP_ENABLE_SCMI_PERF_FAST_CHANNELS)
+     target_sources(rdaspen-si0-bl2 PRIVATE
+@@ -77,3 +80,6 @@ if(SCP_ENABLE_SCMI_PFDI_MONITOR)
+         "${CMAKE_CURRENT_SOURCE_DIR}/config_pfdi_monitor.c"
+         )
+ endif()
++
++include(${CMAKE_CURRENT_LIST_DIR}/../rdaspen_variant.cmake)
++rdaspen_apply_platform_variant(rdaspen-si0-bl2)
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+index 4912be380..1218fcd15 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
++++ b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+@@ -33,6 +33,10 @@ set(SCP_ENABLE_SCMI_PERF_FAST_CHANNELS TRUE)
+ set(SCP_ENABLE_EXCEPTION_SYMTAB TRUE)
+ set(SCP_EXCEPTION_SYMTAB_MAX_SIZE 131072)
+ 
++if (NOT DEFINED SCP_PLATFORM_VARIANT)
++    set(SCP_PLATFORM_VARIANT "fvp")
++endif()
++
+ if (NOT DEFINED SCP_PC_CONFIGURED_CORES_COUNT)
+     set(SCP_PC_CONFIGURED_CORES_COUNT 4)
+ endif()
+@@ -70,7 +74,15 @@ list(APPEND SCP_MODULES
+     "ppu-v1"
+     "gicx00-multiview"
+     "gicx00"
++)
++
++if(SCP_PLATFORM_VARIANT STREQUAL "fvp")
++list(APPEND SCP_MODULES
+     "system-pll"
++)
++endif()
++
++list(APPEND SCP_MODULES
+     "ros-clock"
+     "clock"
+     "gtimer"
+@@ -99,6 +111,10 @@ list(APPEND SCP_MODULES
+     "mock-psu"
+     "psu"
+     "fch-polled"
++)
++
++if(SCP_PLATFORM_VARIANT STREQUAL "fvp")
++list(APPEND SCP_MODULES
+     "smcf"
+     "amu-smcf-drv"
+     "sensor-smcf-drv"
+@@ -106,14 +122,18 @@ list(APPEND SCP_MODULES
+     "platform-smcf"
+     "smcf-client"
+ )
++endif()
+ 
+ if(SCP_ENABLE_DEBUGGER)
+     list(APPEND SCP_MODULES "debugger-cli"
+         "integration-test"
+         "test-fmu"
+         "test-ssu"
+-        "test-sbistc"
+-        "test-smcf")
++        "test-sbistc")
++    if(SCP_PLATFORM_VARIANT STREQUAL "fvp")
++        list(APPEND SCP_MODULES
++            "test-smcf")
++    endif()
+ endif()
+ 
+ if(SCP_ENABLE_SCMI_PFDI_MONITOR)
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_integration_test.c b/product/automotive-rd/rdaspen/si0_ramfw/config_integration_test.c
+index 62ef70e44..2f4c5b96e 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_integration_test.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_integration_test.c
+@@ -41,6 +41,7 @@ static const struct fwk_element config_integration_test_elements[] = {
+             .num_test_cases = 32,
+         },
+     },
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP)
+     [TEST_SMCF] = {
+         .name = "smcf",
+         .data = &(struct mod_integration_test_config){
+@@ -49,6 +50,7 @@ static const struct fwk_element config_integration_test_elements[] = {
+             .num_test_cases = 1,
+         },
+     },
++#endif
+ 
+     [TEST_COUNT] = {0},
+ };
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_si0_platform.c b/product/automotive-rd/rdaspen/si0_ramfw/config_si0_platform.c
+index 8094ef958..17781354c 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_si0_platform.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_si0_platform.c
+@@ -64,7 +64,9 @@ typedef struct atu_region_type {
+ enum SI_ATU_REGIONS {
+     SI_ATU_REGION_IDX_CMN,
+     SI_ATU_REGION_IDX_CLUSTER_UTILITY,
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP)
+     SI_ATU_REGION_IDX_SMD_EXPANSION,
++#endif
+     SI_ATU_REGION_IDX_SYSTOP_PIK,
+     SI_ATU_REGION_IDX_SYSTEM_ID,
+     SI_ATU_REGION_IDX_CSS_COUNTERS_TIMERS,
+@@ -82,10 +84,12 @@ static const atu_region_t si_atu_regions[SI_ATU_REGION_COUNT] = {
+         .region_start_addr = (const uint32_t*)0xC1000000UL,
+         .size = 0x800000UL,
+     },
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP)
+     [SI_ATU_REGION_IDX_SMD_EXPANSION] = {
+         .region_start_addr = (const uint32_t*)0xD0000000UL,
+         .size = 0x20000UL,
+     },
++#endif
+     [SI_ATU_REGION_IDX_SYSTOP_PIK] = {
+         .region_start_addr = (const uint32_t*)0xD0020000UL,
+         .size = 0x2000UL,
+-- 
+2.34.1
+
