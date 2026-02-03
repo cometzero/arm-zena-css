@@ -80,6 +80,7 @@ downloadfilename
 dtschema
 dtsi
 DUEFI
+earlycon
 EFIDEBUG
 efitools
 EINJ
