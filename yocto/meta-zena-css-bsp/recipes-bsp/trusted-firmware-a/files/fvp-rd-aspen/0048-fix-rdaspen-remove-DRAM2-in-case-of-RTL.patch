@@ -1,0 +1,82 @@
+From cb0356cfa64c9d505656aa2d423391281ddafe1b Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Thu, 13 Nov 2025 10:26:11 +0000
+Subject: [PATCH] fix(rdaspen): remove DRAM2 in case of RTL
+
+The RTL does not have DRAM2. This causes an exception when
+it is accessed by Linux.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ fdts/rdaspen.dts                                     |  2 ++
+ .../platform/rdaspen/include/platform_def.h          | 12 ++++++++++--
+ .../automotive_rd/platform/rdaspen/rdaspen_plat.c    |  2 ++
+ 3 files changed, 14 insertions(+), 2 deletions(-)
+
+diff --git a/fdts/rdaspen.dts b/fdts/rdaspen.dts
+index 68537d310..757ec473e 100644
+--- a/fdts/rdaspen.dts
++++ b/fdts/rdaspen.dts
+@@ -66,7 +66,9 @@
+ 		/* Bank 1: start = 0x0000_0200_0000_0000, size = 2 GiB  (0x8000_0000) */
+ 		reg = <
+ 			0x00000000  0x80000000  0x00000000  0x7F000000
++#if (TFA_PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP)
+ 			0x00000200  0x00000000  0x00000000  0x80000000
++#endif
+ 		>;
+ 	};
+ 
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+index 5861ab0fd..113f1d81f 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+@@ -106,9 +106,15 @@
+ #define PLAT_ARM_MAX_BL31_SIZE			UL(0xED000)
+ 
+ #undef ARM_DRAM2_BASE
+-#define ARM_DRAM2_BASE				ULL(0x20000000000)
+ #undef ARM_DRAM2_SIZE
+-#define ARM_DRAM2_SIZE				SZ_2G
++
++#if (TFA_PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP)
++#define ARM_DRAM2_BASE				ULL(0x20000000000)
++#define ARM_DRAM2_SIZE		 		SZ_2G
++#elif (TFA_PLATFORM_VARIANT == RD_ASPEN_VARIANT_RTL)
++#define ARM_DRAM2_BASE				ARM_DRAM1_BASE
++#define ARM_DRAM2_SIZE		 		ARM_DRAM1_SIZE
++#endif
+ 
+ /*
+  * MHU for SCMI communication with SCP on Safety Island CL0
+@@ -257,10 +263,12 @@
+ 							MT_MEMORY | MT_RW | \
+ 							MT_NS)
+ 
++#if (TFA_PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP)
+ #define RDASPEN_MAP_NS_DRAM2		MAP_REGION_FLAT(ARM_DRAM2_BASE, \
+ 							ARM_DRAM2_SIZE,	\
+ 							MT_MEMORY | MT_RW | \
+ 							MT_NS)
++#endif
+ 
+ /* Secure DRAM */
+ #define RDASPEN_MAP_S_DRAM		MAP_REGION_FLAT(PLAT_ARM_SPMC_BASE, \
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_plat.c b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_plat.c
+index 39fb1b809..6d9adcb92 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_plat.c
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_plat.c
+@@ -24,7 +24,9 @@ const mmap_region_t plat_arm_mmap[] = {
+ #endif
+ #if IMAGE_BL2
+ 	RDASPEN_MAP_NS_DRAM1,
++#if (TFA_PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP)
+ 	RDASPEN_MAP_NS_DRAM2,
++#endif
+ 	RDASPEN_MAP_TRUSTED_NVCTR,
+ #endif
+ #if IMAGE_BL31
+-- 
+2.34.1
+

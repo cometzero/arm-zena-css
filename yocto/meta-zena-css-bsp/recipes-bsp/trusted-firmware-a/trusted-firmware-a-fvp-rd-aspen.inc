@@ -78,6 +78,7 @@ SRC_URI:append = " \
     file://0045-fix-rdaspen-initialize-PFDI-monitoring-for-configure.patch \
     file://0046-fix-rdaspen-use-a-different-MHUv3-device-for-PFDI-mo.patch \
     file://0047-fix-rdaspen-disable-nodes-not-available-on-RTL.patch \
+    file://0048-fix-rdaspen-remove-DRAM2-in-case-of-RTL.patch \
 "
 # cSpell:enable
 
