@@ -1,0 +1,167 @@
+From 2a74b6ffc87b06550ad333da9c767598fd446525 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Thu, 9 Oct 2025 14:07:19 +0100
+Subject: [PATCH] rse: css-aspen: Prevent SI RAM ECC errors
+
+If the RSE cannot execute 64-bit transactions, then the MCL
+will attempt to perform partial writes, mixing uninitialized
+memory contents with the incoming data, causing memory corruption
+and/or spurious ECC errors.
+
+To solve this, temporarily turn off memory protection and
+initialize the memory contents to a known state.
+
+Also change the size of SI local SRAM banks group0 to match
+the used and implemented size.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../css-aspen/bl2/boot_hal_bl2.c              | 61 +++++++++++++++++++
+ .../css-aspen/host_atu_base_address.h         |  2 +-
+ .../css-aspen/host_drivers/scr_drv.h          | 22 ++++++-
+ 3 files changed, 82 insertions(+), 3 deletions(-)
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+index 1e9acb417..b9bc1ebef 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+@@ -81,6 +81,32 @@ static int32_t fill_secure_flash_map_with_data(void)
+     return 0;
+ }
+ 
++static void clear_safety_island_memory(const struct scr_dev_t *scr_dev)
++{
++    volatile scr_t *scr = (volatile scr_t *)scr_dev->scr_base;
++
++    const uint32_t memprot_mask = (1U << MEMPROTCTLR_LM0_MEMPROTEN_BIT) |
++                                  (1U << MEMPROTCTLR_SH1_MEMPROTEN_BIT);
++
++    /* Turn off Memory protection control */
++    scr->memprotctlr &= ~memprot_mask;
++
++    /*
++     * Initialize LM0 contents, by writing a constant 0 value to the whole space
++     * where the boot image(s) will occupy in the future.
++     */
++    memset((void *)HOST_SI_CL0_IMG_CODE_BASE_S, 0, SIZE_DEF_SI_CL0_IMAGE);
++
++    /*
++     * Initialize SH1 contents, by writing a constant 0 value to the whole space
++     * where the RSE CL0 MHU payloads will occupy in the future.
++     */
++    memset((void *)HOST_RSE_SI_SSRAM_ATU_BASE_S, 0, HOST_RSE_SI_SSRAM_ATU_SIZE);
++
++    /* Turn on Memory protection control */
++    scr->memprotctlr |= memprot_mask;
++}
++
+ #if defined(TFM_MEASURED_BOOT_API) || defined(TFM_PARTITION_FIRMWARE_UPDATE)
+ 
+ int boot_add_data_to_shared_area(uint8_t major_type,
+@@ -662,6 +688,7 @@ static int boot_platform_pre_load_si_cl0(void)
+     enum atu_error_t atu_err;
+     enum ppu_error_t ppu_err;
+     int error;
++    volatile scr_t *scr = (volatile scr_t *)HOST_SI_SCR_DEV.scr_base;
+ 
+     BOOT_LOG_INF("BL2: SI CL0 pre load start");
+ 
+@@ -737,6 +764,40 @@ static int boot_platform_pre_load_si_cl0(void)
+         return 1;
+     }
+ 
++    /* Configure RSE ATU to access SI System Control Registers */
++    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
++                                        HOST_SI_SCR_ATU_ID,
++                                        HOST_SI_SCR_ATU_WINDOW_BASE_S,
++                                        HOST_SI_SCR_PHYS_BASE,
++                                        HOST_SI_SCR_SIZE);
++    if (atu_err != ATU_ERR_NONE) {
++        return 1;
++    }
++
++    /* Configure RSE ATU to access SI Shared SRAM */
++    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
++                                        RSE_ATU_SI_SSRAM_ID,
++                                        HOST_RSE_SI_SSRAM_ATU_BASE_S,
++                                        HOST_RSE_SI_SSRAM_ATU_PHYS_BASE,
++                                        HOST_RSE_SI_SSRAM_ATU_SIZE);
++    if (atu_err != ATU_ERR_NONE) {
++        return 1;
++    }
++
++    clear_safety_island_memory(&HOST_SI_SCR_DEV);
++
++    /* Close RSE ATU region configured to access SI System Control Registers */
++    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_SI_SCR_ATU_ID);
++    if (atu_err != ATU_ERR_NONE) {
++        return 1;
++    }
++
++    /* Close RSE ATU region configured to access SI Shared SRAM */
++    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, RSE_ATU_SI_SSRAM_ID);
++    if (atu_err != ATU_ERR_NONE) {
++        return 1;
++    }
++
+     BOOT_LOG_INF("BL2: SI CL0 pre load complete");
+ 
+     return 0;
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_atu_base_address.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_atu_base_address.h
+index df7ec6fb5..6640be8ef 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_atu_base_address.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_atu_base_address.h
+@@ -241,7 +241,7 @@ enum rse_atu_ids {
+ #define HOST_RSE_SI_SSRAM_ATU_BASE_S     (HOST_RSE_SI_MHU_ATU_BASE_S +         \
+                                           HOST_RSE_SI_MHU_ATU_SIZE)
+ #define HOST_RSE_SI_SSRAM_ATU_PHYS_BASE  0x4000040000000ULL
+-#define HOST_RSE_SI_SSRAM_ATU_SIZE       ALIGN_UP(0x800000, RSE_ATU_PAGE_SIZE)
++#define HOST_RSE_SI_SSRAM_ATU_SIZE       ALIGN_UP(0x40000, RSE_ATU_PAGE_SIZE)
+ #define HOST_RSE_SI_SSRAM_ATU_ID         RSE_ATU_SI_SSRAM_ID
+ 
+ /* ATU region mapping to access SI's ATU from RSE */
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/scr_drv.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/scr_drv.h
+index a85ca7169..defe41cc7 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/scr_drv.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/scr_drv.h
+@@ -15,6 +15,12 @@
+ extern "C" {
+ #endif
+ 
++/* MEMPROTCTLR bit positions */
++#define MEMPROTCTLR_LM0_MEMPROTEN_BIT   0U
++#define MEMPROTCTLR_LM1_MEMPROTEN_BIT   1U
++#define MEMPROTCTLR_SH1_MEMPROTEN_BIT   4U
++#define MEMPROTCTLR_SH2_MEMPROTEN_BIT   5U
++
+ typedef union system_cfg_type{
+     struct{
+         uint32_t cl1_present: 1;
+@@ -58,9 +64,21 @@ typedef struct scr_type {
+     __IM  system_cfg_t sid_system_cfg;  /* 0x70 */
+     const uint8_t reserved5[652];       /* reserved 652 bytes */
+     __IOM cpuhalt_t cpuhalt;            /* 0x300 */
+-    const uint8_t reserved6[764];       /* reserved 764 bytes */
++    const uint8_t reserved6[508];       /* reserved 508 bytes */
++    __IOM uint32_t memprotctlr;         /* 0x500 */
++    const uint8_t reserved7[252];       /* reserved 252 bytes */
+     __IOM uint32_t safectlr;            /* 0x600 */
+-    const uint8_t reserved7[2556];      /* reserved 2556 bytes */
++    const uint8_t reserved8[2508];      /* reserved 2508 bytes */
++    __IM  uint32_t sid_pidr4;           /* 0xFD0 */
++    const uint8_t reserved9[12];        /* reserved 12 bytes */
++    __IM  uint32_t sid_pidr0;           /* 0xFE0 */
++    __IM  uint32_t sid_pidr1;           /* 0xFE4 */
++    __IM  uint32_t sid_pidr2;           /* 0xFE8 */
++    __IM  uint32_t sid_pidr3;           /* 0xFEC */
++    __IM  uint32_t sid_cidr0;           /* 0xFF0 */
++    __IM  uint32_t sid_cidr1;           /* 0xFF4 */
++    __IM  uint32_t sid_cidr2;           /* 0xFF8 */
++    __IM  uint32_t sid_cidr3;           /* 0xFFC */
+ }scr_t;
+ 
+ /* SCR device definition */
+-- 
+2.34.1
+
