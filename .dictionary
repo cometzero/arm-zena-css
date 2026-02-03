@@ -35,6 +35,7 @@ bluechi
 bootaa
 bootargs
 BOOTCOMMAND
+BOOTDELAY
 bootefi
 bootflow
 bootflows
