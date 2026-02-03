@@ -1,0 +1,229 @@
+From ed7db67a7d924d7094d39b003c9d3b53c5730083 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Thu, 13 Nov 2025 12:51:07 +0000
+Subject: [PATCH] rse: css-aspen: Stop SI clock gating
+
+The Address Translation Units (ATUs) in the Safety Island Address
+Translation Block translate the addresses of read and write transactions
+originating from the Safety Island.
+
+The Address Translation Block forwards these translated transactions to
+the host subsystem through the PCMA and PCPA interfaces.
+
+In certain conditions, read and write requests or responses may not
+propagate correctly through the Address Translation Block. Ensuring the
+Safety Island clock remains enabled avoids this issue.
+
+This change sets the Safety Island clock force-set bit in the systop PIK
+to keep the clock ungated.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../css-aspen/bl2/boot_hal_bl2.c              | 38 ++++++++++
+ .../css-aspen/device/host_device_definition.c |  4 +
+ .../css-aspen/device/host_device_definition.h |  2 +
+ .../css-aspen/host_atu_base_address.h         | 10 +++
+ .../css-aspen/host_drivers/systop_pik.h       | 73 +++++++++++++++++++
+ 5 files changed, 127 insertions(+)
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/systop_pik.h
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+index b9bc1ebef..d456aab6c 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+@@ -24,6 +24,7 @@
+ #include "scmi_comms.h"
+ #include "scmi_hal.h"
+ #include "scmi_power_domain.h"
++#include "systop_pik.h"
+ #include "tfm_boot_status.h"
+ #include "tfm_plat_defs.h"
+ 
+@@ -689,6 +690,7 @@ static int boot_platform_pre_load_si_cl0(void)
+     enum ppu_error_t ppu_err;
+     int error;
+     volatile scr_t *scr = (volatile scr_t *)HOST_SI_SCR_DEV.scr_base;
++    volatile systop_pik_t *systop_pik = (volatile systop_pik_t *)HOST_SYSTOP_PIK_DEV.pik_base;
+ 
+     BOOT_LOG_INF("BL2: SI CL0 pre load start");
+ 
+@@ -798,6 +800,42 @@ static int boot_platform_pre_load_si_cl0(void)
+         return 1;
+     }
+ 
++    /* Configure RSE ATU to access Systop PIK */
++    atu_err = atu_rse_initialize_region(&ATU_DEV_S,
++                                        HOST_SYSTOP_PIK_ATU_ID,
++                                        HOST_SYSTOP_PIK_ATU_WINDOW_BASE_S,
++                                        HOST_SYSTOP_PIK_PHYS_BASE,
++                                        HOST_SYSTOP_PIK_SIZE);
++    if (atu_err != ATU_ERR_NONE) {
++        BOOT_LOG_ERR("BL2: ATU init failed (%d) for Systop PIK window", (int)atu_err);
++        return 1;
++    }
++
++    /*
++     * The Address Translation Units (ATUs) in the Safety Island Address
++     * Translation Block translate the addresses of read and write transactions
++     * originating from the Safety Island.
++     *
++     * The Address Translation Block forwards these translated transactions to
++     * the host subsystem through the PCMA and PCPA interfaces.
++     *
++     * In certain conditions, read and write requests or responses may not
++     * propagate correctly through the Address Translation Block. Ensuring the
++     * Safety Island clock remains enabled avoids this issue.
++     *
++     * This change sets the Safety Island clock force-set bit in the systop PIK
++     * to keep the clock ungated.
++     */
++    /* Configure RSE ATU to access Systop PIK */
++    systop_pik->clkforce_set |= (1U << SISYSCLK_FORCE_SET_SHIFT);
++
++    /* Close RSE ATU region configured to access Systop PIK */
++    atu_err = atu_rse_uninitialize_region(&ATU_DEV_S, HOST_SYSTOP_PIK_ATU_ID);
++    if (atu_err != ATU_ERR_NONE) {
++        BOOT_LOG_ERR("BL2: ATU uninit failed (%d) for Systop PIK window", (int)atu_err);
++        return 1;
++    }
++
+     BOOT_LOG_INF("BL2: SI CL0 pre load complete");
+ 
+     return 0;
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.c
+index 923adf210..c5ff28bbd 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.c
+@@ -56,6 +56,10 @@ const struct ppu_dev_t HOST_SI_CL1_CLUS_PPU_DEV = {
+ const struct scr_dev_t HOST_SI_SCR_DEV = {
+     .scr_base = HOST_SI_SCR_ATU_WINDOW_BASE_S,
+ };
++
++const struct systop_pik_dev_t HOST_SYSTOP_PIK_DEV = {
++    .pik_base = HOST_SYSTOP_PIK_ATU_WINDOW_BASE_S,
++};
+ #endif /* PLATFORM_HOST_HAS_SI_CL */
+ 
+ #ifdef PLATFORM_RSE_HAS_ATU_OWNERSHIP
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.h
+index b18d6392a..6c8639101 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.h
+@@ -20,11 +20,13 @@ extern struct uart_pl011_dev_t UART0_PL011_DEV_NS;
+ #ifdef PLATFORM_HOST_HAS_SI_CL
+ #include "ppu_drv.h"
+ #include "scr_drv.h"
++#include "systop_pik.h"
+ extern const struct ppu_dev_t HOST_SI_SYSTOP_PPU_DEV;
+ extern const struct ppu_dev_t HOST_SI_CL0_CLUS_PPU_DEV;
+ extern const struct ppu_dev_t HOST_SI_CL0_CORE0_PPU_DEV;
+ extern const struct ppu_dev_t HOST_SI_CL1_CLUS_PPU_DEV;
+ extern const struct scr_dev_t HOST_SI_SCR_DEV;
++extern const struct systop_pik_dev_t HOST_SYSTOP_PIK_DEV;
+ #endif /* PLATFORM_HOST_HAS_SI_CL */
+ 
+ #ifdef PLATFORM_RSE_HAS_ATU_OWNERSHIP
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_atu_base_address.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_atu_base_address.h
+index 6640be8ef..91a3988d6 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_atu_base_address.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_atu_base_address.h
+@@ -308,6 +308,16 @@ enum rse_atu_ids {
+ #define HOST_SMDEXP2SMD_ATU_GPV_SIZE   ALIGN_UP(0x10000, RSE_ATU_PAGE_SIZE)
+ #define HOST_SMDEXP2SMD_ATU_ID         RSE_ATU_SMDEXP2SMD_ATU_ID
+ 
++/* Systop PIK logical address start */
++#define HOST_SYSTOP_PIK_ATU_WINDOW_BASE_S (HOST_SMDEXP2SMD_ATU_BASE_S +   \
++                                           HOST_SMDEXP2SMD_ATU_GPV_SIZE)
++/* Systop PIK base address */
++#define HOST_SYSTOP_PIK_PHYS_BASE         0x20000D0200000ULL
++/* Systop PIK ATU size */
++#define HOST_SYSTOP_PIK_SIZE              ALIGN_UP(0x10000U, RSE_ATU_PAGE_SIZE)
++/* Systop PIK ATU region id */
++#define HOST_SYSTOP_PIK_ATU_ID            RSE_ATU_FW_INIT_ID
++
+ /* ATU region mapping to access Protected Storage */
+ #define HOST_ACCESS_PS_BASE_S      (HOST_ACCESS_BASE_NS + RSE_FLASH_IMG_SIZE)
+ #define HOST_ACCESS_PS_BASE_OFFSET RSE_FLASH_IMG_SIZE
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/systop_pik.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/systop_pik.h
+new file mode 100644
+index 000000000..4dc7c36f5
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/host_drivers/systop_pik.h
+@@ -0,0 +1,73 @@
++/*
++ * SPDX-License-Identifier: BSD-3-Clause
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ */
++
++#ifndef __SYSTOP_PIK_H__
++#define __SYSTOP_PIK_H__
++
++#include <stdint.h>
++
++#include "tfm_hal_device_header.h"
++
++/* CLKFORCE_SET bit positions */
++#define SISYSCLK_FORCE_SET_SHIFT  27U
++
++typedef struct systop_pik_type {
++    const uint8_t reserved0[0x800];      /* 0x000 */
++    __IOM uint32_t core_ctrl[16];        /* 0x800-0x83C */
++    __IOM uint32_t sysclk_ctrl;          /* 0x840 */
++    const uint8_t reserved1[12];         /* 0x844 */
++    __IOM uint32_t dsu_periphclk_ctrl;   /* 0x850 */
++    __IOM uint32_t dsu_atclk_ctrl;       /* 0x854 */
++    __IOM uint32_t dsu_gicclk_ctrl;      /* 0x858 */
++    __IOM uint32_t dsu_pclk_ctrl;        /* 0x85C */
++    __IOM uint32_t dsu_ppuclk_ctrl;      /* 0x860 */
++    const uint8_t reserved2[12];         /* 0x864 */
++    __IOM uint32_t periphclk_aclk_ctrl;  /* 0x870 */
++    __IOM uint32_t periphclk_pclk_ctrl;  /* 0x874 */
++    const uint8_t reserved3[8];          /* 0x878 */
++    __IOM uint32_t gicclk_ctrl;          /* 0x880 */
++    const uint8_t reserved4[12];         /* 0x884 */
++    __IOM uint32_t ioclk_ctrl;           /* 0x890 */
++    const uint8_t reserved5[12];         /* 0x894 */
++    __IOM uint32_t rseclk_ctrl;          /* 0x8A0 */
++    const uint8_t reserved6[12];         /* 0x8A4 */
++    __IOM uint32_t sisysclk_ctrl;        /* 0x8B0 */
++    const uint8_t reserved7[12];         /* 0x8B4 */
++    __IOM uint32_t sicpu_ctrl;           /* 0x8C0 */
++    const uint8_t reserved8[12];         /* 0x8C4 */
++    __IOM uint32_t smdperi_aclk_ctrl;    /* 0x8D0 */
++    __IOM uint32_t smdperi_pclk_ctrl;    /* 0x8D4 */
++    const uint8_t reserved9[0x128];      /* 0x8D8 */
++    __IOM uint32_t clkforce_status;      /* 0xA00 */
++    __IOM uint32_t clkforce_set;         /* 0xA04 */
++    __IOM uint32_t clkforce_clr;         /* 0xA08 */
++    const uint8_t reserved10[0x1F4];     /* 0xA0C */
++    __IM  uint32_t sys_pwr_req_st;       /* 0xC00 */
++    __IOM uint32_t sys_pwr_ack;          /* 0xC04 */
++    __IM  uint32_t sys_rst_req_st;       /* 0xC08 */
++    __IOM uint32_t sys_rst_ack;          /* 0xC0C */
++    const uint8_t reserved11[0x1F0];     /* 0xC10 */
++    __IOM uint32_t tri_redt_intr;        /* 0xE00 */
++    const uint8_t reserved12[0x1BC];     /* 0xE04 */
++    __IOM uint32_t pik_config;           /* 0xFC0 */
++    const uint8_t reserved13[12];        /* 0xFC4 */
++    __IM  uint32_t sid_pid_4;            /* 0xFD0 */
++    const uint8_t reserved14[12];        /* 0xFD4 */
++    __IM  uint32_t sid_pid_0;            /* 0xFE0 */
++    __IM  uint32_t sid_pid_1;            /* 0xFE4 */
++    __IM  uint32_t sid_pid_2;            /* 0xFE8 */
++    __IM  uint32_t sid_pid_3;            /* 0xFEC */
++    __IM  uint32_t compid0;              /* 0xFF0 */
++    __IM  uint32_t compid1;              /* 0xFF4 */
++    __IM  uint32_t compid2;              /* 0xFF8 */
++    __IM  uint32_t compid3;              /* 0xFFC */
++} systop_pik_t;
++
++struct systop_pik_dev_t {
++    /* Base address of SYSTOP PIK registers */
++    volatile uintptr_t *pik_base;
++};
++
++#endif /* __SYSTOP_PIK_H__ */
+-- 
+2.34.1
+
