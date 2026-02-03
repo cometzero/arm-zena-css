@@ -1,0 +1,240 @@
+From 6e21de278be8bd57daf14176520dbad11e5de787 Mon Sep 17 00:00:00 2001
+From: Ahmed Tiba <ahmed.tiba@arm.com>
+Date: Tue, 3 Feb 2026 14:35:59 +0000
+Subject: [PATCH] prod/rdaspen: Fix CPU RAS descriptor
+
+This patch returns a signed error code from find_descriptor_idx() and guard
+cpu_ras_intr_handler() against missing descriptors or error records.
+
+Include the per-cluster region in CPU_RAS_ERR_RECORD_REG_ADDR() and rebuild
+each cluster's error-record arrays to point at their own RAS windows
+
+Upstream-Status: Pending
+
+Signed-off-by: Ahmed Tiba <ahmed.tiba@arm.com>
+---
+ .../include/internal/ras_defines.h            | 19 +------
+ .../ras_handlers/src/mod_ras_handlers.c       | 52 +++++++++++++------
+ .../rdaspen/si0_ramfw/config_ras_handlers.c   | 40 +++++++-------
+ 3 files changed, 59 insertions(+), 52 deletions(-)
+
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/include/internal/ras_defines.h b/product/automotive-rd/rdaspen/module/ras_handlers/include/internal/ras_defines.h
+index 2d707e00e..2d2cf9fe6 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/include/internal/ras_defines.h
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/include/internal/ras_defines.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -40,23 +40,6 @@ struct ext_cpu_ras_cluster_regs {
+     FWK_RW  uint64_t  ERRXMISC1;
+     FWK_RW  uint64_t  ERRXMISC2;
+     FWK_RW  uint64_t  ERRXMISC3;
+-    FWK_R   uint64_t  ERRXPFGF;
+-    FWK_RW  uint64_t  ERRXPFGCTL;
+-    FWK_RW  uint64_t  ERRXPFGCDN;
+-    FWK_R   uint64_t  ERRGSR;
+-    FWK_R   uint64_t  ERRIIDR;
+-    FWK_R   uint64_t  ERRDEVAFF;
+-    FWK_R   uint64_t  ERRDEVARCH;
+-    FWK_R   uint64_t  ERRDEVID;
+-    FWK_R   uint64_t  ERRPIDR4;
+-    FWK_R   uint64_t  ERRPIDR0;
+-    FWK_R   uint64_t  ERRPIDR1;
+-    FWK_R   uint64_t  ERRPIDR2;
+-    FWK_R   uint64_t  ERRPIDR3;
+-    FWK_R   uint64_t  ERRCIDR0;
+-    FWK_R   uint64_t  ERRCIDR1;
+-    FWK_R   uint64_t  ERRCIDR2;
+-    FWK_R   uint64_t  ERRCIDR3;
+ };
+ // clang-format on
+ 
+diff --git a/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c b/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c
+index 6fd6e5fa4..2c39afa1a 100644
+--- a/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c
++++ b/product/automotive-rd/rdaspen/module/ras_handlers/src/mod_ras_handlers.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -54,15 +54,15 @@ static void check_tfp_error(uint64_t err_status)
+ }
+ 
+ /* Do a linear search to see if the RAS desc matches the arrived interrupt */
+-static unsigned int find_descriptor_idx(unsigned int intr)
++static int find_descriptor_idx(unsigned int intr)
+ {
+     unsigned int idx = 0;
+     for (; idx < ras_ctx.desc_count; idx++) {
+-        if (ras_ctx.descriptors->interrupt_no == intr) {
++        if (ras_ctx.descriptors[idx].interrupt_no == intr) {
+             return idx;
+         }
+     }
+-    return -1;
++    return FWK_E_PARAM;
+ }
+ 
+ /* CPU RAS interrupt handler only deals with Outband Errors, Which only cover UE
+@@ -73,17 +73,41 @@ static void cpu_ras_intr_handler()
+     unsigned int cpu_idx = 0;
+     uint64_t erx_status;
+     struct ext_cpu_ras_cluster_regs *reg = NULL;
+-    uint32_t desc_idx;
++    const struct mod_ras_isr_desc *desc;
++    int desc_idx;
+ 
+     /* Retrieve  Interrupt Number */
+     fwk_interrupt_get_current(&intr);
+     /* Find the descriptor from the Interrupt number */
+     desc_idx = find_descriptor_idx(intr);
+ 
+-    for (; cpu_idx < ras_ctx.descriptors[desc_idx].err_record_count;
+-         cpu_idx++) {
+-        reg = (struct ext_cpu_ras_cluster_regs *)ras_ctx.descriptors[desc_idx]
+-                  .err_records_base[cpu_idx];
++    if (desc_idx < 0) {
++        FWK_LOG_WARN(
++            "%s interrupt %u has no descriptor", CPU_HANDLE_MOD_NAME, intr);
++        fwk_interrupt_clear_pending(intr);
++        return;
++    }
++
++    desc = &ras_ctx.descriptors[desc_idx];
++
++    if ((desc->err_records_base == NULL) || (desc->err_record_count == 0U)) {
++        FWK_LOG_WARN(
++            "%s interrupt %u missing error records", CPU_HANDLE_MOD_NAME, intr);
++        fwk_interrupt_clear_pending(intr);
++        return;
++    }
++
++    for (; cpu_idx < desc->err_record_count; cpu_idx++) {
++        reg =
++            (struct ext_cpu_ras_cluster_regs *)desc->err_records_base[cpu_idx];
++
++        if (reg == NULL) {
++            FWK_LOG_WARN(
++                "%s Malformed Error record for CPU 0x%x",
++                CPU_HANDLE_MOD_NAME,
++                cpu_idx);
++            continue;
++        }
+ 
+         /* The Faulty CPU has been found in the Cluster */
+         if (reg->ERRXSTATUS & ERX_STATUS_V) {
+@@ -92,14 +116,16 @@ static void cpu_ras_intr_handler()
+     }
+ 
+     /* Spurious Interrupt - Ignore */
+-    if (cpu_idx >= ras_ctx.descriptors[desc_idx].err_record_count) {
++    if ((cpu_idx >= desc->err_record_count) || (reg == NULL)) {
+         FWK_LOG_INFO(
+             "%s spurious fwk_int number = %d", CPU_HANDLE_MOD_NAME, intr);
+         fwk_interrupt_clear_pending(intr);
+         return;
+     }
+ 
+-    FWK_LOG_INFO("Faulty CPU Identified: %x", cpu_idx);
++    FWK_LOG_INFO("%s Cluster: 0x%x", CPU_HANDLE_MOD_NAME, desc_idx);
++    FWK_LOG_INFO(
++        "%s Faulty CPU Identified: 0x%x", CPU_HANDLE_MOD_NAME, cpu_idx);
+     /* Record the Erx status */
+     erx_status = reg->ERRXSTATUS;
+ 
+@@ -118,10 +144,6 @@ static void cpu_ras_intr_handler()
+     reg->ERRXSTATUS = erx_status;
+     reg->ERRXMISC0 = 0x0;
+ 
+-    /* Clear these injection flags aswell for security purposes*/
+-    reg->ERRXPFGCDN = 0x0;
+-    reg->ERRXPFGCTL = 0x0;
+-
+     FWK_LOG_WARN("%s SI Clears Error record", CPU_HANDLE_MOD_NAME);
+     FWK_LOG_WARN("%s ERXSTATUS = 0x%lx", CPU_HANDLE_MOD_NAME, reg->ERRXSTATUS);
+     FWK_LOG_WARN("%s ERXMISC0 = 0x%lx", CPU_HANDLE_MOD_NAME, reg->ERRXMISC0);
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c b/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c
+index 1ea126de5..9958d4580 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_ras_handlers.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -26,8 +26,10 @@
+ /* Add priority for RAS interrupts */
+ #define RAS_INTR_PRIORITY        (0x10)
+ 
+-#define CPU_RAS_ERR_RECORD_REG_ADDR(core_idx) \
+-    (SI0_ATW1_CLUSTER_UTILITY_BASE + (core_idx * SI0_CORE_REG_UTILITY_SIZE) + \
++#define CPU_RAS_ERR_RECORD_REG_ADDR(cluster_idx, core_idx) \
++    (SI0_ATW1_CLUSTER_UTILITY_BASE + \
++     ((cluster_idx)*SI0_CLUSTER_UTILITY_SIZE) + \
++     ((core_idx)*SI0_CORE_REG_UTILITY_SIZE) + \
+      SI0_CLUSTER_UTILITY_CORE0_RAS_REG_OFFSET)
+ 
+ /*
+@@ -54,31 +56,31 @@ static const unsigned int cpu_cl2_pe_ids[] = { 8, 9, 10, 11 };
+ static const unsigned int cpu_cl3_pe_ids[] = { 12, 13, 14, 15 };
+ 
+ static const uintptr_t error_records_cl0[] = {
+-    CPU_RAS_ERR_RECORD_REG_ADDR(0),
+-    CPU_RAS_ERR_RECORD_REG_ADDR(1),
+-    CPU_RAS_ERR_RECORD_REG_ADDR(2),
+-    CPU_RAS_ERR_RECORD_REG_ADDR(3),
++    CPU_RAS_ERR_RECORD_REG_ADDR(0, 0),
++    CPU_RAS_ERR_RECORD_REG_ADDR(0, 1),
++    CPU_RAS_ERR_RECORD_REG_ADDR(0, 2),
++    CPU_RAS_ERR_RECORD_REG_ADDR(0, 3),
+ };
+ 
+ static const uintptr_t error_records_cl1[] = {
+-    CPU_RAS_ERR_RECORD_REG_ADDR(4),
+-    CPU_RAS_ERR_RECORD_REG_ADDR(5),
+-    CPU_RAS_ERR_RECORD_REG_ADDR(6),
+-    CPU_RAS_ERR_RECORD_REG_ADDR(7),
++    CPU_RAS_ERR_RECORD_REG_ADDR(1, 0),
++    CPU_RAS_ERR_RECORD_REG_ADDR(1, 1),
++    CPU_RAS_ERR_RECORD_REG_ADDR(1, 2),
++    CPU_RAS_ERR_RECORD_REG_ADDR(1, 3),
+ };
+ 
+ static const uintptr_t error_records_cl2[] = {
+-    CPU_RAS_ERR_RECORD_REG_ADDR(8),
+-    CPU_RAS_ERR_RECORD_REG_ADDR(9),
+-    CPU_RAS_ERR_RECORD_REG_ADDR(10),
+-    CPU_RAS_ERR_RECORD_REG_ADDR(11),
++    CPU_RAS_ERR_RECORD_REG_ADDR(2, 0),
++    CPU_RAS_ERR_RECORD_REG_ADDR(2, 1),
++    CPU_RAS_ERR_RECORD_REG_ADDR(2, 2),
++    CPU_RAS_ERR_RECORD_REG_ADDR(2, 3),
+ };
+ 
+ static const uintptr_t error_records_cl3[] = {
+-    CPU_RAS_ERR_RECORD_REG_ADDR(12),
+-    CPU_RAS_ERR_RECORD_REG_ADDR(13),
+-    CPU_RAS_ERR_RECORD_REG_ADDR(14),
+-    CPU_RAS_ERR_RECORD_REG_ADDR(15),
++    CPU_RAS_ERR_RECORD_REG_ADDR(3, 0),
++    CPU_RAS_ERR_RECORD_REG_ADDR(3, 1),
++    CPU_RAS_ERR_RECORD_REG_ADDR(3, 2),
++    CPU_RAS_ERR_RECORD_REG_ADDR(3, 3),
+ };
+ 
+ static const struct fwk_element ras_config_table[] = {
+-- 
+2.43.0
+

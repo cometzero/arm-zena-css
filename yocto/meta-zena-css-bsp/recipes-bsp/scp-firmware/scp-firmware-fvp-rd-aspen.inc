@@ -90,6 +90,7 @@ SRC_URI:append = " \
     file://0072-arch-aarch64-Implement-AArch64-exception-dump.patch \
     file://0073-product-rdaspen-Enable-exception-symtab-and-raise-RA.patch \
     file://0074-module-smcf-Disable-event-queueing.patch \
+    file://0075-prod-rdaspen-Fix-CPU-RAS-descriptor.patch \
 "
 # cSpell:enable
 
