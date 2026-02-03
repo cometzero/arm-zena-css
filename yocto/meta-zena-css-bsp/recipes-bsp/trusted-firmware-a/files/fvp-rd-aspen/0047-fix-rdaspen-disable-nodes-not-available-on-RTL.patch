@@ -1,0 +1,61 @@
+From 7383f2093485bf2d9d239f38b08f9661473be710 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Thu, 13 Nov 2025 09:42:14 +0000
+Subject: [PATCH] fix(rdaspen): disable nodes not available on RTL
+
+If the RTL variant is used, disable the non available device tree
+nodes. This includes all the virtio and RTC nodes.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ fdts/rdaspen.dts                                  |  2 ++
+ .../automotive_rd/platform/rdaspen/platform.mk    | 15 +++++++++++++++
+ 2 files changed, 17 insertions(+)
+
+diff --git a/fdts/rdaspen.dts b/fdts/rdaspen.dts
+index b6638107d..68537d310 100644
+--- a/fdts/rdaspen.dts
++++ b/fdts/rdaspen.dts
+@@ -168,6 +168,7 @@
+ 			interrupts = <GIC_SPI 50 IRQ_TYPE_LEVEL_HIGH>;
+ 		};
+ 
++#if (TFA_PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP)
+ 		rtc@300d0000 {
+ 			compatible = "arm,pl031", "arm,primecell";
+ 			reg = <0x0 0x300d0000 0x0 0x10000>;
+@@ -215,6 +216,7 @@
+ 			reg = <0x0 0x30080000 0x0 0x10000>;
+ 			interrupts = <GIC_SPI 263 IRQ_TYPE_LEVEL_HIGH>;
+ 		};
++#endif
+ 
+ 		ras-ffh@ffa00000 {
+ 			compatible = "arm,ras-ffh";
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+index 7771f5c28..6a76a12e7 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+@@ -172,3 +172,18 @@ ifeq ($(ENABLE_RSE_COMMS_BL2),1)
+ BL2_SOURCES	+=	${RDASPEN_BASE}/rdaspen_rse_comms.c	\
+ 			${RSE_COMMS_SOURCES}
+ endif
++
++# Default RD-Aspen variant
++TFA_PLATFORM_VARIANT	:= 0
++RD_ASPEN_VARIANT_FVP	:= 0
++RD_ASPEN_VARIANT_RTL	:= 1
++RD_ASPEN_VARIANTS 	:= $(RD_ASPEN_VARIANT_FVP) $(RD_ASPEN_VARIANT_RTL)
++
++ifneq ($(TFA_PLATFORM_VARIANT),$(filter $(TFA_PLATFORM_VARIANT),$(RD_ASPEN_VARIANTS)))
++  $(error TFA_PLATFORM_VARIANT for RD-Aspen should be $(RD_ASPEN_VARIANT_FVP) for FVP or \
++$(RD_ASPEN_VARIANT_RTL) for RTL, currently set to $(TFA_PLATFORM_VARIANT).)
++endif
++
++$(eval $(call add_define,TFA_PLATFORM_VARIANT))
++$(eval $(call add_define,RD_ASPEN_VARIANT_FVP))
++$(eval $(call add_define,RD_ASPEN_VARIANT_RTL))
+-- 
+2.34.1
+

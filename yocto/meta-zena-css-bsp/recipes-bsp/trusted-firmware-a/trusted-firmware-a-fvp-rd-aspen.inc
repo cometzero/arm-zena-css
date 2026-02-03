@@ -77,6 +77,7 @@ SRC_URI:append = " \
     file://0044-fix-rdaspen-fix-TrustZone-extension-check.patch \
     file://0045-fix-rdaspen-initialize-PFDI-monitoring-for-configure.patch \
     file://0046-fix-rdaspen-use-a-different-MHUv3-device-for-PFDI-mo.patch \
+    file://0047-fix-rdaspen-disable-nodes-not-available-on-RTL.patch \
 "
 # cSpell:enable
 
@@ -116,6 +117,7 @@ EXTRA_OEMAKE:append = " \
     NR_OF_FW_BANKS=2 \
     NR_OF_IMAGES_IN_FW_BANK=${NR_IMAGES_PER_FWU_BANK} \
     PSA_FWU_SUPPORT=1 \
+    TFA_PLATFORM_VARIANT="${@oe.utils.conditional('RD_ASPEN_VARIANT', 'rtl', 1, 0, d)}" \
 "
 
 # If GENERATE_COT is set, then tf-a will try to use local poetry install
