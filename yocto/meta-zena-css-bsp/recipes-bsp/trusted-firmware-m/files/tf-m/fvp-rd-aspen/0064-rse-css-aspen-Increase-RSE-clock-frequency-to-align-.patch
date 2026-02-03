@@ -1,0 +1,123 @@
+From 03c5d42e8d6d28b8cdc03e25a0be38ef0bbf18ff Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Tue, 19 Aug 2025 18:08:12 +0100
+Subject: [PATCH] rse: css-aspen: Increase RSE clock frequency to align with
+ platform timing
+
+The RSE clock was previously derived from SYSCLK (100 MHz), resulting
+in a lower operating frequency than the rest of the platform, which
+runs off the system PLL. This discrepancy caused timing mismatches,
+where other components occasionally assumed that the RSE had
+already sampled incoming data when it had not.
+
+This change switches the RSE clock source to the system PLL and
+increases its frequency to 1 GHz. Aligning the RSE with the rest
+of the platform improves timing consistency and eliminates sampling
+related race conditions.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../css-aspen/bl2/boot_hal_bl2.c              |  8 +++
+ .../css-aspen/device/rse_expansion_regs.h     | 50 +++++++++++++++++++
+ .../css-aspen/rse_expansion_base_address.h    |  3 ++
+ 3 files changed, 61 insertions(+)
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/device/rse_expansion_regs.h
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+index 57c078f86..1e9acb417 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bl2/boot_hal_bl2.c
+@@ -20,6 +20,7 @@
+ #include "mhu_v3_x.h"
+ #include "platform_base_address.h"
+ #include "platform_regs.h"
++#include "rse_expansion_regs.h"
+ #include "scmi_comms.h"
+ #include "scmi_hal.h"
+ #include "scmi_power_domain.h"
+@@ -202,6 +203,13 @@ int32_t boot_platform_post_init(void)
+     enum atu_error_t atu_err;
+     int32_t result;
+ 
++    struct rse_integ_t *integ_layer =
++        (struct rse_integ_t *)RSE_INTEG_LAYER_BASE_S;
++
++    /* Set the RSE to use the system PLL with 1/1 clock division */
++    integ_layer->rsecoreclk_ctrl = RSE_INTEG_CLKCTRL_SEL_SPLL;
++    integ_layer->rsecoreclk_div = 0;
++
+     atu_err = atu_rse_drv_init(&ATU_LIB_S, &ATU_DEV_S, ATU_DOMAIN_SECURE,
+                                atu_regions_static, atu_stat_count);
+     if (atu_err != ATU_ERR_NONE) {
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/rse_expansion_regs.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/rse_expansion_regs.h
+new file mode 100644
+index 000000000..b5c97d1ce
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/rse_expansion_regs.h
+@@ -0,0 +1,50 @@
++/*
++* Copyright (c) 2025, Arm Limited. All rights reserved.
++*
++* SPDX-License-Identifier: BSD-3-Clause
++*
++*/
++
++#ifndef __RSE_EXPANSION_REGS_H__
++#define __RSE_EXPANSION_REGS_H__
++
++#include "tfm_hal_device_header.h"
++
++#include <stdint.h>
++
++__PACKED_STRUCT rse_integ_t {
++    __IOM uint32_t rsecoreclk_ctrl; /* 0x000 */
++    __IOM uint32_t rsecoreclk_div;  /* 0x004 */
++    const uint32_t reserved0[2];
++    __IOM uint32_t rse_integration; /* 0x010*/
++    __IOM uint32_t atu_ap; /* 0x014 */
++    const uint32_t reserved1[1005];
++    __IM  uint32_t pidr4; /* 0xFD0 */
++    const uint32_t reserved2[3];
++    __IM  uint32_t pidr0; /* 0xFE0 */
++    __IM  uint32_t pidr1; /* 0xFE4 */
++    __IM  uint32_t pidr2; /* 0xFE8 */
++    __IM  uint32_t pidr3; /* 0xFEC */
++    __IM  uint32_t cidr0; /* 0xFF0 */
++    __IM  uint32_t cidr1; /* 0xFF4 */
++    __IM  uint32_t cidr2; /* 0xFF8 */
++    __IM  uint32_t cidr3; /* 0xFFC */
++};
++
++/* Field definitions for RSECORECLK_CTRL register */
++#define RSE_INTEG_CLKCTRL_SEL_POS      (0U)
++#define RSE_INTEG_CLKCTRL_SEL_MSK      (0xFFUL << RSE_INTEG_CLKCTRL_SEL_POS)
++#define RSE_INTEG_CLKCTRL_SEL_REF      (0x1UL << RSE_INTEG_CLKCTRL_SEL_POS)
++#define RSE_INTEG_CLKCTRL_SEL_SPLL     (0x2UL << RSE_INTEG_CLKCTRL_SEL_POS)
++#define RSE_INTEG_CLKCTRL_SEL_CUR_POS  (8U)
++#define RSE_INTEG_CLKCTRL_SEL_CUR_MSK  (0xFFUL << RSE_INTEG_CLKCTRL_SEL_CUR_POS)
++#define RSE_INTEG_CLKCTRL_SEL_CUR_REF  (0x1UL << RSE_INTEG_CLKCTRL_SEL_CUR_POS)
++#define RSE_INTEG_CLKCTRL_SEL_CUR_SPLL (0x2UL << RSE_INTEG_CLKCTRL_SEL_CUR_POS)
++
++/* Field definitions for RSECORECLK_DIV register */
++#define RSE_INTEG_CLKDIV_DIV_POS       (0U)
++#define RSE_INTEG_CLKDIV_DIV_MSK       (0xFUL << RSE_INTEG_CLKDIV_DIV_POS)
++#define RSE_INTEG_CLKDIV_DIV_CUR_POS   (16U)
++#define RSE_INTEG_CLKDIV_DIV_CUR_MSK   (0x4UL << RSE_INTEG_CLKDIV_DIV_CUR_POS)
++
++#endif /* __RSE_EXPANSION_REGS_H__ */
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/rse_expansion_base_address.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/rse_expansion_base_address.h
+index 8993735e0..a5c46e80f 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/rse_expansion_base_address.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/rse_expansion_base_address.h
+@@ -14,4 +14,7 @@
+ /* Boot flash */
+ #define BOOT_FLASH_BASE_S       0xB0000000
+ 
++/* RSE Integration Layer register block */
++#define RSE_INTEG_LAYER_BASE_S  0x58100000
++
+ #endif  /* __RSE_EXPANSION_BASE_ADDRESS_H__ */
+-- 
+2.34.1
+

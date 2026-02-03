@@ -122,6 +122,7 @@ SRC_URI:append = " \
     file://0061-rse-css-aspen-Add-terminal-ATU-ID.patch \
     file://0062-rse-css-aspen-Add-ATU-mapping-for-SMCF-support.patch \
     file://0063-rse-DMA-ICS-Write-LCM-seed-registers.patch \
+    file://0064-rse-css-aspen-Increase-RSE-clock-frequency-to-align-.patch \
 "
 
 # cSpell:enable
