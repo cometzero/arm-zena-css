@@ -1,0 +1,50 @@
+From 2b1009a4ba653a4d0665a8380e6431cf0ff6711e Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Wed, 4 Feb 2026 13:44:13 +0000
+Subject: [PATCH] mod/transport: Add memory barriers around mailbox updates
+
+Add memory barriers around mailbox ownership changes so
+payload/length updates are visible before status flips.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ module/transport/src/mod_transport.c | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/module/transport/src/mod_transport.c b/module/transport/src/mod_transport.c
+index 30727ad30..a923f4dbc 100644
+--- a/module/transport/src/mod_transport.c
++++ b/module/transport/src/mod_transport.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2022-2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2022-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -306,6 +306,10 @@ static int transport_respond(
+ 
+     channel_ctx->locked = false;
+     buffer->length = (volatile uint32_t)(sizeof(buffer->message_header) + size);
++
++    /* Ensure length/payload is visible before releasing the mailbox */
++    __sync_synchronize();
++
+     /* The mailbox status is relevant for out-band transport only */
+     buffer->status |= MOD_TRANSPORT_MAILBOX_STATUS_FREE_MASK;
+ 
+@@ -419,6 +423,9 @@ static int transport_transmit(
+     }
+ 
+     buffer->length = (volatile uint32_t)(sizeof(buffer->message_header) + size);
++
++    /* Ensure length/payload is visible before taking mailbox ownership */
++    __sync_synchronize();
+     /* The mailbox status is relevant for out-band transport only */
+     buffer->status &= ~MOD_TRANSPORT_MAILBOX_STATUS_FREE_MASK;
+ 
+-- 
+2.34.1
+
