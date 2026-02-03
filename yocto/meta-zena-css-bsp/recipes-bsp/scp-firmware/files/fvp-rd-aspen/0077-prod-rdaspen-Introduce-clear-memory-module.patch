@@ -1,0 +1,393 @@
+From 44456f63f8f98bb4317d6e42e6b783d606b7d85d Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Wed, 4 Feb 2026 13:44:13 +0000
+Subject: [PATCH] prod/rdaspen: Introduce clear memory module
+
+Some ECC-protected memories must be initialized before first use
+to avoid spurious ECC errors.
+
+This module clears those regions using writes of at least 8 bytes,
+ensuring ECC tags are properly updated.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../module/clear_memory/CMakeLists.txt        |  14 ++
+ .../rdaspen/module/clear_memory/Module.cmake  |  10 ++
+ .../clear_memory/include/mod_clear_memory.h   |  27 ++++
+ .../clear_memory/src/mod_clear_memory.c       | 146 ++++++++++++++++++
+ .../rdaspen/si0_ramfw/CMakeLists.txt          |   1 +
+ .../rdaspen/si0_ramfw/Firmware.cmake          |   4 +-
+ .../rdaspen/si0_ramfw/config_clear_memory.c   |  48 ++++++
+ .../rdaspen/si0_ramfw/config_si0_platform.c   |   4 +-
+ .../rdaspen/si0_ramfw/config_smcf.c           |   2 +-
+ .../rdaspen/si0_ramfw/include/si0_mmap.h      |   6 +-
+ 10 files changed, 255 insertions(+), 7 deletions(-)
+ create mode 100644 product/automotive-rd/rdaspen/module/clear_memory/CMakeLists.txt
+ create mode 100644 product/automotive-rd/rdaspen/module/clear_memory/Module.cmake
+ create mode 100644 product/automotive-rd/rdaspen/module/clear_memory/include/mod_clear_memory.h
+ create mode 100644 product/automotive-rd/rdaspen/module/clear_memory/src/mod_clear_memory.c
+ create mode 100644 product/automotive-rd/rdaspen/si0_ramfw/config_clear_memory.c
+
+diff --git a/product/automotive-rd/rdaspen/module/clear_memory/CMakeLists.txt b/product/automotive-rd/rdaspen/module/clear_memory/CMakeLists.txt
+new file mode 100644
+index 000000000..295159b72
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/clear_memory/CMakeLists.txt
+@@ -0,0 +1,14 @@
++#
++# Arm SCP/MCP Software
++# Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++add_library(${SCP_MODULE_TARGET} SCP_MODULE)
++
++target_include_directories(${SCP_MODULE_TARGET}
++                           PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
++
++target_sources(
++    ${SCP_MODULE_TARGET}
++    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/mod_clear_memory.c")
+diff --git a/product/automotive-rd/rdaspen/module/clear_memory/Module.cmake b/product/automotive-rd/rdaspen/module/clear_memory/Module.cmake
+new file mode 100644
+index 000000000..bec4b6da3
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/clear_memory/Module.cmake
+@@ -0,0 +1,10 @@
++#
++# Arm SCP/MCP Software
++# Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++
++set(SCP_MODULE "clear-memory")
++
++set(SCP_MODULE_TARGET "clear-memory")
+diff --git a/product/automotive-rd/rdaspen/module/clear_memory/include/mod_clear_memory.h b/product/automotive-rd/rdaspen/module/clear_memory/include/mod_clear_memory.h
+new file mode 100644
+index 000000000..922cb1a63
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/clear_memory/include/mod_clear_memory.h
+@@ -0,0 +1,27 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Clear Memory
++ */
++
++#ifndef MOD_CLEAR_MEMORY_H
++#define MOD_CLEAR_MEMORY_H
++
++#include <fwk_id.h>
++
++#include <stddef.h>
++#include <stdint.h>
++
++/*!
++ * \brief Clear memory module configuration data.
++ */
++struct mod_clear_memory_config {
++    void *base_address;
++    size_t size;
++};
++
++#endif /* MOD_CLEAR_MEMORY_H */
+diff --git a/product/automotive-rd/rdaspen/module/clear_memory/src/mod_clear_memory.c b/product/automotive-rd/rdaspen/module/clear_memory/src/mod_clear_memory.c
+new file mode 100644
+index 000000000..6f6de820d
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/clear_memory/src/mod_clear_memory.c
+@@ -0,0 +1,146 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#include <mod_clear_memory.h>
++
++#include <fwk_assert.h>
++#include <fwk_id.h>
++#include <fwk_log.h>
++#include <fwk_mm.h>
++#include <fwk_module.h>
++
++#include <inttypes.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#define MOD_NAME "[Clear_Memory] "
++
++/* Memory context */
++struct clear_memory_element_ctx {
++    /* Memory configuration data */
++    const struct mod_clear_memory_config *mem_cfg;
++};
++
++/* Module context */
++struct clear_memory_mod_ctx {
++    /* Memory context data */
++    struct clear_memory_element_ctx *mem_ctx_table;
++    /* Number of memories that need to be cleared */
++    uint32_t mem_count;
++};
++
++static struct clear_memory_mod_ctx ctx;
++
++static void zero64_inbounds_stp(const struct mod_clear_memory_config *mem_cfg)
++{
++    unsigned long base_addr, aligned_lo, aligned_hi, bytes;
++    size_t size_in_bytes;
++
++    base_addr = (unsigned long)mem_cfg->base_address;
++    size_in_bytes = mem_cfg->size;
++
++    /* Compute 8-byte aligned boundaries */
++    aligned_lo = (base_addr + 7UL) & ~7UL;
++    aligned_hi = (base_addr + (unsigned long)size_in_bytes) & ~7UL;
++    if (aligned_hi <= aligned_lo)
++        return;
++
++    bytes = aligned_hi - aligned_lo;
++
++    __asm__ volatile(
++        "mov   x2, %[start]        \n" // pointer
++        "mov   x3, %[bytes]        \n" // total bytes to clear
++        "lsr   x4, x3, #4          \n" // q = bytes / 16
++        "and   x5, x3, #15         \n" // r = bytes % 16
++        "cbz   x4, 2f              \n"
++        "1:                        \n"
++        "stp   xzr, xzr, [x2], #16 \n" // store 16B zeros
++        "subs  x4, x4, #1          \n"
++        "b.ne  1b                  \n"
++        "2:                        \n"
++        "tst   x5, #8              \n" // if remainder >= 8, one last 8B zero
++        "beq   3f                  \n"
++        "str   xzr, [x2], #8       \n"
++        "3:                        \n"
++        :
++        : [start] "r"(aligned_lo), [bytes] "r"(bytes)
++        : "x2", "x3", "x4", "x5", "memory", "cc");
++}
++
++static int clear_memory_init(
++    fwk_id_t module_id,
++    unsigned int element_count,
++    const void *data)
++{
++    if (element_count == 0) {
++        return FWK_E_PARAM;
++    }
++
++    ctx.mem_ctx_table =
++        fwk_mm_calloc(element_count, sizeof(struct clear_memory_element_ctx));
++
++    ctx.mem_count = element_count;
++
++    return FWK_SUCCESS;
++}
++
++static int clear_memory_element_init(
++    fwk_id_t id,
++    unsigned int sub_element_count,
++    const void *data)
++{
++    struct clear_memory_element_ctx *mem_ctx;
++    const struct mod_clear_memory_config *mem_cfg;
++    unsigned int element_idx = fwk_id_get_element_idx(id);
++
++    if (element_idx >= ctx.mem_count) {
++        return FWK_E_PARAM;
++    }
++
++    mem_cfg = (struct mod_clear_memory_config *)data;
++
++    if (mem_cfg == NULL) {
++        return FWK_E_DATA;
++    }
++
++    mem_ctx = &ctx.mem_ctx_table[element_idx];
++    mem_ctx->mem_cfg = mem_cfg;
++
++    return FWK_SUCCESS;
++}
++
++static int clear_memory_start(fwk_id_t id)
++{
++    unsigned int element_idx;
++    struct clear_memory_element_ctx *mem_ctx;
++    const struct mod_clear_memory_config *mem_cfg;
++
++    if (fwk_id_is_type(id, FWK_ID_TYPE_MODULE)) {
++        return FWK_SUCCESS;
++    }
++
++    element_idx = fwk_id_get_element_idx(id);
++
++    mem_ctx = &ctx.mem_ctx_table[element_idx];
++    mem_cfg = mem_ctx->mem_cfg;
++
++    zero64_inbounds_stp(mem_cfg);
++
++    FWK_LOG_INFO(
++        MOD_NAME "Cleared %s memory @0x%" PRIxPTR ", size=0x%zx",
++        fwk_module_get_element_name(id),
++        (uintptr_t)mem_cfg->base_address,
++        (size_t)mem_cfg->size);
++
++    return FWK_SUCCESS;
++}
++
++const struct fwk_module module_clear_memory = {
++    .init = clear_memory_init,
++    .element_init = clear_memory_element_init,
++    .start = clear_memory_start,
++};
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt b/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
+index 44fd154c0..3b7feba53 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
++++ b/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
+@@ -51,6 +51,7 @@ target_sources(rdaspen-si0-bl2 PRIVATE
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_sensor_smcf_drv.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_sensor.c"
+     "${CMAKE_CURRENT_SOURCE_DIR}/config_smcf_client.c"
++    "${CMAKE_CURRENT_SOURCE_DIR}/config_clear_memory.c"
+     )
+ 
+ if(SCP_ENABLE_SCMI_PERF_FAST_CHANNELS)
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+index a3d2c285b..4912be380 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
++++ b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+@@ -58,13 +58,15 @@ list(PREPEND SCP_MODULE_PATHS
+      "${CMAKE_CURRENT_LIST_DIR}/../module/safety_island_platform"
+      "${CMAKE_CURRENT_LIST_DIR}/../module/platform_smcf"
+      "${CMAKE_CURRENT_LIST_DIR}/../module/smcf_client"
+-     "${CMAKE_CURRENT_LIST_DIR}/../../module/test_smcf")
++     "${CMAKE_CURRENT_LIST_DIR}/../../module/test_smcf"
++     "${CMAKE_CURRENT_LIST_DIR}/../module/clear_memory")
+ 
+ list(APPEND SCP_MODULES
+     "armv8r-mpu"
+     "pl011"
+     "ni-710ae"
+     "cmn-cyprus"
++    "clear-memory"
+     "ppu-v1"
+     "gicx00-multiview"
+     "gicx00"
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_clear_memory.c b/product/automotive-rd/rdaspen/si0_ramfw/config_clear_memory.c
+new file mode 100644
+index 000000000..a7373669a
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_clear_memory.c
+@@ -0,0 +1,48 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2026, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Configuration data for module 'clear_memory'.
++ */
++#include "si0_mmap.h"
++
++#include <mod_clear_memory.h>
++
++#include <fwk_module.h>
++
++static const struct fwk_element clear_memory_table[] = {
++    {
++        .name = "Secure Peripheral SRAM",
++        .data =
++            &(struct mod_clear_memory_config){
++                .base_address =
++                    (void *)(uintptr_t)SI0_ATW6_AP_PERIPHERAL_SRAM_BASE,
++                .size = SI0_ATW6_AP_PERIPHERAL_SRAM_SIZE,
++            },
++    },
++    {
++        .name = "Non Secure Peripheral SRAM",
++        .data =
++            &(struct mod_clear_memory_config){
++                .base_address =
++                    (void *)(uintptr_t)SI0_ATW7_AP_PERIPHERAL_NS_SRAM_BASE,
++                .size = SI0_ATW7_AP_PERIPHERAL_NS_SRAM_SIZE,
++            },
++    },
++    {
++        .name = "SMD SRAM",
++        .data =
++            &(struct mod_clear_memory_config){
++                .base_address = (void *)(uintptr_t)SI0_ATW17_SMD_SRAM_BASE,
++                .size = SI0_ATW17_SMD_SRAM_SIZE,
++            },
++    },
++    { 0 },
++};
++
++const struct fwk_module_config config_clear_memory = {
++    .elements = FWK_MODULE_STATIC_ELEMENTS_PTR(clear_memory_table),
++};
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_si0_platform.c b/product/automotive-rd/rdaspen/si0_ramfw/config_si0_platform.c
+index eef299c34..8094ef958 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_si0_platform.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_si0_platform.c
+@@ -100,11 +100,11 @@ static const atu_region_t si_atu_regions[SI_ATU_REGION_COUNT] = {
+     },
+     [SI_ATU_REGION_IDX_SHARED_SRAM] = {
+         .region_start_addr = (const uint32_t*)0xE0030000UL,
+-        .size = 0x2000UL,
++        .size = 0x100000UL,
+     },
+     [SI_ATU_REGION_IDX_SHARED_SRAM_NS] = {
+         .region_start_addr = (const uint32_t*)0xE0130000UL,
+-        .size = 0x6000UL,
++        .size = 0x100000UL,
+     },
+ };
+ 
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_smcf.c b/product/automotive-rd/rdaspen/si0_ramfw/config_smcf.c
+index 6688fa63b..0efc4b17e 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_smcf.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_smcf.c
+@@ -50,7 +50,7 @@
+ #define SMD_SHARED_SRAM_STRIDE UINT32_C(0x100)
+ 
+ /* Data location in shared SRAM - READ view (via SI ATU) */
+-#define SMD_SHARED_SRAM_READ_BASE SI0_ATW17_SMCF_SRAM_BASE
++#define SMD_SHARED_SRAM_READ_BASE SI0_ATW17_SMD_SRAM_BASE
+ #define SMD_SHARED_SRAM_AP_CLUSTER_0_MGI_READ_ADDR \
+     (SMD_SHARED_SRAM_READ_BASE + (0 * SMD_SHARED_SRAM_STRIDE))
+ #define SMD_SHARED_SRAM_AP_CLUSTER_1_MGI_READ_ADDR \
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+index b3aa0b2fc..8966dc507 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+@@ -164,12 +164,12 @@
+     (SI0_ATW7_AP_PERIPHERAL_NS_SRAM_BASE + SI0_ATW7_AP_PERIPHERAL_NS_SRAM_SIZE)
+ #define SI0_ATW16_SMCF_SMD_MGI_SIZE (64 * FWK_KIB)
+ 
+-#define SI0_ATW17_SMCF_SRAM_BASE \
++#define SI0_ATW17_SMD_SRAM_BASE \
+     (SI0_ATW16_SMCF_SMD_MGI_BASE + SI0_ATW16_SMCF_SMD_MGI_SIZE)
+-#define SI0_ATW17_SMCF_SRAM_SIZE (16 * FWK_KIB)
++#define SI0_ATW17_SMD_SRAM_SIZE (1 * FWK_MIB)
+ 
+ #define SI0_ATW18_SMCF_SMDEXP_SRAM_BASE \
+-    (SI0_ATW17_SMCF_SRAM_BASE + SI0_ATW17_SMCF_SRAM_SIZE)
++    (SI0_ATW17_SMD_SRAM_BASE + SI0_ATW17_SMD_SRAM_SIZE)
+ #define SI0_ATW18_SMCF_SMDEXP_SRAM_SIZE (8 * FWK_KIB)
+ 
+ #define SI0_ATW_MEM_LIMIT \
+-- 
+2.34.1
+
