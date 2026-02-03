@@ -1,0 +1,73 @@
+From e2740462c8e46a03139f30b100747d85a164014f Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Wed, 4 Feb 2026 13:44:13 +0000
+Subject: [PATCH] prod/rdaspen: Temporarily disable FMU interrupts for RTL
+
+FMU interrupts are currently unusable on HW due to a bug in the
+integration layer that causes FMU fault signals to remain asserted,
+repeatedly triggering the interrupt.
+
+As a temporary workaround, disable the FMU interrupt until the
+issue is resolved.
+
+Upstream-Status: Inappropriate [Workaround]
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ product/automotive-rd/module/fmu/CMakeLists.txt | 5 ++++-
+ product/automotive-rd/module/fmu/src/mod_fmu.c  | 8 +++++++-
+ 2 files changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/product/automotive-rd/module/fmu/CMakeLists.txt b/product/automotive-rd/module/fmu/CMakeLists.txt
+index 627d4ff21..659a5a983 100644
+--- a/product/automotive-rd/module/fmu/CMakeLists.txt
++++ b/product/automotive-rd/module/fmu/CMakeLists.txt
+@@ -1,6 +1,6 @@
+ #
+ # Arm SCP/MCP Software
+-# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++# Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+ #
+ # SPDX-License-Identifier: BSD-3-Clause
+ #
+@@ -21,3 +21,6 @@ target_sources(
+ target_link_libraries(
+     ${SCP_MODULE_TARGET}
+     PRIVATE module-timer)
++
++include(${CMAKE_CURRENT_LIST_DIR}/../../rdaspen/rdaspen_variant.cmake)
++rdaspen_apply_platform_variant(${SCP_MODULE_TARGET})
+diff --git a/product/automotive-rd/module/fmu/src/mod_fmu.c b/product/automotive-rd/module/fmu/src/mod_fmu.c
+index 684709354..bc2da2284 100644
+--- a/product/automotive-rd/module/fmu/src/mod_fmu.c
++++ b/product/automotive-rd/module/fmu/src/mod_fmu.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -505,6 +505,7 @@ static int fmu_start(fwk_id_t id)
+         return status;
+     }
+ 
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP)
+     status = fwk_interrupt_enable(config->irq_critical);
+     if (status != FWK_SUCCESS) {
+         return status;
+@@ -514,6 +515,11 @@ static int fmu_start(fwk_id_t id)
+     if (status != FWK_SUCCESS) {
+         return status;
+     }
++#else
++    FWK_LOG_WARN(MOD_NAME
++                 "FMU interrupts are disabled due to limitations in the RTL "
++                 "implementation!");
++#endif
+ 
+     return FWK_SUCCESS;
+ }
+-- 
+2.34.1
+
