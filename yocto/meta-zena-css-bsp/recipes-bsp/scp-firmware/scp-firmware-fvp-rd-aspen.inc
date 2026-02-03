@@ -97,6 +97,7 @@ SRC_URI:append = " \
     file://0079-prod-rd-aspen-Bump-up-the-fast-channels-event-interv.patch \
     file://0080-prod-rdaspen-Remove-RoS-programming-for-RTL-variant.patch \
     file://0081-prod-rdaspen-Temporarily-disable-FMU-interrupts-for-.patch \
+    file://0082-prod-rdaspen-Configure-peripheral-port-ranges-in-clu.patch \
 "
 # cSpell:enable
 

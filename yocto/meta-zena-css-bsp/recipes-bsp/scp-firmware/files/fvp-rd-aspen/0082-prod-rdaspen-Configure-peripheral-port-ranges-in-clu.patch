@@ -1,0 +1,618 @@
+From cb6f893f4a9eb422af1e422b128921ea7c3a34a3 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Wed, 4 Feb 2026 13:44:13 +0000
+Subject: [PATCH] prod/rdaspen: Configure peripheral port ranges in cluster
+ control
+
+Some peripherals in the cluster utility region such as the SBISTC
+require their address ranges to be defined through the astart and
+aend registers to enable proper access.
+
+Extend the cluster control module to support peripheral port
+configuration and apply the necessary address range settings.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../include/internal/cluster_control_reg.h    |  15 +-
+ .../include/mod_cluster_control.h             |  26 ++-
+ .../cluster_control/src/mod_cluster_control.c |  99 +++++++++---
+ .../test/config_cluster_control.h             |  33 ++--
+ .../test/mod_cluster_control_unit_test.c      | 148 +++++++++++++-----
+ .../si0_ramfw/config_cluster_control.c        |  55 +++++--
+ 6 files changed, 272 insertions(+), 104 deletions(-)
+
+diff --git a/product/automotive-rd/rdaspen/module/cluster_control/include/internal/cluster_control_reg.h b/product/automotive-rd/rdaspen/module/cluster_control/include/internal/cluster_control_reg.h
+index d86823866..894d0337d 100644
+--- a/product/automotive-rd/rdaspen/module/cluster_control/include/internal/cluster_control_reg.h
++++ b/product/automotive-rd/rdaspen/module/cluster_control/include/internal/cluster_control_reg.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -19,7 +19,16 @@
+ struct cluster_control_reg {
+    FWK_RW  uint32_t  CFGEND;
+    FWK_RW  uint32_t  BROADCAST;
+-           uint8_t   RESERVED[0x100-0x008];
++           uint8_t   RESERVED[0x034-0x008];
++   FWK_RW  uint32_t  ASTART0;
++   FWK_RW  uint32_t  AEND0;
++   FWK_RW  uint32_t  ASTART1;
++   FWK_RW  uint32_t  AEND1;
++   FWK_RW  uint32_t  ASTART2;
++   FWK_RW  uint32_t  AEND2;
++   FWK_RW  uint32_t  ASTART3;
++   FWK_RW  uint32_t  AEND3;
++           uint8_t   RESERVED2[0x100-0x054];
+    FWK_RW  uint32_t  PE0_RVBARADDR_LW;
+    FWK_RW  uint32_t  PE0_RVBARADDR_UP;
+    FWK_RW  uint32_t  PE1_RVBARADDR_LW;
+@@ -28,7 +37,7 @@ struct cluster_control_reg {
+    FWK_RW  uint32_t  PE2_RVBARADDR_UP;
+    FWK_RW  uint32_t  PE3_RVBARADDR_LW;
+    FWK_RW  uint32_t  PE3_RVBARADDR_UP;
+-           uint8_t   RESERVED2[0xfd0-0x120];
++           uint8_t   RESERVED3[0xfd0-0x120];
+    FWK_R   uint32_t  PID4;
+    FWK_R   uint32_t  PID5;
+    FWK_R   uint32_t  PID6;
+diff --git a/product/automotive-rd/rdaspen/module/cluster_control/include/mod_cluster_control.h b/product/automotive-rd/rdaspen/module/cluster_control/include/mod_cluster_control.h
+index b1bd9ce7c..14c1885f4 100644
+--- a/product/automotive-rd/rdaspen/module/cluster_control/include/mod_cluster_control.h
++++ b/product/automotive-rd/rdaspen/module/cluster_control/include/mod_cluster_control.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -12,6 +12,8 @@
+ 
+ #include <stdint.h>
+ 
++#define CLUSTER_CONTROL_PORT_REGION_COUNT 4
++
+ /*!
+  * \addtogroup GroupPLATFORMModule PLATFORM Product Modules
+  * \{
+@@ -38,18 +40,26 @@ struct mod_cluster_control_platform_notification {
+ };
+ 
+ /*!
+- * \brief Cluster control configuration.
++ * \brief Cluster control element configuration.
+  */
+-struct mod_cluster_control_config {
+-    /*! Array of cluster control regions to program */
+-    const uintptr_t *regions;
+-
+-    /*! The number of cluster control regions */
+-    unsigned int region_count;
++struct mod_cluster_control_element_config {
++    /*! Cluster control region to program */
++    const uintptr_t region;
+ 
+     /*! The value to write to the RVBAR register */
+     uint64_t rvbar;
+ 
++    /*! The values to write to the ASTART registers */
++    uint32_t astart[CLUSTER_CONTROL_PORT_REGION_COUNT];
++
++    /*! The values to write to the AEND registers */
++    uint32_t aend[CLUSTER_CONTROL_PORT_REGION_COUNT];
++};
++
++/*!
++ * \brief Cluster control configuration.
++ */
++struct mod_cluster_control_config {
+     /*! Platform notification source and notification id (optional) */
+     struct mod_cluster_control_platform_notification platform_notification;
+ };
+diff --git a/product/automotive-rd/rdaspen/module/cluster_control/src/mod_cluster_control.c b/product/automotive-rd/rdaspen/module/cluster_control/src/mod_cluster_control.c
+index 641ce970e..4c1b1ae7f 100644
+--- a/product/automotive-rd/rdaspen/module/cluster_control/src/mod_cluster_control.c
++++ b/product/automotive-rd/rdaspen/module/cluster_control/src/mod_cluster_control.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -20,10 +20,12 @@
+ 
+ #define MOD_NAME "[CLUSTER_CONTROL] "
+ 
++#define BROADCAST_BROADCASTMTE_BIT 3U
++
+ static int cluster_control_configure(
+-    const struct mod_cluster_control_config *config)
++    fwk_id_t element_id,
++    const struct mod_cluster_control_element_config *config)
+ {
+-    unsigned int cluster_idx;
+     struct cluster_control_reg *reg;
+     uint32_t rvbar_lw, rvbar_up;
+ 
+@@ -32,20 +34,42 @@ static int cluster_control_configure(
+     rvbar_lw = (uint32_t)(config->rvbar & UINT32_MAX);
+     rvbar_up = (uint32_t)(config->rvbar >> 32);
+ 
+-    for (cluster_idx = 0; cluster_idx < config->region_count; cluster_idx++) {
+-        reg = (struct cluster_control_reg *)config->regions[cluster_idx];
+-
+-        reg->PE0_RVBARADDR_LW = rvbar_lw;
+-        reg->PE0_RVBARADDR_UP = rvbar_up;
+-        reg->PE1_RVBARADDR_LW = rvbar_lw;
+-        reg->PE1_RVBARADDR_UP = rvbar_up;
+-        reg->PE2_RVBARADDR_LW = rvbar_lw;
+-        reg->PE2_RVBARADDR_UP = rvbar_up;
+-        reg->PE3_RVBARADDR_LW = rvbar_lw;
+-        reg->PE3_RVBARADDR_UP = rvbar_up;
++    reg = (struct cluster_control_reg *)config->region;
++
++    FWK_RW uint32_t *const astart[] = {
++        &reg->ASTART0,
++        &reg->ASTART1,
++        &reg->ASTART2,
++        &reg->ASTART3,
++    };
++    FWK_RW uint32_t *const aend[] = {
++        &reg->AEND0,
++        &reg->AEND1,
++        &reg->AEND2,
++        &reg->AEND3,
++    };
++
++    /* Enable MTE2 CPU feature as it is needed for the STL */
++    reg->BROADCAST |= 1UL << BROADCAST_BROADCASTMTE_BIT;
++
++    for (uint8_t i = 0; i < CLUSTER_CONTROL_PORT_REGION_COUNT; i++) {
++        /* Allow peripheral port access */
++        *astart[i] = config->astart[i];
++        *aend[i] = config->aend[i];
+     }
+ 
+-    FWK_LOG_INFO(MOD_NAME "Cluster control registers initialized");
++    reg->PE0_RVBARADDR_LW = rvbar_lw;
++    reg->PE0_RVBARADDR_UP = rvbar_up;
++    reg->PE1_RVBARADDR_LW = rvbar_lw;
++    reg->PE1_RVBARADDR_UP = rvbar_up;
++    reg->PE2_RVBARADDR_LW = rvbar_lw;
++    reg->PE2_RVBARADDR_UP = rvbar_up;
++    reg->PE3_RVBARADDR_LW = rvbar_lw;
++    reg->PE3_RVBARADDR_UP = rvbar_up;
++
++    FWK_LOG_INFO(
++        MOD_NAME "%s Cluster control registers initialized",
++        fwk_module_get_element_name(element_id));
+ 
+     return FWK_SUCCESS;
+ }
+@@ -55,7 +79,18 @@ static int cluster_control_init(
+     unsigned int element_count,
+     const void *data)
+ {
+-    fwk_assert(element_count == 0);
++    fwk_assert(element_count != 0);
++    fwk_assert(data != NULL);
++
++    return FWK_SUCCESS;
++}
++
++static int cluster_control_element_init(
++    fwk_id_t element_id,
++    unsigned int sub_element_count,
++    const void *data)
++{
++    fwk_assert(sub_element_count == 0);
+     fwk_assert(data != NULL);
+ 
+     return FWK_SUCCESS;
+@@ -64,15 +99,21 @@ static int cluster_control_init(
+ static int cluster_control_start(fwk_id_t id)
+ {
+     int status;
++    const struct mod_cluster_control_config *mod_config;
++    const struct mod_cluster_control_element_config *element_config;
++
++    if (fwk_id_is_type(id, FWK_ID_TYPE_MODULE)) {
++        return FWK_SUCCESS;
++    }
+ 
+-    const struct mod_cluster_control_config *config = fwk_module_get_data(id);
++    mod_config = fwk_module_get_data(fwk_module_id_cluster_control);
+ 
+-    if ((fwk_id_type_is_valid(config->platform_notification.source_id)) &&
++    if ((fwk_id_type_is_valid(mod_config->platform_notification.source_id)) &&
+         (!fwk_id_is_equal(
+-            config->platform_notification.source_id, FWK_ID_NONE))) {
++            mod_config->platform_notification.source_id, FWK_ID_NONE))) {
+         status = fwk_notification_subscribe(
+-            config->platform_notification.notification_id,
+-            config->platform_notification.source_id,
++            mod_config->platform_notification.notification_id,
++            mod_config->platform_notification.source_id,
+             id);
+         if (status != FWK_SUCCESS) {
+             FWK_LOG_CRIT(MOD_NAME
+@@ -83,21 +124,24 @@ static int cluster_control_start(fwk_id_t id)
+         return status;
+     }
+ 
+-    return cluster_control_configure(config);
++    element_config = fwk_module_get_data(id);
++
++    return cluster_control_configure(id, element_config);
+ }
+ 
+ static int cluster_control_process_notification(
+     const struct fwk_event *event,
+     struct fwk_event *resp_event)
+ {
+-    const struct mod_cluster_control_config *config =
++    const struct mod_cluster_control_element_config *element_config;
++    const struct mod_cluster_control_config *module_config =
+         fwk_module_get_data(fwk_module_id_cluster_control);
+     int status = FWK_SUCCESS;
+ 
+-    fwk_assert(fwk_id_is_type(event->target_id, FWK_ID_TYPE_MODULE));
++    fwk_assert(fwk_id_is_type(event->target_id, FWK_ID_TYPE_ELEMENT));
+ 
+     if (fwk_id_is_equal(
+-            event->id, config->platform_notification.notification_id)) {
++            event->id, module_config->platform_notification.notification_id)) {
+         status = fwk_notification_unsubscribe(
+             event->id, event->source_id, event->target_id);
+         if (status != FWK_SUCCESS) {
+@@ -107,7 +151,9 @@ static int cluster_control_process_notification(
+             return status;
+         }
+ 
+-        status = cluster_control_configure(config);
++        element_config = fwk_module_get_data(event->target_id);
++
++        status = cluster_control_configure(event->target_id, element_config);
+     }
+ 
+     return status;
+@@ -116,6 +162,7 @@ static int cluster_control_process_notification(
+ const struct fwk_module module_cluster_control = {
+     .type = FWK_MODULE_TYPE_DRIVER,
+     .init = cluster_control_init,
++    .element_init = cluster_control_element_init,
+     .start = cluster_control_start,
+     .process_notification = cluster_control_process_notification,
+ };
+diff --git a/product/automotive-rd/rdaspen/module/cluster_control/test/config_cluster_control.h b/product/automotive-rd/rdaspen/module/cluster_control/test/config_cluster_control.h
+index b6944e3ab..172d92ed9 100644
+--- a/product/automotive-rd/rdaspen/module/cluster_control/test/config_cluster_control.h
++++ b/product/automotive-rd/rdaspen/module/cluster_control/test/config_cluster_control.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -18,24 +18,27 @@
+ 
+ static uint8_t cluster_control_reg[2][64 * FWK_KIB] = { 0 };
+ 
+-static const uintptr_t cluster_control_regions[2] = {
+-    (uintptr_t)cluster_control_reg[0],
+-    (uintptr_t)cluster_control_reg[1],
+-};
+-
+-static struct mod_cluster_control_config cluster_control_config_direct = {
+-    .regions = cluster_control_regions,
+-    .region_count = 2,
+-    .rvbar = 0xCDCDCDCDABABABAB,
+-};
++static struct mod_cluster_control_config cluster_control_config_direct = { 0 };
+ 
+ static struct mod_cluster_control_config
+-    cluster_control_config_notification = { .regions = cluster_control_regions,
+-                                            .region_count = 2,
+-                                            .rvbar = 0xCDCDCDCDABABABAB,
+-                                            .platform_notification = {
++    cluster_control_config_notification = { .platform_notification = {
+                                                 .notification_id =
+                                                     test_module_notification_test,
+                                                 .source_id =
+                                                     fwk_module_id_test_module,
+                                             } };
++
++struct mod_cluster_control_element_config config_cluster_control_element[] = {
++    {
++        .region = (uintptr_t)cluster_control_reg[0],
++        .rvbar = 0xCDCDCDCDABABABAB,
++        .astart = { 0x0, 0x2, 0x4, 0x6 },
++        .aend = { 0x1, 0x3, 0x5, 0x7 },
++    },
++    {
++        .region = (uintptr_t)cluster_control_reg[1],
++        .rvbar = 0xCDCDCDCDABABABAB,
++        .astart = { 0x0, 0x2, 0x4, 0x6 },
++        .aend = { 0x1, 0x3, 0x5, 0x7 },
++    },
++};
+diff --git a/product/automotive-rd/rdaspen/module/cluster_control/test/mod_cluster_control_unit_test.c b/product/automotive-rd/rdaspen/module/cluster_control/test/mod_cluster_control_unit_test.c
+index 5da46feea..5e3b95309 100644
+--- a/product/automotive-rd/rdaspen/module/cluster_control/test/mod_cluster_control_unit_test.c
++++ b/product/automotive-rd/rdaspen/module/cluster_control/test/mod_cluster_control_unit_test.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -38,10 +38,35 @@ void tearDown(void)
+ static void validate_rvbars(void)
+ {
+     unsigned int cluster_idx;
+-    uint32_t rvbar;
++    uint32_t rvbar, astart, aend;
+ 
+     for (cluster_idx = 0; cluster_idx < FWK_ARRAY_SIZE(cluster_control_reg);
+          cluster_idx++) {
++        astart = fwk_mmio_read_32(
++            (uintptr_t)(cluster_control_reg[cluster_idx] + 0x34));
++        TEST_ASSERT_EQUAL(astart, 0);
++        aend = fwk_mmio_read_32(
++            (uintptr_t)(cluster_control_reg[cluster_idx] + 0x38));
++        TEST_ASSERT_EQUAL(aend, 1);
++        astart = fwk_mmio_read_32(
++            (uintptr_t)(cluster_control_reg[cluster_idx] + 0x3C));
++        TEST_ASSERT_EQUAL(astart, 2);
++        aend = fwk_mmio_read_32(
++            (uintptr_t)(cluster_control_reg[cluster_idx] + 0x40));
++        TEST_ASSERT_EQUAL(aend, 3);
++        astart = fwk_mmio_read_32(
++            (uintptr_t)(cluster_control_reg[cluster_idx] + 0x44));
++        TEST_ASSERT_EQUAL(astart, 4);
++        aend = fwk_mmio_read_32(
++            (uintptr_t)(cluster_control_reg[cluster_idx] + 0x48));
++        TEST_ASSERT_EQUAL(aend, 5);
++        astart = fwk_mmio_read_32(
++            (uintptr_t)(cluster_control_reg[cluster_idx] + 0x4C));
++        TEST_ASSERT_EQUAL(astart, 6);
++        aend = fwk_mmio_read_32(
++            (uintptr_t)(cluster_control_reg[cluster_idx] + 0x50));
++        TEST_ASSERT_EQUAL(aend, 7);
++
+         rvbar = fwk_mmio_read_32(
+             (uintptr_t)(cluster_control_reg[cluster_idx] + 0x100));
+         TEST_ASSERT_EQUAL(rvbar, 0xABABABAB);
+@@ -69,58 +94,99 @@ static void validate_rvbars(void)
+     }
+ }
+ 
++static const void *fwk_module_get_data_direct_stub(fwk_id_t id, int num_calls)
++{
++    if (id.common.type == FWK_ID_TYPE_MODULE)
++        return &cluster_control_config_direct;
++    else {
++        uint32_t element_idx = id.element.element_idx;
++        return &config_cluster_control_element[element_idx];
++    }
++}
++
+ void test_cluster_control_direct(void)
+ {
+     int status;
++    fwk_id_t element_id;
+ 
+-    fwk_module_get_data_ExpectAndReturn(
+-        fwk_module_id_cluster_control, &cluster_control_config_direct);
++    fwk_id_is_type_IgnoreAndReturn(false);
++    fwk_module_get_data_StubWithCallback(fwk_module_get_data_direct_stub);
+     fwk_id_type_is_valid_IgnoreAndReturn(false);
++    fwk_module_get_element_name_IgnoreAndReturn("Test");
++
++    for (uint32_t idx = 0; idx < FWK_ARRAY_SIZE(cluster_control_reg); idx++) {
++        element_id = FWK_ID_ELEMENT(FWK_MODULE_IDX_CLUSTER_CONTROL, idx);
+ 
+-    status = cluster_control_start(fwk_module_id_cluster_control);
+-    TEST_ASSERT_EQUAL(status, FWK_SUCCESS);
++        status = cluster_control_start(element_id);
++        TEST_ASSERT_EQUAL(status, FWK_SUCCESS);
++    }
+ 
+     validate_rvbars();
+ }
+ 
++static const void *fwk_module_get_data_notification_stub(
++    fwk_id_t id,
++    int num_calls)
++{
++    if (id.common.type == FWK_ID_TYPE_MODULE)
++        return &cluster_control_config_notification;
++    else {
++        uint32_t element_idx = id.element.element_idx;
++        return &config_cluster_control_element[element_idx];
++    }
++}
++
+ void test_cluster_control_notification(void)
+ {
+     int status;
+-    struct fwk_event event;
+-
+-    fwk_module_get_data_ExpectAndReturn(
+-        fwk_module_id_cluster_control, &cluster_control_config_notification);
+-    fwk_id_type_is_valid_ExpectAndReturn(fwk_module_id_test_module, true);
+-    fwk_id_is_equal_ExpectAndReturn(
+-        fwk_module_id_test_module, FWK_ID_NONE, false);
+-
+-    fwk_notification_subscribe_ExpectAndReturn(
+-        test_module_notification_test,
+-        fwk_module_id_test_module,
+-        fwk_module_id_cluster_control,
+-        FWK_SUCCESS);
+-
+-    status = cluster_control_start(fwk_module_id_cluster_control);
+-    TEST_ASSERT_EQUAL(status, FWK_SUCCESS);
+-
+-    event = (struct fwk_event){
+-        .target_id = fwk_module_id_cluster_control,
+-        .source_id = fwk_module_id_test_module,
+-        .id = test_module_notification_test,
+-    };
+-    fwk_module_get_data_ExpectAndReturn(
+-        fwk_module_id_cluster_control, &cluster_control_config_notification);
+-    fwk_id_is_type_ExpectAndReturn(
+-        fwk_module_id_cluster_control, FWK_ID_TYPE_MODULE, true);
+-    fwk_id_is_equal_ExpectAndReturn(
+-        test_module_notification_test, test_module_notification_test, true);
+-    fwk_notification_unsubscribe_ExpectAndReturn(
+-        test_module_notification_test,
+-        fwk_module_id_test_module,
+-        fwk_module_id_cluster_control,
+-        FWK_SUCCESS);
+-    status = cluster_control_process_notification(&event, NULL);
+-    TEST_ASSERT_EQUAL(status, FWK_SUCCESS);
++    fwk_id_t element_id;
++
++    fwk_module_get_data_StubWithCallback(fwk_module_get_data_notification_stub);
++    fwk_id_type_is_valid_IgnoreAndReturn(true);
++    fwk_module_get_element_name_IgnoreAndReturn("Test");
++
++    for (uint32_t idx = 0; idx < FWK_ARRAY_SIZE(cluster_control_reg); idx++) {
++        element_id = FWK_ID_ELEMENT(FWK_MODULE_IDX_CLUSTER_CONTROL, idx);
++
++        fwk_id_is_type_ExpectAndReturn(element_id, FWK_ID_TYPE_MODULE, false);
++
++        fwk_id_is_equal_ExpectAndReturn(
++            fwk_module_id_test_module, FWK_ID_NONE, false);
++
++        fwk_notification_subscribe_ExpectAndReturn(
++            test_module_notification_test,
++            fwk_module_id_test_module,
++            element_id,
++            FWK_SUCCESS);
++
++        status = cluster_control_start(element_id);
++
++        TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++    }
++
++    for (uint32_t idx = 0; idx < FWK_ARRAY_SIZE(cluster_control_reg); idx++) {
++        element_id = FWK_ID_ELEMENT(FWK_MODULE_IDX_CLUSTER_CONTROL, idx);
++        struct fwk_event event = {
++            .target_id = element_id,
++            .source_id = fwk_module_id_test_module,
++            .id = test_module_notification_test,
++        };
++
++        fwk_id_is_type_ExpectAndReturn(element_id, FWK_ID_TYPE_ELEMENT, true);
++
++        fwk_id_is_equal_ExpectAndReturn(
++            test_module_notification_test, test_module_notification_test, true);
++
++        fwk_notification_unsubscribe_ExpectAndReturn(
++            test_module_notification_test,
++            fwk_module_id_test_module,
++            element_id,
++            FWK_SUCCESS);
++
++        status = cluster_control_process_notification(&event, NULL);
++
++        TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++    }
+ 
+     validate_rvbars();
+ }
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_cluster_control.c b/product/automotive-rd/rdaspen/si0_ramfw/config_cluster_control.c
+index d618c9923..b5172aa8e 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_cluster_control.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_cluster_control.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -25,17 +25,7 @@
+     SI0_ATW1_CLUSTER_UTILITY_BASE + (cluster_idx * SI0_CLUSTER_UTILITY_SIZE) + \
+         SI0_CLUSTER_UTILITY_CLUSTER_CONTROL_OFFSET
+ 
+-static const uintptr_t cluster_control_regions[CLUSTER_CONTROL_REGION_COUNT] = {
+-    CLUSTER_CONTROL_REGION_ADDR(0),
+-    CLUSTER_CONTROL_REGION_ADDR(1),
+-    CLUSTER_CONTROL_REGION_ADDR(2),
+-    CLUSTER_CONTROL_REGION_ADDR(3),
+-};
+-
+ static const struct mod_cluster_control_config cluster_control_config = {
+-    .regions = cluster_control_regions,
+-    .region_count = CLUSTER_CONTROL_REGION_COUNT,
+-    .rvbar = RDASPEN_AP_RVBAR,
+     .platform_notification = {
+         .notification_id = FWK_ID_NOTIFICATION_INIT(
+             FWK_MODULE_IDX_SI0_PLATFORM,
+@@ -47,4 +37,47 @@ static const struct mod_cluster_control_config cluster_control_config = {
+ 
+ struct fwk_module_config config_cluster_control = {
+     .data = &cluster_control_config,
++    .elements = FWK_MODULE_STATIC_ELEMENTS({
++        [0] = {
++            .name = "AP Cluster 0",
++            .data =
++                &(struct mod_cluster_control_element_config){
++                    .region = CLUSTER_CONTROL_REGION_ADDR(0),
++                    .rvbar = RDASPEN_AP_RVBAR,
++                    .astart = { 0x1401, 0, 0, 0},
++                    .aend = { 0x1402, 0, 0, 0},
++                },
++        },
++        [1] = {
++            .name = "AP Cluster 1",
++            .data =
++                &(struct mod_cluster_control_element_config){
++                    .region = CLUSTER_CONTROL_REGION_ADDR(1),
++                    .rvbar = RDASPEN_AP_RVBAR,
++                    .astart = { 0x1441, 0, 0, 0},
++                    .aend = { 0x1442, 0, 0, 0},
++                },
++        },
++        [2] = {
++            .name = "AP Cluster 2",
++            .data =
++                &(struct mod_cluster_control_element_config){
++                    .region = CLUSTER_CONTROL_REGION_ADDR(2),
++                    .rvbar = RDASPEN_AP_RVBAR,
++                    .astart = { 0x1481, 0, 0, 0},
++                    .aend = { 0x1482, 0, 0, 0},
++                },
++        },
++        [3] = {
++            .name = "AP Cluster 3",
++            .data =
++                &(struct mod_cluster_control_element_config){
++                    .region = CLUSTER_CONTROL_REGION_ADDR(3),
++                    .rvbar = RDASPEN_AP_RVBAR,
++                    .astart = { 0x14C1, 0, 0, 0},
++                    .aend = { 0x14C2, 0, 0, 0},
++                },
++        },
++        [4] = { 0 },
++    }),
+ };
+-- 
+2.34.1
+
