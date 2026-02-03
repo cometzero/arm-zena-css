@@ -33,10 +33,12 @@ bitbake
 Bkup
 bluechi
 bootaa
+bootargs
 BOOTCOMMAND
 bootefi
 bootflow
 bootflows
+booti
 bootimg
 bootloader
 BOOTSTD
@@ -90,6 +92,7 @@ ewaol
 expanduser
 extraplatforms
 fatinfo
+fdtcontroladdr
 FILESEXTRAPATHS
 filesize
 FILESOVERRIDES
