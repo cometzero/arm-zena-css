@@ -1,0 +1,172 @@
+From 7ac1d2c1ec6d8eb22e8a869d5d361f0551035299 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Thu, 9 Oct 2025 11:19:37 +0100
+Subject: [PATCH] rse: DMA ICS: Write LCM seed registers
+
+Add a DMA ICS command to write the LCM seed registers.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../rse/common/bl1/scripts/dma_config.yaml    |  1 +
+ .../bl1/scripts/include/program0_cmd0.yaml    | 27 +++++++++++++------
+ .../bl1/scripts/include/program0_cmd1.yaml    | 15 +++++++----
+ .../bl1/scripts/include/program0_cmd2.yaml    | 13 +++++----
+ .../bl1/scripts/include/program0_cmd3.yaml    | 20 ++++++++++++++
+ 5 files changed, 56 insertions(+), 20 deletions(-)
+ create mode 100644 platform/ext/target/arm/rse/common/bl1/scripts/include/program0_cmd3.yaml
+
+diff --git a/platform/ext/target/arm/rse/common/bl1/scripts/dma_config.yaml b/platform/ext/target/arm/rse/common/bl1/scripts/dma_config.yaml
+index 3e72046a4..6f4d81f0c 100644
+--- a/platform/ext/target/arm/rse/common/bl1/scripts/dma_config.yaml
++++ b/platform/ext/target/arm/rse/common/bl1/scripts/dma_config.yaml
+@@ -68,6 +68,7 @@ program:
+       - !include include/program0_cmd0.yaml         # Program 0 - Command 0
+       - !include include/program0_cmd1.yaml         # Program 0 - Command 1
+       - !include include/program0_cmd2.yaml         # Program 0 - Command 2
++      - !include include/program0_cmd3.yaml         # Program 0 - Command 3
+ 
+   - storage_location: "rom"
+     execution_location: "rom"
+diff --git a/platform/ext/target/arm/rse/common/bl1/scripts/include/program0_cmd0.yaml b/platform/ext/target/arm/rse/common/bl1/scripts/include/program0_cmd0.yaml
+index b02679318..27788faba 100644
+--- a/platform/ext/target/arm/rse/common/bl1/scripts/include/program0_cmd0.yaml
++++ b/platform/ext/target/arm/rse/common/bl1/scripts/include/program0_cmd0.yaml
+@@ -1,24 +1,35 @@
+ #-------------------------------------------------------------------------------
+-# Copyright (c) 2023-2024, Arm Limited. All rights reserved.
++# Copyright (c) 2025, Arm Limited. All rights reserved.
+ #
+ # SPDX-License-Identifier: BSD-3-Clause
+ #
+ #-------------------------------------------------------------------------------
+ 
+-# This command sets DMA boot enable to 0.
++# Write to LCM seed registers to allow the LCM to start its operation.
++# Also set LCM_SEED_CTRL which controls the see_valid signal, this allows
++# it to contribute to the setting of the lcm_seed_lfsr_valid signal.
+ 
+ CTRL:
+-    XTYPE: 'fill'
++    XTYPE: 'continue'
+     TRANSIZE: 'word'
+     USEGPO: 1
+-DESADDR: 'rse_system_control_registers_base_address + reg_offset_system_control_dma_boot_en'
++    DONETYPE: 1
+ XSIZE:
+-    DES: 1
++    SRC: 3
++    DES: 3
++SRCADDR: 'program0_cmd0_store_addr + program0_cmd0_size - 0xC'
++DESADDR: 'ilcu_base_address + 0x60'
++SRCTRANSCFG:
++  SRCMEMATTR: 'normal_non_cacheable_non_shareable'
+ DESTRANSCFG:
+     DESMEMATTR: 'device'
+-FILLVAL: 0x00000000
+-GPOEN0: 0x0000001F
+-GPOVAL0: 0x00000001
++XADDRINC:
++    SRC: 1
++    DES: 1
+ LINKATTR:
+   LINKMEMATTR: 'normal_non_cacheable_non_shareable'
+ LINKADDR: "program0_cmd1_exec_addr"
++
++SD0: 0xDEADBEEF
++SD1: 0x2BADFEED
++SD_CTL: 0x1
+diff --git a/platform/ext/target/arm/rse/common/bl1/scripts/include/program0_cmd1.yaml b/platform/ext/target/arm/rse/common/bl1/scripts/include/program0_cmd1.yaml
+index e8a9f6e92..02c7d28f4 100644
+--- a/platform/ext/target/arm/rse/common/bl1/scripts/include/program0_cmd1.yaml
++++ b/platform/ext/target/arm/rse/common/bl1/scripts/include/program0_cmd1.yaml
+@@ -1,19 +1,24 @@
+ #-------------------------------------------------------------------------------
+-# Copyright (c) 2023-2024, Arm Limited. All rights reserved.
++# Copyright (c) 2023-2025, Arm Limited. All rights reserved.
+ #
+ # SPDX-License-Identifier: BSD-3-Clause
+ #
+ #-------------------------------------------------------------------------------
+ 
+-# This command sets the address of program1_cmd0 into the DMA350 Channel1
+-# LINKADDR register.
++# This command sets DMA boot enable to 0.
+ 
+ CTRL:
+     XTYPE: 'fill'
+     TRANSIZE: 'word'
+     USEGPO: 1
+-DESADDR: 'dma_channel_1_base_address + reg_offset_dma_channel_linkaddr'
++DESADDR: 'rse_system_control_registers_base_address + reg_offset_system_control_dma_boot_en'
+ XSIZE:
+     DES: 1
+-FILLVAL: "program1_cmd0_exec_addr + 1"
++DESTRANSCFG:
++    DESMEMATTR: 'device'
++FILLVAL: 0x00000000
++GPOEN0: 0x0000001F
++GPOVAL0: 0x00000001
++LINKATTR:
++  LINKMEMATTR: 'normal_non_cacheable_non_shareable'
+ LINKADDR: "program0_cmd2_exec_addr"
+diff --git a/platform/ext/target/arm/rse/common/bl1/scripts/include/program0_cmd2.yaml b/platform/ext/target/arm/rse/common/bl1/scripts/include/program0_cmd2.yaml
+index a1762a979..a926421dd 100644
+--- a/platform/ext/target/arm/rse/common/bl1/scripts/include/program0_cmd2.yaml
++++ b/platform/ext/target/arm/rse/common/bl1/scripts/include/program0_cmd2.yaml
+@@ -1,20 +1,19 @@
+ #-------------------------------------------------------------------------------
+-# Copyright (c) 2023-2024, Arm Limited. All rights reserved.
++# Copyright (c) 2023-2025, Arm Limited. All rights reserved.
+ #
+ # SPDX-License-Identifier: BSD-3-Clause
+ #
+ #-------------------------------------------------------------------------------
+ 
+-# This command writes 0x1 into the DMA350 Channel1 CH_CMD register, this causes
+-# it to start running.
++# This command sets the address of program1_cmd0 into the DMA350 Channel1
++# LINKADDR register.
+ 
+ CTRL:
+     XTYPE: 'fill'
+     TRANSIZE: 'word'
+     USEGPO: 1
+-DESADDR: 'dma_channel_1_base_address + reg_offset_dma_channel_cmd'
++DESADDR: 'dma_channel_1_base_address + reg_offset_dma_channel_linkaddr'
+ XSIZE:
+     DES: 1
+-FILLVAL: 0x00000001
+-GPOVAL0: 0x00000001
+-LINKADDR: "program2_cmd0_exec_addr"
++FILLVAL: "program1_cmd0_exec_addr + 1"
++LINKADDR: "program0_cmd3_exec_addr"
+diff --git a/platform/ext/target/arm/rse/common/bl1/scripts/include/program0_cmd3.yaml b/platform/ext/target/arm/rse/common/bl1/scripts/include/program0_cmd3.yaml
+new file mode 100644
+index 000000000..ea5d4a8a6
+--- /dev/null
++++ b/platform/ext/target/arm/rse/common/bl1/scripts/include/program0_cmd3.yaml
+@@ -0,0 +1,20 @@
++#-------------------------------------------------------------------------------
++# Copyright (c) 2023-2025, Arm Limited. All rights reserved.
++#
++# SPDX-License-Identifier: BSD-3-Clause
++#
++#-------------------------------------------------------------------------------
++
++# This command writes 0x1 into the DMA350 Channel1 CH_CMD register, this causes
++# it to start running.
++
++CTRL:
++    XTYPE: 'fill'
++    TRANSIZE: 'word'
++    USEGPO: 1
++DESADDR: 'dma_channel_1_base_address + reg_offset_dma_channel_cmd'
++XSIZE:
++    DES: 1
++FILLVAL: 0x00000001
++GPOVAL0: 0x00000001
++LINKADDR: "program2_cmd0_exec_addr"
+-- 
+2.34.1
+
