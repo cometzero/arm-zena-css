@@ -1,0 +1,747 @@
+From 90244e35abaf31488eb8f0507b1fe08db8c11700 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Wed, 12 Nov 2025 16:55:59 +0000
+Subject: [PATCH] rse: css-aspen: Support a simple memory model instead of
+ StrataFlash
+
+As the RSE and AP flash are part of the rest of the system and not
+the CSS, the RTL has a simple memory model instead of a StrataFlash.
+
+Add a configuration option and a driver for the simple memory flash
+in case the platform variant is RTL.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../automotive_rd/css-aspen/CMakeLists.txt    |  74 ++-
+ .../Driver_Simple_Memory_Flash.c              | 478 ++++++++++++++++++
+ .../rse_expansion_cmsis_driver_config.h       |   2 +
+ .../rse/automotive_rd/css-aspen/config.cmake  |   6 +
+ .../device/rse_expansion_device_definition.c  |   2 +
+ .../device/rse_expansion_device_definition.h  |   6 +
+ 6 files changed, 547 insertions(+), 21 deletions(-)
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/cmsis_drivers/Driver_Simple_Memory_Flash.c
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt b/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
+index 181a6056a..8810d3b4a 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
+@@ -8,6 +8,21 @@ set(CMAKE_CURRENT_SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR})
+ 
+ add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../../common common)
+ 
++target_compile_definitions(platform_common_interface
++                           INTERFACE
++                               CSS_ASPEN_VARIANT_FVP=0
++                               CSS_ASPEN_VARIANT_RTL=1)
++
++if (TFM_PLATFORM_VARIANT STREQUAL "fvp")
++      target_compile_definitions(platform_common_interface
++                                 INTERFACE TFM_PLATFORM_VARIANT=0)
++elseif (TFM_PLATFORM_VARIANT STREQUAL "rtl")
++      target_compile_definitions(platform_common_interface
++                                 INTERFACE TFM_PLATFORM_VARIANT=1)
++else()
++      message(FATAL_ERROR "Please set TFM_PLATFORM_VARIANT\n")
++endif()
++
+ #========================= Platform Region Defs ===============================#
+ 
+ target_include_directories(platform_region_defs
+@@ -19,22 +34,29 @@ target_include_directories(platform_region_defs
+ 
+ target_sources(platform_bl1_1
+     PRIVATE
+-        cmsis_drivers/Driver_Flash.c
++        $<IF:$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>,
++            cmsis_drivers/Driver_Flash.c,
++            cmsis_drivers/Driver_Simple_Memory_Flash.c>
+         device/rse_expansion_device_definition.c
+         device/host_device_definition.c
+-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi/cfi_drv.c
+-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi/cfi_drv.c>
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c>
+         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c>
+         $<$<BOOL:${RSE_USE_HOST_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_pl011.c>
+ )
+ 
++target_compile_definitions(platform_bl1_1
++    PRIVATE
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:PLATFORM_HAS_STRATA_FLASH>
++)
++
+ target_include_directories(platform_bl1_1_interface
+     INTERFACE
+         cmsis_drivers
+         device
+-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi
+-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/common
+-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi>
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/common>
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata>
+         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011>
+ )
+ 
+@@ -46,9 +68,9 @@ target_include_directories(platform_bl1_2
+     PUBLIC
+         cmsis_drivers
+         device
+-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi
+-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/common
+-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi>
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/common>
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata>
+         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011>
+ )
+ 
+@@ -65,7 +87,9 @@ target_sources(platform_bl2
+         bl2/boot_hal_bl2.c
+         bl2/flash_map_bl2.c
+         bl2/scmi_comms.c
+-        cmsis_drivers/Driver_Flash.c
++        $<IF:$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>,
++            cmsis_drivers/Driver_Flash.c,
++            cmsis_drivers/Driver_Simple_Memory_Flash.c>
+         device/host_device_definition.c
+         device/rse_expansion_device_definition.c
+         device/tfm_plat_boot_measurement.c
+@@ -73,8 +97,8 @@ target_sources(platform_bl2
+         $<$<BOOL:${PLATFORM_HOST_HAS_SI_CL}>:${CMAKE_CURRENT_SOURCE_DIR}/host_drivers/scr_drv.c>
+         scmi/scmi_hal.c
+         scmi/scmi_power_domain.c
+-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi/cfi_drv.c
+-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi/cfi_drv.c>
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c>
+         ${PLATFORM_DIR}/ext/target/arm/rse/common/fip_parser/fip_parser.c
+         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c>
+         $<$<BOOL:${RSE_USE_HOST_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_pl011.c>
+@@ -91,9 +115,9 @@ target_include_directories(platform_bl2
+         device
+         host_drivers
+         scmi
+-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi
+-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/common
+-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi>
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/common>
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata>
+         ${PLATFORM_DIR}/ext/target/arm/rse/common/fip_parser
+         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011>
+ )
+@@ -103,6 +127,7 @@ target_compile_definitions(platform_bl2
+         $<$<BOOL:${PLATFORM_HOST_HAS_SI_CL}>:PLATFORM_HOST_HAS_SI_CL>
+         $<$<BOOL:${PLATFORM_RSE_HAS_ATU_OWNERSHIP}>:PLATFORM_RSE_HAS_ATU_OWNERSHIP>
+         SCMI_COMMS_FOR_BL2_POLLING_MODE
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:PLATFORM_HAS_STRATA_FLASH>
+ )
+ 
+ target_sources(bootutil
+@@ -143,21 +168,23 @@ target_include_directories(platform_s
+     PUBLIC
+         cmsis_drivers
+         device
+-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi
+-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/common
+-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi>
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/common>
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata>
+         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011>
+ )
+ 
+ target_sources(platform_s
+     PRIVATE
+-        cmsis_drivers/Driver_Flash.c
++        $<IF:$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>,
++            cmsis_drivers/Driver_Flash.c,
++            cmsis_drivers/Driver_Simple_Memory_Flash.c>
+         device/host_device_definition.c
+         device/rse_expansion_device_definition.c
+         $<$<BOOL:${TFM_MULTI_CORE_TOPOLOGY}>:${CMAKE_CURRENT_SOURCE_DIR}/sfcp/sfcp_platform.c>
+         $<$<BOOL:${TFM_MULTI_CORE_TOPOLOGY}>:${CMAKE_CURRENT_SOURCE_DIR}/sfcp/sfcp_permissions_hal.c>
+-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi/cfi_drv.c
+-        ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/cfi/cfi_drv.c>
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c>
+         $<$<BOOL:${RSE_USE_HOST_UART}>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c>
+         $<$<BOOL:${RSE_USE_HOST_UART}>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART_pl011.c>
+ )
+@@ -169,6 +196,11 @@ target_compile_definitions(platform_s
+         $<$<BOOL:${PLATFORM_RSE_HAS_ATU_OWNERSHIP}>:PLATFORM_RSE_HAS_ATU_OWNERSHIP>
+ )
+ 
++target_compile_definitions(platform_s
++    PRIVATE
++        $<$<BOOL:${PLATFORM_HAS_STRATA_FLASH}>:PLATFORM_HAS_STRATA_FLASH>
++)
++
+ #========================= SCMI Hardware Abstraction Layer ====================#
+ 
+ add_library(scmi_hal INTERFACE)
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/cmsis_drivers/Driver_Simple_Memory_Flash.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/cmsis_drivers/Driver_Simple_Memory_Flash.c
+new file mode 100644
+index 000000000..39cd72ca0
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/cmsis_drivers/Driver_Simple_Memory_Flash.c
+@@ -0,0 +1,478 @@
++/*
++ * SPDX-License-Identifier: BSD-3-Clause
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ */
++
++#include <string.h>
++#include <stdint.h>
++#include "Driver_Flash.h"
++#include "RTE_Device.h"
++#include "platform_base_address.h"
++#include "host_base_address.h"
++
++#ifndef ARG_UNUSED
++#define ARG_UNUSED(arg)  ((void)arg)
++#endif
++
++/* Driver version */
++#define ARM_FLASH_DRV_VERSION      ARM_DRIVER_VERSION_MAJOR_MINOR(1, 1)
++#define ARM_FLASH_DRV_ERASE_VALUE  0xFF
++
++/**
++ * Data width values for ARM_FLASH_CAPABILITIES::data_width
++ * \ref ARM_FLASH_CAPABILITIES
++ */
++ enum {
++    DATA_WIDTH_8BIT   = 0u,
++    DATA_WIDTH_16BIT,
++    DATA_WIDTH_32BIT,
++    DATA_WIDTH_ENUM_SIZE
++};
++
++static const uint32_t data_width_byte[DATA_WIDTH_ENUM_SIZE] = {
++    sizeof(uint8_t),
++    sizeof(uint16_t),
++    sizeof(uint32_t),
++};
++
++/*
++ * ARM FLASH device structure
++ *
++ * This driver just emulates a flash interface and behaviour on top of the SRAM
++ * memory.
++ */
++struct arm_flash_dev_t {
++    const uint32_t memory_base;   /*!< FLASH memory base address */
++    ARM_FLASH_INFO *data;         /*!< FLASH data */
++};
++
++/* Flash Status */
++static ARM_FLASH_STATUS FlashStatus = {
++    0, /* Flash busy flag. */
++    0, /* Read/Program/Erase error flag */
++    0  /* Reserved */
++};
++
++/* Driver Version */
++static const ARM_DRIVER_VERSION DriverVersion = {
++    ARM_FLASH_API_VERSION,
++    ARM_FLASH_DRV_VERSION
++};
++
++/* Driver Capabilities */
++static const ARM_FLASH_CAPABILITIES DriverCapabilities = {
++    0, /* event_ready */
++    0, /* data_width = 0:8-bit, 1:16-bit, 2:32-bit */
++    1  /* erase_chip */
++};
++
++static int32_t is_range_valid(struct arm_flash_dev_t *flash_dev,
++                              uint32_t offset)
++{
++    uint32_t flash_limit = 0;
++    int32_t rc = 0;
++
++    if ((flash_dev->data->sector_count == 0) ||
++        (flash_dev->data->sector_size == 0)) {
++        return -1;
++    }
++
++    flash_limit = (flash_dev->data->sector_count * flash_dev->data->sector_size)
++                   - 1;
++
++    if (offset > flash_limit) {
++        rc = -1;
++    }
++    return rc;
++}
++
++static int32_t is_write_aligned(struct arm_flash_dev_t *flash_dev,
++                                uint32_t param)
++{
++    int32_t rc = 0;
++
++    if ((param % flash_dev->data->program_unit) != 0) {
++        rc = -1;
++    }
++    return rc;
++}
++
++static int32_t is_sector_aligned(struct arm_flash_dev_t *flash_dev,
++                                 uint32_t offset)
++{
++    int32_t rc = 0;
++
++    if ((offset % flash_dev->data->sector_size) != 0) {
++        rc = -1;
++    }
++    return rc;
++}
++
++static int32_t is_flash_ready_to_write(const uint8_t *start_addr, uint32_t cnt)
++{
++    int32_t rc = 0;
++    uint32_t i;
++
++    for (i = 0; i < cnt; i++) {
++        if(start_addr[i] != ARM_FLASH_DRV_ERASE_VALUE) {
++            rc = -1;
++            break;
++        }
++    }
++
++    return rc;
++}
++
++static ARM_FLASH_INFO ARM_FLASH0_DEV_DATA = {
++    .sector_info    = NULL,     /* Uniform sector layout */
++    .sector_count   = BOOT_FLASH_SIZE / 0x1000,
++    .sector_size    = 0x1000,
++    .page_size      = 256U,
++    .program_unit   = 1U,
++    .erased_value   = ARM_FLASH_DRV_ERASE_VALUE
++};
++
++static struct arm_flash_dev_t ARM_FLASH0_DEV = {
++    .memory_base = BOOT_FLASH_BASE_S,
++    .data        = &ARM_FLASH0_DEV_DATA
++};
++
++struct arm_flash_dev_t *FLASH0_DEV = &ARM_FLASH0_DEV;
++
++/*
++ * Functions
++ */
++
++static ARM_DRIVER_VERSION ARM_Flash0_GetVersion(void)
++{
++    return DriverVersion;
++}
++
++static ARM_FLASH_CAPABILITIES ARM_Flash0_GetCapabilities(void)
++{
++    return DriverCapabilities;
++}
++
++static int32_t ARM_Flash0_Initialize(ARM_Flash_SignalEvent_t cb_event)
++{
++    ARG_UNUSED(cb_event);
++
++    if (DriverCapabilities.data_width >= DATA_WIDTH_ENUM_SIZE) {
++        return ARM_DRIVER_ERROR;
++    }
++
++    /* Nothing to be done */
++    return ARM_DRIVER_OK;
++}
++
++static int32_t ARM_Flash0_Uninitialize(void)
++{
++    /* Nothing to be done */
++    return ARM_DRIVER_OK;
++}
++
++static int32_t ARM_Flash0_PowerControl(ARM_POWER_STATE state)
++{
++    switch (state) {
++    case ARM_POWER_FULL:
++        /* Nothing to be done */
++        return ARM_DRIVER_OK;
++        break;
++
++    case ARM_POWER_OFF:
++    case ARM_POWER_LOW:
++    default:
++        return ARM_DRIVER_ERROR_UNSUPPORTED;
++    }
++}
++
++static int32_t ARM_Flash0_ReadData(uint32_t addr, void *data, uint32_t cnt)
++{
++    uint32_t start_addr = FLASH0_DEV->memory_base + addr;
++    uint32_t byte_cnt = 0;
++    int32_t rc = 0;
++
++    /* Conversion between data items and bytes */
++    byte_cnt = cnt * data_width_byte[DriverCapabilities.data_width];
++
++    /* Check flash memory boundaries */
++    rc = is_range_valid(FLASH0_DEV, addr + byte_cnt);
++    if (rc != 0) {
++        return ARM_DRIVER_ERROR_PARAMETER;
++    }
++
++    /* Flash interface just emulated over SRAM, use memcpy */
++    memcpy(data, (void *)start_addr, byte_cnt);
++
++    return cnt;
++}
++
++static int32_t ARM_Flash0_ProgramData(uint32_t addr, const void *data,
++                                      uint32_t cnt)
++{
++    uint32_t start_addr = FLASH0_DEV->memory_base + addr;
++    uint32_t byte_cnt = 0;
++    int32_t rc = 0;
++
++    /* Conversion between data items and bytes */
++    byte_cnt = cnt * data_width_byte[DriverCapabilities.data_width];
++
++    /* Check flash memory boundaries and alignment with minimal write size */
++    rc  = is_range_valid(FLASH0_DEV, addr + byte_cnt);
++    rc |= is_write_aligned(FLASH0_DEV, addr);
++    rc |= is_write_aligned(FLASH0_DEV, byte_cnt);
++    if (rc != 0) {
++        return ARM_DRIVER_ERROR_PARAMETER;
++    }
++
++    /* Check if the flash area to write the data was erased previously */
++    rc = is_flash_ready_to_write((const uint8_t*)start_addr, byte_cnt);
++    if (rc != 0) {
++        return ARM_DRIVER_ERROR;
++    }
++
++    /* Flash interface just emulated over SRAM, use memcpy */
++    memcpy((void *)start_addr, data, byte_cnt);
++
++    return cnt;
++}
++
++static int32_t ARM_Flash0_EraseSector(uint32_t addr)
++{
++    uint32_t start_addr = FLASH0_DEV->memory_base + addr;
++    uint32_t rc = 0;
++
++    rc  = is_range_valid(FLASH0_DEV, addr);
++    rc |= is_sector_aligned(FLASH0_DEV, addr);
++    if (rc != 0) {
++        return ARM_DRIVER_ERROR_PARAMETER;
++    }
++
++    /* Flash interface just emulated over SRAM, use memset */
++    memset((void *)start_addr,
++           FLASH0_DEV->data->erased_value,
++           FLASH0_DEV->data->sector_size);
++    return ARM_DRIVER_OK;
++}
++
++static int32_t ARM_Flash0_EraseChip(void)
++{
++    uint32_t i;
++    uint32_t addr = FLASH0_DEV->memory_base;
++    int32_t rc = ARM_DRIVER_ERROR_UNSUPPORTED;
++
++    /* Check driver capability erase_chip bit */
++    if (DriverCapabilities.erase_chip == 1) {
++        for (i = 0; i < FLASH0_DEV->data->sector_count; i++) {
++            /* Flash interface just emulated over SRAM, use memset */
++            memset((void *)addr,
++                   FLASH0_DEV->data->erased_value,
++                   FLASH0_DEV->data->sector_size);
++
++            addr += FLASH0_DEV->data->sector_size;
++            rc = ARM_DRIVER_OK;
++        }
++    }
++    return rc;
++}
++
++static ARM_FLASH_STATUS ARM_Flash0_GetStatus(void)
++{
++    return FlashStatus;
++}
++
++static ARM_FLASH_INFO * ARM_Flash0_GetInfo(void)
++{
++    return FLASH0_DEV->data;
++}
++
++ARM_DRIVER_FLASH Driver_FLASH0 = {
++    ARM_Flash0_GetVersion,
++    ARM_Flash0_GetCapabilities,
++    ARM_Flash0_Initialize,
++    ARM_Flash0_Uninitialize,
++    ARM_Flash0_PowerControl,
++    ARM_Flash0_ReadData,
++    ARM_Flash0_ProgramData,
++    ARM_Flash0_EraseSector,
++    ARM_Flash0_EraseChip,
++    ARM_Flash0_GetStatus,
++    ARM_Flash0_GetInfo
++};
++
++static ARM_FLASH_INFO ARM_FLASH1_DEV_DATA = {
++    .sector_info    = NULL,     /* Uniform sector layout */
++    .sector_count   = AP_BOOT_FLASH_SIZE / 0x1000,
++    .sector_size    = 0x1000,
++    .page_size      = 256U,
++    .program_unit   = 1U,
++    .erased_value   = ARM_FLASH_DRV_ERASE_VALUE
++};
++
++static struct arm_flash_dev_t ARM_FLASH1_DEV = {
++    .memory_base = HOST_AP_FLASH_BASE,
++    .data        = &ARM_FLASH1_DEV_DATA
++};
++
++struct arm_flash_dev_t *FLASH1_DEV = &ARM_FLASH1_DEV;
++
++/*
++ * Functions
++ */
++
++static ARM_DRIVER_VERSION ARM_Flash1_GetVersion(void)
++{
++    return DriverVersion;
++}
++
++static ARM_FLASH_CAPABILITIES ARM_Flash1_GetCapabilities(void)
++{
++    return DriverCapabilities;
++}
++
++static int32_t ARM_Flash1_Initialize(ARM_Flash_SignalEvent_t cb_event)
++{
++    ARG_UNUSED(cb_event);
++
++    if (DriverCapabilities.data_width >= DATA_WIDTH_ENUM_SIZE) {
++        return ARM_DRIVER_ERROR;
++    }
++
++    /* Nothing to be done */
++    return ARM_DRIVER_OK;
++}
++
++static int32_t ARM_Flash1_Uninitialize(void)
++{
++    /* Nothing to be done */
++    return ARM_DRIVER_OK;
++}
++
++static int32_t ARM_Flash1_PowerControl(ARM_POWER_STATE state)
++{
++    switch (state) {
++    case ARM_POWER_FULL:
++        /* Nothing to be done */
++        return ARM_DRIVER_OK;
++        break;
++
++    case ARM_POWER_OFF:
++    case ARM_POWER_LOW:
++    default:
++        return ARM_DRIVER_ERROR_UNSUPPORTED;
++    }
++}
++
++static int32_t ARM_Flash1_ReadData(uint32_t addr, void *data, uint32_t cnt)
++{
++    uint32_t start_addr = FLASH1_DEV->memory_base + addr;
++    uint32_t byte_cnt = 0;
++    int32_t rc = 0;
++
++    /* Conversion between data items and bytes */
++    byte_cnt = cnt * data_width_byte[DriverCapabilities.data_width];
++
++    /* Check flash memory boundaries */
++    rc = is_range_valid(FLASH1_DEV, addr + byte_cnt);
++    if (rc != 0) {
++        return ARM_DRIVER_ERROR_PARAMETER;
++    }
++
++    /* Flash interface just emulated over SRAM, use memcpy */
++    memcpy(data, (void *)start_addr, byte_cnt);
++
++    return cnt;
++}
++
++static int32_t ARM_Flash1_ProgramData(uint32_t addr, const void *data,
++                                      uint32_t cnt)
++{
++    uint32_t start_addr = FLASH1_DEV->memory_base + addr;
++    uint32_t byte_cnt = 0;
++    int32_t rc = 0;
++
++    /* Conversion between data items and bytes */
++    byte_cnt = cnt * data_width_byte[DriverCapabilities.data_width];
++
++    /* Check flash memory boundaries and alignment with minimal write size */
++    rc  = is_range_valid(FLASH1_DEV, addr + byte_cnt);
++    rc |= is_write_aligned(FLASH1_DEV, addr);
++    rc |= is_write_aligned(FLASH1_DEV, byte_cnt);
++    if (rc != 0) {
++        return ARM_DRIVER_ERROR_PARAMETER;
++    }
++
++    /* Check if the flash area to write the data was erased previously */
++    rc = is_flash_ready_to_write((const uint8_t*)start_addr, byte_cnt);
++    if (rc != 0) {
++        return ARM_DRIVER_ERROR;
++    }
++
++    /* Flash interface just emulated over SRAM, use memcpy */
++    memcpy((void *)start_addr, data, byte_cnt);
++
++    return cnt;
++}
++
++static int32_t ARM_Flash1_EraseSector(uint32_t addr)
++{
++    uint32_t start_addr = FLASH1_DEV->memory_base + addr;
++    uint32_t rc = 0;
++
++    rc  = is_range_valid(FLASH1_DEV, addr);
++    rc |= is_sector_aligned(FLASH1_DEV, addr);
++    if (rc != 0) {
++        return ARM_DRIVER_ERROR_PARAMETER;
++    }
++
++    /* Flash interface just emulated over SRAM, use memset */
++    memset((void *)start_addr,
++           FLASH1_DEV->data->erased_value,
++           FLASH1_DEV->data->sector_size);
++    return ARM_DRIVER_OK;
++}
++
++static int32_t ARM_Flash1_EraseChip(void)
++{
++    uint32_t i;
++    uint32_t addr = FLASH1_DEV->memory_base;
++    int32_t rc = ARM_DRIVER_ERROR_UNSUPPORTED;
++
++    /* Check driver capability erase_chip bit */
++    if (DriverCapabilities.erase_chip == 1) {
++        for (i = 0; i < FLASH1_DEV->data->sector_count; i++) {
++            /* Flash interface just emulated over SRAM, use memset */
++            memset((void *)addr,
++                   FLASH1_DEV->data->erased_value,
++                   FLASH1_DEV->data->sector_size);
++
++            addr += FLASH1_DEV->data->sector_size;
++            rc = ARM_DRIVER_OK;
++        }
++    }
++    return rc;
++}
++
++static ARM_FLASH_STATUS ARM_Flash1_GetStatus(void)
++{
++    return FlashStatus;
++}
++
++static ARM_FLASH_INFO * ARM_Flash1_GetInfo(void)
++{
++    return FLASH1_DEV->data;
++}
++
++ARM_DRIVER_FLASH Driver_FLASH1 = {
++    ARM_Flash1_GetVersion,
++    ARM_Flash1_GetCapabilities,
++    ARM_Flash1_Initialize,
++    ARM_Flash1_Uninitialize,
++    ARM_Flash1_PowerControl,
++    ARM_Flash1_ReadData,
++    ARM_Flash1_ProgramData,
++    ARM_Flash1_EraseSector,
++    ARM_Flash1_EraseChip,
++    ARM_Flash1_GetStatus,
++    ARM_Flash1_GetInfo
++};
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/cmsis_drivers/rse_expansion_cmsis_driver_config.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/cmsis_drivers/rse_expansion_cmsis_driver_config.h
+index cb12a7038..3fd5ab122 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/cmsis_drivers/rse_expansion_cmsis_driver_config.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/cmsis_drivers/rse_expansion_cmsis_driver_config.h
+@@ -14,8 +14,10 @@
+ #define UART0_DEV                    UART0_PL011_DEV_NS
+ #endif /* RSE_USE_HOST_UART */
+ 
++#ifdef PLATFORM_HAS_STRATA_FLASH
+ #define FLASH0_DEV                   SPI_STRATAFLASHJ3_DEV
+ 
+ #define FLASH1_DEV                   SPI_STRATAFLASHJ3_AP_DEV
++#endif /* PLATFORM_HAS_STRATA_FLASH */
+ 
+ #endif  /* __RSE_EXPANSION_CMSIS_DRIVER_CONFIG_H__ */
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/config.cmake b/platform/ext/target/arm/rse/automotive_rd/css-aspen/config.cmake
+index 00d21bb23..3aa4278fc 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/config.cmake
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/config.cmake
+@@ -52,5 +52,11 @@ set(TFM_CONFIG_FWU_MAX_WRITE_SIZE       4096     CACHE STRING  "The maximum perm
+ set(MCUBOOT_CUSTOM_DATA_SHARING_FUNCTION   ON    CACHE BOOL    "Enable platform-defined data sharing function between the bootloader and runtime firmware")
+ set(FWU_DEVICE_IMPL_INFO_DEF_FILE       "${CMAKE_CURRENT_LIST_DIR}/fwu/tfm_fwu_impl_info.h"    CACHE STRING    "The platform specific header file defining psa_fwu_impl_info_t structure")
+ 
++if (TFM_PLATFORM_VARIANT STREQUAL "fvp")
++    set(PLATFORM_HAS_STRATA_FLASH      ON       CACHE BOOL    "Whether the platform has a Srata flash or a simple memory model flash")
++else()
++    set(PLATFORM_HAS_STRATA_FLASH      OFF      CACHE BOOL    "Whether the platform has a Srata flash or a simple memory model flash")
++endif()
++
+ # Once all cache options are set, set common options as fallback
+ include(${CMAKE_CURRENT_LIST_DIR}/../../common/config.cmake)
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/rse_expansion_device_definition.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/rse_expansion_device_definition.c
+index f63a57e27..ba6b9f408 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/rse_expansion_device_definition.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/rse_expansion_device_definition.c
+@@ -14,6 +14,7 @@
+ #include "platform_base_address.h"
+ #include "host_si_memory_map.h"
+ 
++#ifdef PLATFORM_HAS_STRATA_FLASH
+ static const struct cfi_dev_cfg_t CFI_DEV_CFG_S = {
+     .base = BOOT_FLASH_BASE_S,
+ };
+@@ -46,6 +47,7 @@ struct cfi_strataflashj3_dev_t SPI_STRATAFLASHJ3_AP_DEV = {
+     .program_unit = 1U,
+     .is_initialized = false,
+ };
++#endif /* PLATFORM_HAS_STRATA_FLASH */
+ 
+ struct mhu_v3_x_dev_t MHU_SI_CL0_SENDER_DEV_S = {
+     .version = 3,
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/rse_expansion_device_definition.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/rse_expansion_device_definition.h
+index 4ed02d482..5e8ffaed2 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/rse_expansion_device_definition.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/rse_expansion_device_definition.h
+@@ -14,14 +14,20 @@
+ 
+ #include "mhu_v3_x.h"
+ #include "rse_expansion_device_cfg.h"
++
++#ifdef PLATFORM_HAS_STRATA_FLASH
+ #include "spi_strataflashj3_flash_lib.h"
++#endif /* PLATFORM_HAS_STRATA_FLASH */
+ 
+ #ifdef __cplusplus
+ extern "C" {
+ #endif
+ 
++#ifdef PLATFORM_HAS_STRATA_FLASH
+ extern struct cfi_strataflashj3_dev_t SPI_STRATAFLASHJ3_DEV;
+ extern struct cfi_strataflashj3_dev_t SPI_STRATAFLASHJ3_AP_DEV;
++#endif /* PLATFORM_HAS_STRATA_FLASH */
++
+ extern struct mhu_v3_x_dev_t MHU_SI_CL0_SENDER_DEV_S;
+ extern struct mhu_v3_x_dev_t MHU_SI_CL0_RECEIVER_DEV_S;
+ 
+-- 
+2.34.1
+

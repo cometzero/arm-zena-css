@@ -125,6 +125,7 @@ SRC_URI:append = " \
     file://0064-rse-css-aspen-Increase-RSE-clock-frequency-to-align-.patch \
     file://0065-rse-css-aspen-Prevent-SI-RAM-ECC-errors.patch \
     file://0066-rse-css-aspen-Modify-ATU-mapped-peripheral-SRAM-conf.patch \
+    file://0067-rse-css-aspen-Support-a-simple-memory-model-instead-.patch \
 "
 
 # cSpell:enable

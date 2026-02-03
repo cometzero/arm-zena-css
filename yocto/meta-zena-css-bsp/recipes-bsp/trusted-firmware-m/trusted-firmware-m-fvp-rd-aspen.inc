@@ -24,6 +24,11 @@ EXTRA_OECMAKE += "-DRSE_ENABLE_TRAM:BOOL=ON"
 # Set the number of component images in a firmware bank
 EXTRA_OECMAKE += "-DNR_OF_IMAGES_IN_FW_BANK=${NR_IMAGES_PER_FWU_BANK}"
 
+# Set the Aspen variant
+EXTRA_OECMAKE += " \
+    -D TFM_PLATFORM_VARIANT="${@oe.utils.conditional('RD_ASPEN_VARIANT', 'rtl', 'rtl', 'fvp', d)}" \
+"
+
 # cSpell:enable
 
 COMPATIBLE_MACHINE = "fvp-rd-aspen"
