@@ -1,0 +1,31 @@
+From 5f8009c744a2f2e97a8a45a17ef7b85ff43930eb Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Fri, 24 Oct 2025 14:13:46 +0100
+Subject: [PATCH] fix(rdaspen): initialize PFDI monitoring for configured cores
+ only
+
+During PFDI monitor initialization, initialize only the configured
+cores on the platform.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ drivers/arm/css/scmi/vendor/scmi_pfdi_monitor.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/arm/css/scmi/vendor/scmi_pfdi_monitor.c b/drivers/arm/css/scmi/vendor/scmi_pfdi_monitor.c
+index b6f9eab80..1c62f7032 100644
+--- a/drivers/arm/css/scmi/vendor/scmi_pfdi_monitor.c
++++ b/drivers/arm/css/scmi/vendor/scmi_pfdi_monitor.c
+@@ -152,7 +152,7 @@ void plat_scmi_pfdi_monitor_setup(void)
+ 
+ 	NOTICE("Initializing SCMI PFDI Monitor driver\n");
+ 
+-	for (idx = 0; idx < PLAT_ARM_SCMI_PFDI_MONITOR_CHANNEL_COUNT; idx++) {
++	for (idx = 0; idx < PLATFORM_CORE_COUNT; idx++) {
+ 		scmi_pfdi_monitor_channels[idx].info = plat_css_get_scmi_pfdi_monitor_info(idx);
+ 		scmi_pfdi_monitor_channels[idx].lock = &scmi_pfdi_monitor_lock[idx];
+ 		scmi_pfdi_monitor_handles[idx] = scmi_pfdi_monitor_init(&scmi_pfdi_monitor_channels[idx]);
+-- 
+2.34.1
+
