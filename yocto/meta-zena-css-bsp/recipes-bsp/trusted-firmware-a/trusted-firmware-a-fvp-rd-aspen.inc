@@ -74,6 +74,7 @@ SRC_URI:append = " \
     file://0041-fix-rdaspen-ras-Mark-CPER-affinity-level-valid.patch \
     file://0042-refac-rdaspen-remove-rse-comms-from-measured-boot.patch \
     file://0043-fix-rdaspen-dts-make-cache-nodes-DT-spec-compliant.patch \
+    file://0044-fix-rdaspen-fix-TrustZone-extension-check.patch \
 "
 # cSpell:enable
 
