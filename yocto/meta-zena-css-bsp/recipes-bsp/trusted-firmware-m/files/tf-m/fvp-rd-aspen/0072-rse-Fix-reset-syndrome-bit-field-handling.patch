@@ -1,0 +1,76 @@
+From ad1805edaa91499f84a7382ea9ef094cce711406 Mon Sep 17 00:00:00 2001
+From: Amjad Ouled-Ameur <amjad.ouled-ameur@arm.com>
+Date: Wed, 7 Jan 2026 17:11:29 +0000
+Subject: [PATCH] rse: Fix reset syndrome bit field handling
+
+The current parity calculation for the SW_RESET syndrome field is
+incorrect, which can lead to invalid reset syndromes being generated.
+
+As a workaround, update the syndrome encoding to always use an even
+number of set bits, ensuring correct parity until the underlying
+logic is fixed.
+
+Upstream-Status: Inappropriate [Workaround]
+Signed-off-by: Amjad Ouled-Ameur <amjad.ouled-ameur@arm.com>
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ platform/ext/target/arm/rse/common/rse_persistent_data.h  | 8 ++++----
+ platform/ext/target/arm/rse/common/rse_sam_config.c       | 2 +-
+ .../ext/target/arm/rse/common/tfm_hal_platform_reset.c    | 2 +-
+ 3 files changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/platform/ext/target/arm/rse/common/rse_persistent_data.h b/platform/ext/target/arm/rse/common/rse_persistent_data.h
+index 578edc421..cf6dfd4f9 100644
+--- a/platform/ext/target/arm/rse/common/rse_persistent_data.h
++++ b/platform/ext/target/arm/rse/common/rse_persistent_data.h
+@@ -133,8 +133,8 @@ static inline void __set_persistent_data_flag(uint32_t bitfield_pos, uint32_t bi
+ #ifdef RSE_PERSISTENT_DATA_FLAG_REG_ADDR
+ #define RSE_GET_PERSISTENT_DATA_INITIALIZED_FLAG()                          \
+     ((*RSE_PERSISTENT_DATA_FLAG_BASE >>                                     \
+-      RSE_PERSISTENT_DATA_FLAGS_PERSISTENT_DATA_INITIALIZED_BITFIELD_POS) & \
+-     0b1)
++      29) & \
++     0b11)
+ 
+ #define RSE_SET_PERSISTENT_DATA_INITIALISED_FLAG(_val) \
+     RSE_SET_PERSISTENT_DATA_FLAG(RSE_PERSISTENT_DATA_FLAGS_PERSISTENT_DATA_INITIALIZED, _val)
+@@ -142,8 +142,8 @@ static inline void __set_persistent_data_flag(uint32_t bitfield_pos, uint32_t bi
+ #else
+ #define RSE_GET_PERSISTENT_DATA_INITIALIZED_FLAG()                            \
+     ((((struct rse_sysctrl_t *)RSE_SYSCTRL_BASE_S)->reset_syndrome >>         \
+-      (RSE_PERSISTENT_DATA_FLAGS_PERSISTENT_DATA_INITIALIZED_BITFIELD_POS)) & \
+-     0b1)
++      (29)) & \
++     0b11)
+ 
+ /* Flag is set in tfm_hal_system_reset when we come to reset the system */
+ #define RSE_SET_PERSISTENT_DATA_INITIALISED_FLAG(_val) \
+diff --git a/platform/ext/target/arm/rse/common/rse_sam_config.c b/platform/ext/target/arm/rse/common/rse_sam_config.c
+index 57f8d73c2..437829ed0 100644
+--- a/platform/ext/target/arm/rse/common/rse_sam_config.c
++++ b/platform/ext/target/arm/rse/common/rse_sam_config.c
+@@ -176,7 +176,7 @@ static const enum sam_response_t rse_responses[RSE_SAM_EVENT_COUNT] = {
+     [RSE_SAM_EVENT_SIC_MPC_PARITY_ERROR]    = SAM_RESPONSE_NMI,
+     [RSE_SAM_EVENT_ATU_PARITY_ERROR]        = SAM_RESPONSE_NMI,
+     [RSE_SAM_EVENT_PPR_PARITY_ERROR]        = SAM_RESPONSE_NMI,
+-    [RSE_SAM_EVENT_SYSCTRL_PARITY_ERROR]    = SAM_RESPONSE_NMI,
++    [RSE_SAM_EVENT_SYSCTRL_PARITY_ERROR]    = SAM_RESPONSE_NONE,
+     [RSE_SAM_EVENT_CPU_PPB_PARITY_ERROR]    = SAM_RESPONSE_NMI,
+     [RSE_SAM_EVENT_SACFG_PARITY_ERROR]      = SAM_RESPONSE_NMI,
+     [RSE_SAM_EVENT_NSACFG_PARITY_ERROR]     = SAM_RESPONSE_NMI,
+diff --git a/platform/ext/target/arm/rse/common/tfm_hal_platform_reset.c b/platform/ext/target/arm/rse/common/tfm_hal_platform_reset.c
+index 4452357cd..2ac183d87 100644
+--- a/platform/ext/target/arm/rse/common/tfm_hal_platform_reset.c
++++ b/platform/ext/target/arm/rse/common/tfm_hal_platform_reset.c
+@@ -25,7 +25,7 @@ __NO_RETURN void tfm_hal_system_reset(uint32_t sw_reset_syn_value)
+ 
+ #ifndef RSE_PERSISTENT_DATA_FLAG_REG_ADDR
+     sw_reset_syn_value |=
+-        (0b1 << RSE_PERSISTENT_DATA_FLAGS_PERSISTENT_DATA_INITIALIZED_BITFIELD_POS);
++        (0b11 << 29);
+ #else
+     /* Persistent data should be initialised before the first reset */
+     assert(RSE_GET_PERSISTENT_DATA_INITIALIZED_FLAG());
+-- 
+2.34.1
+

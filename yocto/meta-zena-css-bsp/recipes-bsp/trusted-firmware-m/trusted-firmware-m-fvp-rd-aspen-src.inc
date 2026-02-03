@@ -130,6 +130,7 @@ SRC_URI:append = " \
     file://0069-rse-css-aspen-Enable-SI-UART-debug-allowed-bit.patch \
     file://0070-rse-Preserve-provisioning-bundle-during-boot.patch \
     file://0071-rse-skip-SAM-response-configuration-during-secure-pr.patch \
+    file://0072-rse-Fix-reset-syndrome-bit-field-handling.patch \
 "
 
 # cSpell:enable
