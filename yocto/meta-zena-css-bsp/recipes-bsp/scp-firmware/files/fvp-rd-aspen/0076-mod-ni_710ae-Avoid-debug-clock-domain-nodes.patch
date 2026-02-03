@@ -1,0 +1,44 @@
+From 71d3e0215f71bed2900e8832d67b47bf550e639d Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Wed, 4 Feb 2026 13:44:13 +0000
+Subject: [PATCH] mod/ni_710ae: Avoid debug clock domain nodes
+
+While doing NI710AE discovery, the debug clock domain nodes
+should be avoided if the debug mode is not enabled.
+
+The debug clock node ID needs to be configurable as it might
+not be the same for all platforms. Also such nodes can be
+discovered if debug mode is enabled.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ module/ni_710ae/src/ni_710ae_discovery_drv.c | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/module/ni_710ae/src/ni_710ae_discovery_drv.c b/module/ni_710ae/src/ni_710ae_discovery_drv.c
+index 400fc7683..8ad05bdce 100644
+--- a/module/ni_710ae/src/ni_710ae_discovery_drv.c
++++ b/module/ni_710ae/src/ni_710ae_discovery_drv.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -101,6 +101,10 @@ int ni710ae_discovery(
+ 
+     /* Fetch number of children */
+     if (ni710ae_type_is_domain(cfg_node->type)) {
++        /* TODO: Skip this check if debug mode is enabled */
++        if ((cfg_node->type == NI710AE_NODE_TYPE_CD) && (cfg_node->id == 0x1)) {
++            return FWK_SUCCESS;
++        }
+         child_count =
+             ((struct ni710ae_domain_cfg_hdr *)(hdr_base))->child_node_info;
+     } else if (ni710ae_type_is_component(cfg_node->type)) {
+-- 
+2.34.1
+
