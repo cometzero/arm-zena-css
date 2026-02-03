@@ -1,0 +1,66 @@
+From d7f1c399215b4b289560a77ac10913e59367807a Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Fri, 24 Oct 2025 14:15:47 +0100
+Subject: [PATCH] fix(rdaspen): use a different MHUv3 device for PFDI
+ monitoring
+
+The MHUv3 devices between AP<->SI CL0 have only 16 doorbell channels,
+which would not be enough for both PSCI and PFDI monitoring for all
+cores. Use a completely different MHUv3 device instead for PFDI
+monitoring only.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../automotive_rd/platform/rdaspen/include/platform_def.h   | 6 ++++++
+ .../automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c     | 6 ++----
+ 2 files changed, 8 insertions(+), 4 deletions(-)
+
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+index 9ab70d1b0..5861ab0fd 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+@@ -116,6 +116,12 @@
+  */
+ #define PLAT_CSS_MHU_BASE			UL(0x400A0000)
+ 
++/*
++ * MHU for PFDI Monitor communication with SCP on Safety Island CL0
++ * Offset to SI_MHU_REGION_BASE: 0x0038_0000.
++ */
++#define PFDI_MONITOR_MHU_BASE			UL(0x403A0000)
++
+ /* UART Related Constants */
+ #define SOC_CSS_SEC_UART_BASE			UL(0x1A410000)
+ #define SOC_CSS_UART_SIZE			SZ_64K
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
+index deeaccb36..a68886e90 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_bl31_setup.c
+@@ -28,13 +28,11 @@
+ #define MHU_PBX_FEAT_TZE_SPT_VAL(val) 	\
+ 	(((val) & MHU_PBX_FEAT_TZE_SPT_MASK) >> MHU_PBX_FEAT_TZE_SPT_SHIFT)
+ 
+-#define SCMI_PFDI_MONITOR_CHANNEL_BASE	1U
+-
+ #define SCMI_PFDI_MONITOR_INFO(channel_id)	\
+ {							\
+ 		.scmi_mbx_mem = RDASPEN_SCMI_PFDI_MONITOR_BASE + \
+ 			(RDASPEN_SCMI_PFDI_MONITOR_SIZE_PER_CHANNEL * channel_id), \
+-		.db_reg_addr = PLAT_CSS_MHU_BASE + MHU_V3_SENDER_REG_SET(SCMI_PFDI_MONITOR_CHANNEL_BASE + channel_id), \
++		.db_reg_addr = PFDI_MONITOR_MHU_BASE + MHU_V3_SENDER_REG_SET(channel_id), \
+ 		.db_preserve_mask = 0xfffffffe, \
+ 		.db_modify_mask = 0x1, \
+ 		.ring_doorbell = &mhu_ring_doorbell,	\
+@@ -196,7 +194,7 @@ scmi_channel_plat_info_t *plat_css_get_scmi_pfdi_monitor_info(unsigned int chann
+ {
+ 	assert(channel_id < PLAT_ARM_SCMI_PFDI_MONITOR_CHANNEL_COUNT);
+ 
+-	if (is_mhuv3_tze_supported(PLAT_CSS_MHU_BASE)) {
++	if (is_mhuv3_tze_supported(PFDI_MONITOR_MHU_BASE)) {
+ 		plat_rd_scmi_pfdi_monitor_info[channel_id].db_reg_addr +=
+ 			MHU_SECURITY_CONTROL_BLOCK_OFFSET;
+ 	}
+-- 
+2.34.1
+

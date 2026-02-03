@@ -93,6 +93,7 @@ SRC_URI:append = " \
     file://0075-prod-rdaspen-Fix-CPU-RAS-descriptor.patch \
     file://0076-mod-ni_710ae-Avoid-debug-clock-domain-nodes.patch \
     file://0077-prod-rdaspen-Introduce-clear-memory-module.patch \
+    file://0078-prod-rdaspen-Use-a-different-MHUv3-device-for-PFDI-m.patch \
 "
 # cSpell:enable
 

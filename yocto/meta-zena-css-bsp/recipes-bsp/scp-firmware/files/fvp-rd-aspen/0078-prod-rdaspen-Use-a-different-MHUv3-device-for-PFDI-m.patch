@@ -1,0 +1,300 @@
+From a88881ebedd52802c0a98022b7584746ecc1906f Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Wed, 4 Feb 2026 13:44:13 +0000
+Subject: [PATCH] prod/rdaspen: Use a different MHUv3 device for PFDI
+ monitoring
+
+The MHUv3 devices between AP<->SI CL0 have only 16 doorbell channels,
+which would not be enough for both PSCI and PFDI monitoring for all
+cores. Use a completely different MHUv3 device instead for PFDI
+monitoring only.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../si0_ramfw/config_gicx00_multiview.c       |   3 +-
+ .../rdaspen/si0_ramfw/config_mhu3.c           | 103 ++++++++++--------
+ .../rdaspen/si0_ramfw/config_transport.c      |   6 +-
+ .../rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h |  13 ++-
+ .../rdaspen/si0_ramfw/include/si0_irq.h       |   3 +-
+ .../rdaspen/si0_ramfw/include/si0_mmap.h      |  18 +--
+ 6 files changed, 86 insertions(+), 60 deletions(-)
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+index 5cb215d18..d381ec847 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+@@ -47,7 +47,8 @@ static const struct mod_gicx00_multiview_spi_map si_spi_map[] = {
+     { CL0_SYSTEM_WDT_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { CL0_UART_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { CL0_MHU3_AP2SI0_NS_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+-    { CL0_MHU3_AP2SI0_S_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_MHU3_AP2SI0_DOMAIN1_S_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_MHU3_AP2SI0_DOMAIN3_S_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { CL0_MHU3_RSE2SI0_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { CL0_FMU_CRITICAL, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { CL0_FMU_NON_CRITICAL, MOD_GICX00_MULTIVIEW_VIEW_1 },
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c b/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
+index 5e763972d..297b3b703 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -36,59 +36,64 @@ struct mod_mhu3_channel_config si02rse_s_dbch_config[] = {
+     [2] = MOD_MHU3_INIT_DBCH(0, 3, 0, 3),
+ };
+ 
+-/* SI0<->AP Secure MHUv3 doorbell channel configuration */
+-struct mod_mhu3_channel_config
+-    si02ap_s_dbch_config[SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_COUNT] = {
++/* SI0<->AP Domain 1 Secure MHUv3 doorbell channel configuration */
++struct mod_mhu3_channel_config si02ap_domain1_s_dbch_config
++    [SI0_CFGD_MOD_MHU3_SI0_AP_DOMAIN1_S_EIDX_COUNT] = {
+         /* PBX CH 0, FLAG 0, MBX CH 0, FLAG 0 */
+         [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PSCI] = MOD_MHU3_INIT_DBCH(0, 0, 0, 0),
+-        /* PBX CH 1, FLAG 0, MBX CH 1, FLAG 0 */
++    };
++
++/* SI0<->AP Domain 3 Secure MHUv3 doorbell channel configuration */
++struct mod_mhu3_channel_config si02ap_domain3_s_dbch_config
++    [SI0_CFGD_MOD_MHU3_SI0_AP_DOMAIN3_S_EIDX_COUNT] = {
++        /* PBX CH 0, FLAG 0, MBX CH 0, FLAG 0 */
+         [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_0] =
+-            MOD_MHU3_INIT_DBCH(1, 0, 1, 0),
+-        /* PBX CH 2, FLAG 0, MBX CH 2, FLAG 0 */
++            MOD_MHU3_INIT_DBCH(0, 0, 0, 0),
++        /* PBX CH 0, FLAG 0, MBX CH 1, FLAG 0 */
+         [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_1] =
+-            MOD_MHU3_INIT_DBCH(2, 0, 2, 0),
+-        /* PBX CH 3, FLAG 0, MBX CH 3, FLAG 0 */
++            MOD_MHU3_INIT_DBCH(0, 0, 1, 0),
++        /* PBX CH 0, FLAG 0, MBX CH 2, FLAG 0 */
+         [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_2] =
+-            MOD_MHU3_INIT_DBCH(3, 0, 3, 0),
+-        /* PBX CH 4, FLAG 0, MBX CH 4, FLAG 0 */
++            MOD_MHU3_INIT_DBCH(0, 0, 2, 0),
++        /* PBX CH 0, FLAG 0, MBX CH 3, FLAG 0 */
+         [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_3] =
+-            MOD_MHU3_INIT_DBCH(4, 0, 4, 0),
+-        /* PBX CH 5, FLAG 0, MBX CH 5, FLAG 0 */
++            MOD_MHU3_INIT_DBCH(0, 0, 3, 0),
++        /* PBX CH 0, FLAG 0, MBX CH 4, FLAG 0 */
+         [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_0] =
+-            MOD_MHU3_INIT_DBCH(5, 0, 5, 0),
+-        /* PBX CH 6, FLAG 0, MBX CH 6, FLAG 0 */
++            MOD_MHU3_INIT_DBCH(0, 0, 4, 0),
++        /* PBX CH 0, FLAG 0, MBX CH 5, FLAG 0 */
+         [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_1] =
+-            MOD_MHU3_INIT_DBCH(6, 0, 6, 0),
+-        /* PBX CH 7, FLAG 0, MBX CH 7, FLAG 0 */
++            MOD_MHU3_INIT_DBCH(0, 0, 5, 0),
++        /* PBX CH 0, FLAG 0, MBX CH 6, FLAG 0 */
+         [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_2] =
+-            MOD_MHU3_INIT_DBCH(7, 0, 7, 0),
+-        /* PBX CH 8, FLAG 0, MBX CH 8, FLAG 0 */
++            MOD_MHU3_INIT_DBCH(0, 0, 6, 0),
++        /* PBX CH 0, FLAG 0, MBX CH 7, FLAG 0 */
+         [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_1_CORE_3] =
+-            MOD_MHU3_INIT_DBCH(8, 0, 8, 0),
+-        /* PBX CH 9, FLAG 0, MBX CH 9, FLAG 0 */
++            MOD_MHU3_INIT_DBCH(0, 0, 7, 0),
++        /* PBX CH 0, FLAG 0, MBX CH 8, FLAG 0 */
+         [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_0] =
+-            MOD_MHU3_INIT_DBCH(9, 0, 9, 0),
+-        /* PBX CH 10, FLAG 0, MBX CH 10, FLAG 0 */
++            MOD_MHU3_INIT_DBCH(0, 0, 8, 0),
++        /* PBX CH 0, FLAG 0, MBX CH 9, FLAG 0 */
+         [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_1] =
+-            MOD_MHU3_INIT_DBCH(10, 0, 10, 0),
+-        /* PBX CH 11, FLAG 0, MBX CH 11, FLAG 0 */
++            MOD_MHU3_INIT_DBCH(0, 0, 9, 0),
++        /* PBX CH 0, FLAG 0, MBX CH 10, FLAG 0 */
+         [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_2] =
+-            MOD_MHU3_INIT_DBCH(11, 0, 11, 0),
+-        /* PBX CH 12, FLAG 0, MBX CH 12, FLAG 0 */
++            MOD_MHU3_INIT_DBCH(0, 0, 10, 0),
++        /* PBX CH 0, FLAG 0, MBX CH 11, FLAG 0 */
+         [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_2_CORE_3] =
+-            MOD_MHU3_INIT_DBCH(12, 0, 12, 0),
+-        /* PBX CH 13, FLAG 0, MBX CH 13, FLAG 0 */
++            MOD_MHU3_INIT_DBCH(0, 0, 11, 0),
++        /* PBX CH 0, FLAG 0, MBX CH 12, FLAG 0 */
+         [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_0] =
+-            MOD_MHU3_INIT_DBCH(13, 0, 13, 0),
+-        /* PBX CH 14, FLAG 0, MBX CH 14, FLAG 0 */
++            MOD_MHU3_INIT_DBCH(0, 0, 12, 0),
++        /* PBX CH 0, FLAG 0, MBX CH 13, FLAG 0 */
+         [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_1] =
+-            MOD_MHU3_INIT_DBCH(14, 0, 14, 0),
+-        /* PBX CH 15, FLAG 0, MBX CH 15, FLAG 0 */
++            MOD_MHU3_INIT_DBCH(0, 0, 13, 0),
++        /* PBX CH 0, FLAG 0, MBX CH 14, FLAG 0 */
+         [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_2] =
+-            MOD_MHU3_INIT_DBCH(15, 0, 15, 0),
+-        /* PBX CH 16, FLAG 0, MBX CH 16, FLAG 0 */
++            MOD_MHU3_INIT_DBCH(0, 0, 14, 0),
++        /* PBX CH 0, FLAG 0, MBX CH 15, FLAG 0 */
+         [SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_3] =
+-            MOD_MHU3_INIT_DBCH(16, 0, 16, 0),
++            MOD_MHU3_INIT_DBCH(0, 0, 15, 0),
+     };
+ 
+ /*
+@@ -120,14 +125,26 @@ static const struct fwk_element mhu_element_table[]  = {
+             .resp_wait_timeout_us = RESP_WAIT_TIMEOUT_US,
+         },
+     },
+-    [SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_S] = {
+-        .name = "SI02AP_S_MHU_DBCH",
+-        .sub_element_count = FWK_ARRAY_SIZE(si02ap_s_dbch_config),
++    [SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_DOMAIN1_S] = {
++        .name = "SI02AP_DOMAIN1_S_MHU_DBCH",
++        .sub_element_count = FWK_ARRAY_SIZE(si02ap_domain1_s_dbch_config),
++        .data = &(struct mod_mhu3_device_config) {
++            .irq = (unsigned int) CL0_MHU3_AP2SI0_DOMAIN1_S_IRQ,
++            .in = SI0_AP2SI0_DOMAIN1_S_MHUV3_RCV_BASE,
++            .out = SI0_SI02AP_DOMAIN1_S_MHUV3_SEND_BASE,
++            .channels = si02ap_domain1_s_dbch_config,
++            .timer_id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TIMER, 0),
++            .resp_wait_timeout_us = RESP_WAIT_TIMEOUT_US,
++        },
++    },
++    [SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_DOMAIN3_S] = {
++        .name = "SI02AP_DOMAIN3_S_MHU_DBCH",
++        .sub_element_count = FWK_ARRAY_SIZE(si02ap_domain3_s_dbch_config),
+         .data = &(struct mod_mhu3_device_config) {
+-            .irq = (unsigned int) CL0_MHU3_AP2SI0_S_IRQ,
+-            .in = SI0_AP2SI0_S_MHUV3_RCV_BASE,
+-            .out = SI0_SI02AP_S_MHUV3_SEND_BASE,
+-            .channels = si02ap_s_dbch_config,
++            .irq = (unsigned int) CL0_MHU3_AP2SI0_DOMAIN3_S_IRQ,
++            .in = SI0_AP2SI0_DOMAIN3_S_MHUV3_RCV_BASE,
++            .out = SI0_SI02AP_DOMAIN3_S_MHUV3_SEND_BASE,
++            .channels = si02ap_domain3_s_dbch_config,
+             .timer_id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TIMER, 0),
+             .resp_wait_timeout_us = RESP_WAIT_TIMEOUT_US,
+         },
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c b/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
+index 0dbe2d3d3..6c57b5107 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -50,7 +50,7 @@
+             .out_band_mailbox_size = SI0_SCMI_PFDI_MONITOR_SIZE_CORE, \
+             .driver_id = FWK_ID_SUB_ELEMENT_INIT( \
+                 FWK_MODULE_IDX_MHU3, \
+-                SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_S, \
++                SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_DOMAIN3_S, \
+                 SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_##cluster##_CORE_##core), \
+             .driver_api_id = FWK_ID_API_INIT( \
+                 FWK_MODULE_IDX_MHU3, MOD_MHU3_API_IDX_TRANSPORT_DRIVER), \
+@@ -97,7 +97,7 @@ static const struct fwk_element element_table[]  = {
+                 .driver_id =
+                     FWK_ID_SUB_ELEMENT_INIT(
+                         FWK_MODULE_IDX_MHU3,
+-                        SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_S,
++                        SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_DOMAIN1_S,
+                         0),
+                 .driver_api_id =
+                     FWK_ID_API_INIT(
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h
+index 175349653..fb7f8dec2 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -14,13 +14,18 @@
+ /* MHUv3 device indices */
+ enum scp_cfgd_mod_mhu3_device_idx {
+     SI0_CFGD_MOD_MHU3_EIDX_SI0_RSE,
+-    SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_S,
++    SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_DOMAIN1_S,
++    SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_DOMAIN3_S,
+     SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_NS,
+     SI0_CFGD_MOD_MHU3_EIDX_COUNT
+ };
+ 
+-enum scp_cfgd_mod_mhu3_device_ap_si0_idx {
++enum scp_cfgd_mod_mhu3_device_ap_si0_domain1_idx {
+     SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PSCI,
++    SI0_CFGD_MOD_MHU3_SI0_AP_DOMAIN1_S_EIDX_COUNT,
++};
++
++enum scp_cfgd_mod_mhu3_device_ap_si0_domain3_idx {
+     SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_0,
+     SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_1,
+     SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_2,
+@@ -37,7 +42,7 @@ enum scp_cfgd_mod_mhu3_device_ap_si0_idx {
+     SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_1,
+     SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_2,
+     SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_PFDI_MONITOR_AP_CLUSTER_3_CORE_3,
+-    SI0_CFGD_MOD_MHU3_SI0_AP_S_EIDX_COUNT,
++    SI0_CFGD_MOD_MHU3_SI0_AP_DOMAIN3_S_EIDX_COUNT,
+ };
+ 
+ #endif /* SI0_CFGD_MHU3_H */
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
+index 8fa00c04b..27230e049 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
+@@ -16,7 +16,8 @@ typedef enum IRQn {
+     CL0_SYSTEM_WDT_IRQ = 37,
+     CL0_UART_IRQ = 40,
+     CL0_MHU3_AP2SI0_NS_IRQ = 97,
+-    CL0_MHU3_AP2SI0_S_IRQ = 99,
++    CL0_MHU3_AP2SI0_DOMAIN1_S_IRQ = 99,
++    CL0_MHU3_AP2SI0_DOMAIN3_S_IRQ = 103,
+     CL0_MHU3_RSE2SI0_IRQ = 105,
+     CL0_FMU_CRITICAL = 128,
+     CL0_FMU_NON_CRITICAL = 129,
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+index 8966dc507..78a018bfb 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+@@ -51,14 +51,16 @@
+ #define SI0_DEVICE_FMU_SIZE (16 * FWK_MIB)
+ #define SI0_GIC_FMU_BASE    0x32020000
+ 
+-#define SI0_MHU_BASE                  0x38000000
+-#define SI0_MHU_SIZE                  (16 * FWK_MIB)
+-#define SI0_RSE2SI0_MHUV3_RCV_BASE    0x38140000
+-#define SI0_SI02RSE_MHUV3_SEND_BASE   0x38100000
+-#define SI0_AP2SI0_S_MHUV3_RCV_BASE   0x380C0000
+-#define SI0_SI02AP_S_MHUV3_SEND_BASE  0x38080000
+-#define SI0_AP2SI0_NS_MHUV3_RCV_BASE  0x38040000
+-#define SI0_SI02AP_NS_MHUV3_SEND_BASE 0x38000000
++#define SI0_MHU_BASE                         0x38000000
++#define SI0_MHU_SIZE                         (16 * FWK_MIB)
++#define SI0_AP2SI0_DOMAIN3_S_MHUV3_RCV_BASE  0x383C0000
++#define SI0_SI02AP_DOMAIN3_S_MHUV3_SEND_BASE 0x38380000
++#define SI0_RSE2SI0_MHUV3_RCV_BASE           0x38140000
++#define SI0_SI02RSE_MHUV3_SEND_BASE          0x38100000
++#define SI0_AP2SI0_DOMAIN1_S_MHUV3_RCV_BASE  0x380C0000
++#define SI0_SI02AP_DOMAIN1_S_MHUV3_SEND_BASE 0x38080000
++#define SI0_AP2SI0_NS_MHUV3_RCV_BASE         0x38040000
++#define SI0_SI02AP_NS_MHUV3_SEND_BASE        0x38000000
+ 
+ #define SI0_RSE_CL0_MHU_FMU_BASE 0x321D0000
+ #define SI0_CL0_RSE_MHU_FMU_BASE 0x321C0000
+-- 
+2.34.1
+

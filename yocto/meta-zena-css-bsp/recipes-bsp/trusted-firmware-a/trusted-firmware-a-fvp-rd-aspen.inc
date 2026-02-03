@@ -76,6 +76,7 @@ SRC_URI:append = " \
     file://0043-fix-rdaspen-dts-make-cache-nodes-DT-spec-compliant.patch \
     file://0044-fix-rdaspen-fix-TrustZone-extension-check.patch \
     file://0045-fix-rdaspen-initialize-PFDI-monitoring-for-configure.patch \
+    file://0046-fix-rdaspen-use-a-different-MHUv3-device-for-PFDI-mo.patch \
 "
 # cSpell:enable
 
