@@ -1,0 +1,298 @@
+From 60f607ae41f44747a12dd53351f0676f9fb32f8c Mon Sep 17 00:00:00 2001
+From: Alex Moise <alex.moise@arm.com>
+Date: Wed, 4 Feb 2026 15:58:45 +0100
+Subject: [PATCH] mod/gtimer: Define only one gtimer element, fix access to
+ CNTCTLBase
+
+On rdaspen the aarch64 gtimer specification is fulfilled with two
+separate blocks. One refcounter in the SMD that implements the
+CNTControlBase and CNTReadBase frames, the other part of the spec is
+implemented by the safety island system timer which implements the
+CNTCTLBase and CNTBaseN frames.
+
+The gtimer driver doesn't need to be aware of this micro-architecture
+detail, it just needs one interface that implements the gtimer
+specification regardless of how the base addresses are implemented.
+
+A bunch of other drivers were hardcoded to assume that the "alarm" timer
+is at index 1, set the index define to 0 since there is only one timer
+element now.
+
+The motivation behind this was a bug where we were inadvertently writing
+into the System Generic Timer synchronization control register space,
+which could be seen if we ran the FVP with this parameter:
+--parameter css.smb.smd.timer_sync0and1.diagnostics=4
+
+Which would result in the following warning from FVP's stdout logs upon
+attempting to write to the ACR register in what we thought was
+CNTCTLBase, but that frame is not defined in REFCLK register space but
+in the SI system_timer space along with CNTBaseN:
+
+eVDK.FVP.CSS.MISC.fmvi.evs.smb.smd.timer_sync0and1:
+The register at offset 0x00000040 is not accessible by the current
+
+Upstream-Status: Pending
+
+Signed-off-by: Alex Moise <alex.moise@arm.com>
+---
+ .../rdaspen/si0_ramfw/config_debugger_cli.c    |  4 ++--
+ .../rdaspen/si0_ramfw/config_dvfs.c            | 10 +++++-----
+ .../rdaspen/si0_ramfw/config_fch_polled.c      |  2 +-
+ .../rdaspen/si0_ramfw/config_gtimer.c          | 18 +++++-------------
+ .../si0_ramfw/config_scmi_system_power.c       |  4 ++--
+ .../rdaspen/si0_ramfw/config_timer.c           | 14 +++-----------
+ .../rdaspen/si0_ramfw/include/si0_cfgd_timer.h | 14 ++++----------
+ .../rdaspen/si0_ramfw/include/si0_mmap.h       | 11 ++++-------
+ 8 files changed, 26 insertions(+), 51 deletions(-)
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_debugger_cli.c b/product/automotive-rd/rdaspen/si0_ramfw/config_debugger_cli.c
+index e86cccbd7..88529565c 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_debugger_cli.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_debugger_cli.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -17,7 +17,7 @@
+ static const struct mod_debugger_cli_module_config debugger_cli_data = {
+     .alarm_id = FWK_ID_SUB_ELEMENT_INIT(
+         FWK_MODULE_IDX_TIMER,
+-        1,
++        SI0_SI0_TIMER_ALARM_ELEMENT_IDX,
+         SI0_CFGD_DEBUGGER_CLI_IDX),
+     .poll_period = 100000
+ };
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_dvfs.c b/product/automotive-rd/rdaspen/si0_ramfw/config_dvfs.c
+index 5b794b72c..80219fa64 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_dvfs.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_dvfs.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -65,7 +65,7 @@ static const struct mod_dvfs_domain_config cpu_cluster0 = {
+         FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_CLOCK, CFGD_MOD_CLOCK_EIDX_CORE),
+     .alarm_id = FWK_ID_SUB_ELEMENT_INIT(
+         FWK_MODULE_IDX_TIMER,
+-        1,
++        SI0_SI0_TIMER_ALARM_ELEMENT_IDX,
+         SI0_CFGD_DVFS_ALARM_IDX_CLUSTER0),
+     .retry_us = 1000,
+     .latency = 1200,
+@@ -79,7 +79,7 @@ static const struct mod_dvfs_domain_config cpu_cluster1 = {
+         FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_CLOCK, CFGD_MOD_CLOCK_EIDX_CORE),
+     .alarm_id = FWK_ID_SUB_ELEMENT_INIT(
+         FWK_MODULE_IDX_TIMER,
+-        1,
++        SI0_SI0_TIMER_ALARM_ELEMENT_IDX,
+         SI0_CFGD_DVFS_ALARM_IDX_CLUSTER1),
+     .retry_us = 1000,
+     .latency = 1200,
+@@ -93,7 +93,7 @@ static const struct mod_dvfs_domain_config cpu_cluster2 = {
+         FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_CLOCK, CFGD_MOD_CLOCK_EIDX_CORE),
+     .alarm_id = FWK_ID_SUB_ELEMENT_INIT(
+         FWK_MODULE_IDX_TIMER,
+-        1,
++        SI0_SI0_TIMER_ALARM_ELEMENT_IDX,
+         SI0_CFGD_DVFS_ALARM_IDX_CLUSTER2),
+     .retry_us = 1000,
+     .latency = 1200,
+@@ -107,7 +107,7 @@ static const struct mod_dvfs_domain_config cpu_cluster3 = {
+         FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_CLOCK, CFGD_MOD_CLOCK_EIDX_CORE),
+     .alarm_id = FWK_ID_SUB_ELEMENT_INIT(
+         FWK_MODULE_IDX_TIMER,
+-        1,
++        SI0_SI0_TIMER_ALARM_ELEMENT_IDX,
+         SI0_CFGD_DVFS_ALARM_IDX_CLUSTER3),
+     .retry_us = 1000,
+     .latency = 1200,
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_fch_polled.c b/product/automotive-rd/rdaspen/si0_ramfw/config_fch_polled.c
+index 1bdff0a51..618a1f864 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_fch_polled.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_fch_polled.c
+@@ -103,7 +103,7 @@
+ static struct mod_fch_polled_config module_config = {
+     .fch_alarm_id = FWK_ID_SUB_ELEMENT_INIT(
+         FWK_MODULE_IDX_TIMER,
+-        1,
++        SI0_SI0_TIMER_ALARM_ELEMENT_IDX,
+         SI0_CFGD_FAST_CHANNEL_TIMER_IDX),
+     .fch_poll_rate = RDASPEN_FCH_RATE,
+     .rate_limit = RDASPEN_FCH_RATE,
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_gtimer.c b/product/automotive-rd/rdaspen/si0_ramfw/config_gtimer.c
+index 06a9dd99d..6829e44a2 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_gtimer.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_gtimer.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -49,25 +49,17 @@ static struct mod_gtimer_syscounter_impdef_config syscnt_impdef_cfg[] = {
+ 
+ /* Generic timer driver config */
+ static const struct fwk_element gtimer_dev_table[] = {
+-    [0] = { .name = "REFCLK",
++    [0] = { .name = "SI0_TIMER",
+             .data = &((struct mod_gtimer_dev_config){
+-                .hw_timer = SI0_REFCLK_CNT_BASE,
+-                .hw_counter = SI0_REFCLK_CNTCTL_BASE,
++                .hw_timer = SI0_TIMER_CNT_BASE_CL0,
++                .hw_counter = SI0_TIMER_CNTCTL_BASE,
+                 .control = SI0_REFCLK_CNTCONTROL_BASE,
+                 .frequency = CLOCK_RATE_REFCLK,
+                 .clock_id = FWK_ID_NONE_INIT,
+                 .syscnt_impdef_cfg = syscnt_impdef_cfg,
+                 .syscnt_impdef_cfg_cnt = FWK_ARRAY_SIZE(syscnt_impdef_cfg),
+             }) },
+-    [1] = { .name = "SI0_TIMER",
+-            .data = &((struct mod_gtimer_dev_config){
+-                .hw_timer = SI0_TIMER_HW_TIMER,
+-                .hw_counter = SI0_TIMER_HW_COUNTER,
+-                .skip_cntcontrol_init = true,
+-                .frequency = CLOCK_RATE_REFCLK,
+-                .clock_id = FWK_ID_NONE_INIT,
+-            }) },
+-    [2] = { 0 },
++    [1] = { 0 },
+ };
+ 
+ const struct fwk_module_config config_gtimer = {
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_system_power.c b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_system_power.c
+index 4f7ba75aa..552dd38d3 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_system_power.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_system_power.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -27,7 +27,7 @@ const struct fwk_module_config config_scmi_system_power = {
+ #ifdef BUILD_HAS_SCMI_NOTIFICATIONS
+         .alarm_id = FWK_ID_SUB_ELEMENT_INIT(
+             FWK_MODULE_IDX_TIMER,
+-            SI0_REFCLK_ALARM_ELEMENT_IDX,
++            SI0_SI0_TIMER_ALARM_ELEMENT_IDX,
+             SI0_CFGD_SCMI_NOTIFICATION_ALARM_IDX),
+         .graceful_timeout = 1000000, /* us */
+ #endif
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_timer.c b/product/automotive-rd/rdaspen/si0_ramfw/config_timer.c
+index fa9380876..e5a40c3e9 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_timer.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_timer.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -21,23 +21,15 @@
+ /* Timer HAL config */
+ static const struct fwk_element timer_dev_table[] = {
+     [0] = {
+-        .name = "REFCLK",
+-        .data = &((struct mod_timer_dev_config) {
+-            .id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_GTIMER, 0),
+-        }),
+-        .sub_element_count =
+-            SI0_CFGD_MOD_TIMER_REFCLK_ALARM_IDX_COUNT, /* Number of alarms */
+-    },
+-    [1] = {
+         .name = "SI0_TIMER",
+         .data = &((struct mod_timer_dev_config) {
+-            .id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_GTIMER, 1),
++            .id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_GTIMER, 0),
+             .timer_irq = CL0_SYSTEM_TIMER_IRQ,
+         }),
+         .sub_element_count =
+             SI0_CFGD_MOD_TIMER_SI0_TIMER_ALARM_IDX_COUNT, /* Number of alarms */
+     },
+-    [2] = { 0 },
++    [1] = { 0 },
+ };
+ 
+ const struct fwk_module_config config_timer = {
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_timer.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_timer.h
+index a523495b2..f72d6f32a 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_timer.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_timer.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -11,19 +11,13 @@
+ #ifndef SI0_CFGD_TIMER_H
+ #define SI0_CFGD_TIMER_H
+ 
+-#define SI0_REFCLK_ALARM_ELEMENT_IDX    0
+-#define SI0_SI0_TIMER_ALARM_ELEMENT_IDX 1
++#define SI0_SI0_TIMER_ALARM_ELEMENT_IDX 0
+ 
+-/* Sub-element indexes (alarms) REFCLK device */
+-enum si0_cfgd_mod_timer_refclk_alarm_idx {
++/* Sub-element indexes (alarms) for SI0 timer device */
++enum si0_cfgd_mod_timer_si0_timer_alarm_idx {
+ #ifdef BUILD_HAS_SCMI_NOTIFICATIONS
+     SI0_CFGD_SCMI_NOTIFICATION_ALARM_IDX,
+ #endif
+-    SI0_CFGD_MOD_TIMER_REFCLK_ALARM_IDX_COUNT,
+-};
+-
+-/* Sub-element indexes (alarms) for SI0 timer device */
+-enum si0_cfgd_mod_timer_si0_timer_alarm_idx {
+     SI0_CFGD_DEBUGGER_CLI_IDX,
+     SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER0_CORE0,
+     SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER0_CORE1,
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+index 78a018bfb..59559d788 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+@@ -44,8 +44,8 @@
+ #define SI0_FMU2_BASE        0x2A530000
+ #define SI0_FMU3_BASE        0x2A540000
+ #define SI0_FMU4_BASE        0x2A550000
+-#define SI0_TIMER_HW_COUNTER 0x2A6F0000
+-#define SI0_TIMER_HW_TIMER   0x2A720000
++#define SI0_TIMER_CNTCTL_BASE  0x2A6F0000
++#define SI0_TIMER_CNT_BASE_CL0 0x2A720000
+ 
+ #define SI0_DEVICE_FMU_BASE 0x32000000
+ #define SI0_DEVICE_FMU_SIZE (16 * FWK_MIB)
+@@ -198,12 +198,9 @@ static_assert(
+ #define SI0_REFCLK_CNTCONTROL_BASE (SI0_ATW5_CSS_COUNTERS_TIMERS_BASE)
+ #define SI0_REFCLK_CNTCONTROL_SIZE (64 * FWK_KIB)
+ 
+-#define SI0_REFCLK_CNT_BASE \
++#define SI0_REFCLK_CNT_READ_BASE \
+     (SI0_REFCLK_CNTCONTROL_BASE + SI0_REFCLK_CNTCONTROL_SIZE)
+-#define SI0_REFCLK_CNT_SIZE (64 * FWK_KIB)
+-
+-#define SI0_REFCLK_CNTCTL_BASE (SI0_REFCLK_CNT_BASE + SI0_REFCLK_CNT_SIZE)
+-#define SI0_REFCLK_CNTCTL_SIZE (64 * FWK_KIB)
++#define SI0_REFCLK_CNT_READ_SIZE (64 * FWK_KIB)
+ 
+ /*
+  * Size of SCP's view of per-cluster utility memory region.
+-- 
+2.43.0
+
