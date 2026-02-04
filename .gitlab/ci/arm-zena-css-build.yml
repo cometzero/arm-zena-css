@@ -5,20 +5,284 @@
 ---
 
 # Base kas build template for arm-zena-css jobs
-.kas_build_arm_zena_css:
-  image: ${MIRROR_GHCR}/siemens/kas/kas:4.8.1
-  stage: Build
-  variables:
-    KAS_WORK_DIR: "$CI_PROJECT_DIR/work"
-    KAS_REPO_REF_DIR: "$CI_PROJECT_DIR/work/repos"
-    SSTATE_DIR: "/persist/ais/yocto-sstate"
-    DL_DIR: "/persist/common_dl_dir"
 
+.kas_build_arm_zena_css:
+  extends: .kas_build
+  tags:
+    - ${BUILD_HOST_ARCH}
+  variables:
+    KAS_REPO_REF_DIR: "$CI_PROJECT_DIR/work/repos"
+    FETCH_SCRIPTS: |
+      jf_setup.sh
+      upload_artifacts.sh
+      render_env.py
+      generate_kas_config.py
   before_script:
-    - echo SSTATE_DIR = "$SSTATE_DIR"
-    - echo DL_DIR = "$DL_DIR"
-    - echo KAS_WORK_DIR = "$KAS_WORK_DIR"
-    - mkdir -p "$KAS_WORK_DIR" "$KAS_REPO_REF_DIR"
+    - !reference [".fetch_common_scripts", script]
+    - !reference [".kas_build", before_script]
+    - export REPO_MANIFEST_FILE="${ARM_ZENA_CSS_MANIFEST_FILE}"
+    - export REPOS_ARM_ZENA_CSS_BRANCH="${CI_COMMIT_REF_NAME}"
+
+.kas_image_build_systemready:
+  extends: .kas_image_build_arm_bsp_extras
+  variables:
+    TESTIMAGE_AUTO: '0'
+  timeout: 24h
+
+.kas_image_build_systemready_linux_distros:
+  extends: .kas_image_build_systemready
+  parallel:
+    matrix:
+      - BUILD_HOST_ARCH: arm64
+        KAS_MACHINE: fvp-rd-aspen
+        RD_ASPEN_VARIANT: cfg1
+  variables:
+    # Increase memory used in kas_image_build_arm_bsp_extras
+    # by double the size required for distro installation.
+    KUBERNETES_CPU_REQUEST: '16'
+    KUBERNETES_MEMORY_LIMIT: 36Gi
+    KUBERNETES_MEMORY_REQUEST: 36Gi
+    KUBERNETES_EPHEMERAL_STORAGE_REQUEST: 36Gi
+    # DISTRO_UNATTENDED_INST_TESTS value will be checked against "1" in
+    # meta-arm arm-systemready-linux-distros.inc file
+    DISTRO_UNATTENDED_INST_TESTS: '1'
+  timeout: 48h
+
+.kas_image_build_bsp:
+  extends:
+    - .kas_image_build
+    - .kas_build_arm_zena_css
+  before_script:
+    - !reference [".kas_build_arm_zena_css", before_script]
+  script:
+    - echo "Building target $KAS_CONFIGS"
+    - !reference [".kas_checkout_repos_ci", script]
+    - export KAS_ROOT="$KAS_WORK_DIR/arm-zena-css"
+    - echo "Building target $KAS_ROOT -> $KAS_CONFIGS"
+    - >
+      python3 .gitlab/scripts/generate_kas_config.py ${CI_PROJECT_DIR}
+      ${KAS_CONFIGS} > ${KAS_WORK_DIR}/.config.yaml
+    - >
+      kas shell --update --force-checkout ${KAS_WORK_DIR}/.config.yaml
+      -c 'cat conf/*.conf'
+    - kas build
+
+.kas_image_build_arm_bsp_extras:
+  extends: .kas_image_build_bsp
+  parallel:
+    matrix:
+      - BUILD_HOST_ARCH: [arm64, x86_64]
+        KAS_MACHINE: fvp-rd-aspen
+        RD_ASPEN_VARIANT: [cfg1, cfg2]
+  variables:
+    KUBERNETES_CPU_REQUEST: '16'
+    KUBERNETES_MEMORY_LIMIT: 32Gi
+    KUBERNETES_MEMORY_REQUEST: 32Gi
+    KUBERNETES_EPHEMERAL_STORAGE_REQUEST: 50Gi
+
+Bsp-Image-Build-base:
+  extends: .kas_image_build_arm_bsp_extras
+  variables:
+    KAS_CONFIGS: >
+      yocto/kas/zena-css-bsp.yml
+      yocto/kas/repos.pinned.yml
+    RECIPEINFO_DIR: $DEPLOY_DIR/tmp/deploy/licenses/native
+    RD_ASPEN_PC_CPUS_COUNT: "16"
+  rules:
+    - !reference [".skip-build-jobs:rules", rules]
+    - !reference [".common:rules", rules]
+    - !reference [".mr-bsp-variant:rules", rules]
+    - !reference [".frequency-jobs:rules", rules]
+
+TFTF-Image-Build-base:
+  extends: .kas_image_build_arm_bsp_extras
+  variables:
+    KAS_CONFIGS: >
+      yocto/kas/zena-css-bsp.yml
+      yocto/kas/tftf-fvp-rd-aspen.yml
+      yocto/kas/repos.pinned.yml
+    RECIPEINFO_DIR: $DEPLOY_DIR/tmp/deploy/licenses/native
+  rules:
+    - !reference [".skip-build-jobs:rules", rules]
+    - !reference [".common:rules", rules]
+    - !reference [".frequency-jobs:rules", rules]
+
+TBB-Image-Build-base:
+  extends: .kas_image_build_arm_bsp_extras
+  parallel:
+    matrix:
+      - BUILD_HOST_ARCH: x86_64
+        KAS_MACHINE: fvp-rd-aspen
+        RD_ASPEN_VARIANT: [cfg1]
+  variables:
+    KAS_CONFIGS: >
+      yocto/kas/zena-css-bsp.yml
+      yocto/kas/fvp-rd-aspen-tbb-test.yml
+      yocto/kas/repos.pinned.yml
+    RECIPEINFO_DIR: $DEPLOY_DIR/tmp/deploy/licenses/native
+  rules:
+    - !reference [".skip-build-jobs:rules", rules]
+    - !reference [".common:rules", rules]
+    - !reference [".frequency-jobs:rules", rules]
+
+Bsp-Image-Build-systemready-linux-distros-debian:
+  extends: .kas_image_build_systemready_linux_distros
+  variables:
+    KAS_CONFIGS: >
+      yocto/kas/zena-css-bsp.yml
+      yocto/kas/arm-systemready-linux-distros-debian.yml
+      yocto/kas/repos.pinned.yml
+  rules:
+    - !reference [".skip-build-jobs:rules", rules]
+    - !reference [".common:rules", rules]
+    - !reference [".frequency-jobs:rules", rules]
+
+Bsp-Image-Build-systemready-linux-distros-fedora:
+  extends: .kas_image_build_systemready_linux_distros
+  variables:
+    KAS_CONFIGS: >
+      yocto/kas/zena-css-bsp.yml
+      yocto/kas/arm-systemready-linux-distros-fedora.yml
+      yocto/kas/repos.pinned.yml
+    # Fedora requires more memory
+    KUBERNETES_MEMORY_LIMIT: 40Gi
+    KUBERNETES_MEMORY_REQUEST: 40Gi
+  rules:
+    - !reference [".skip-build-jobs:rules", rules]
+    - !reference [".common:rules", rules]
+    - !reference [".frequency-jobs:rules", rules]
+
+Bsp-Image-Build-systemready-linux-distros-opensuse:
+  extends: .kas_image_build_systemready_linux_distros
+  variables:
+    KAS_CONFIGS: >
+      yocto/kas/zena-css-bsp.yml
+      yocto/kas/arm-systemready-linux-distros-opensuse.yml
+      yocto/kas/repos.pinned.yml
+    # OpenSUSE requires more memory
+    KUBERNETES_MEMORY_LIMIT: 40Gi
+    KUBERNETES_MEMORY_REQUEST: 40Gi
+  rules:
+    - !reference [".skip-build-jobs:rules", rules]
+    - !reference [".common:rules", rules]
+    - !reference [".frequency-jobs:rules", rules]
+
+Bsp-Image-Build-systemready-devicetree-acs:
+  extends: .kas_image_build_systemready
+  stage: Test
+  parallel:
+    matrix:
+      - BUILD_HOST_ARCH: arm64
+        KAS_MACHINE: fvp-rd-aspen
+        RD_ASPEN_VARIANT: [cfg1, cfg2]
+  variables:
+    KAS_CONFIGS: >
+      yocto/kas/zena-css-bsp.yml
+      yocto/kas/arm-systemready-devicetree-acs.yml
+      yocto/kas/repos.pinned.yml
+    BUILD_UEFI_CAPSULE: "1"
+  needs:
+    - job: "Bsp-Image-Test-systemready-linux-distros-debian-\
+        arm64-fvp-rd-aspen-cfg1"
+      artifacts: true
+    - job: "Bsp-Image-Test-systemready-linux-distros-opensuse-\
+        arm64-fvp-rd-aspen-cfg1"
+      artifacts: true
+  before_script:
+    # Stop results logs being deleted
+    - mv ${KAS_WORK_DIR}/build/acs_distros_results .
+    - !reference [".kas_build_arm_zena_css", before_script]
+    - mkdir ${KAS_WORK_DIR}/build
+    - mv ./acs_distros_results ${KAS_WORK_DIR}/build/
+  artifacts:
+    paths:
+      - work/build/acs_distros_results/*
+      - work/build/tmp_systemready/work/fvp_rd_aspen-oe-linux/arm-systemready-devicetree-acs/3.1.1/sources-unpack/*
+  rules:
+    - !reference [".skip-build-jobs:rules", rules]
+    - !reference [".common:rules", rules]
+    - !reference [".frequency-jobs:rules", rules]
+
+.kas_fetch_only:
+  extends: .kas_build_arm_zena_css
+  parallel:
+    matrix:
+      - BUILD_HOST_ARCH: x86_64
+        KAS_MACHINE: fvp-rd-aspen
+        RD_ASPEN_VARIANT: cfg1
+  variables:
+    KUBERNETES_CPU_REQUEST: '4'
+    KUBERNETES_MEMORY_LIMIT: 8Gi
+    KUBERNETES_MEMORY_REQUEST: 8Gi
+    KUBERNETES_EPHEMERAL_STORAGE_REQUEST: 100Gi
+    CACHE_DIR: '${CI_PROJECT_DIR}/sstate'
+    DL_DIR: '${CI_PROJECT_DIR}/dl_dir'
+    BUILD_LOG_DIR: $KAS_WORK_DIR/build
+    KAS_BITBAKE_TARGET: 'core-image-minimal'
+    RUNNER_AFTER_SCRIPT_TIMEOUT: 15m
+    AFTER_SCRIPT_IGNORE_ERRORS: false
+    FETCH_SCRIPTS: |
+      jf_setup.sh
+      upload_artifacts.sh
+      render_env.py
+      generate_kas_config.py
+  tags:
+    - $BUILD_HOST_ARCH
+  script:
+    - echo "Building target $KAS_CONFIGS"
+    - !reference [".kas_checkout_repos_ci", script]
+    - export KAS_ROOT="$KAS_WORK_DIR/arm-zena-css"
+    - >
+      python3 .gitlab/scripts/generate_kas_config.py ${CI_PROJECT_DIR}
+      ${KAS_CONFIGS} > ${KAS_WORK_DIR}/.config.yaml
+    - >
+      kas shell --update --force-checkout ${KAS_WORK_DIR}/.config.yaml
+      -c 'cat conf/*.conf'
+    - >
+      kas shell --update --force-checkout ${KAS_WORK_DIR}/.config.yaml
+      -c "bitbake ${KAS_BITBAKE_TARGET} --runall=fetch";
+  after_script:
+    # Don't upload artifacts if UPLOAD_TO_ARTIFACTORY is no or if job
+    # is canceled abruptly.
+    - |
+      if [[ ${UPLOAD_TO_ARTIFACTORY} == "no" ]] \
+        || [[ ${CI_JOB_STATUS} == "canceled" ]]; then exit; fi
+    - .gitlab/scripts/jf_setup.sh
+    - .gitlab/scripts/upload_artifacts.sh
+
+Fetch-Only-SystemReady-Distros:
+  extends: .kas_fetch_only
+  parallel:
+    matrix:
+      - BUILD_HOST_ARCH: arm64
+        KAS_MACHINE: fvp-rd-aspen
+        RD_ASPEN_VARIANT: cfg2
+  variables:
+    KAS_CONFIGS: >
+      yocto/kas/zena-css-bsp.yml
+      yocto/kas/arm-systemready-firmware.yml
+      yocto/kas/arm-systemready-linux-distros-debian.yml
+      yocto/kas/arm-systemready-linux-distros-fedora.yml
+      yocto/kas/arm-systemready-linux-distros-opensuse.yml
+      yocto/kas/repos.pinned.yml
+    KAS_BITBAKE_TARGET: "arm-systemready-linux-distros-debian \
+      arm-systemready-linux-distros-fedora \
+      arm-systemready-linux-distros-opensuse"
+  rules:
+    - !reference [".common:rules", rules]
+    - !reference [".frequency-jobs:rules", rules]
+
+Fetch-Only-SystemReady-ACS-RD-Aspen:
+  extends: .kas_fetch_only
+  variables:
+    KAS_CONFIGS: >
+      yocto/kas/zena-css-bsp.yml
+      yocto/kas/arm-systemready-devicetree-acs.yml
+      yocto/kas/repos.pinned.yml
+    KAS_BITBAKE_TARGET: "arm-systemready-devicetree-acs"
+  rules:
+    - !reference [".common:rules", rules]
+    - !reference [".frequency-jobs:rules", rules]
 
 trigger-sw-ref-stack-with-zena-css:
   inherit:

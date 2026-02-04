@@ -110,6 +110,7 @@ gicv
 gitsm
 googleanalytics
 GRETREG
+gsub
 GUIDS
 hdimage
 headercheck
@@ -134,6 +135,7 @@ IRQS
 isdir
 isfile
 jsonschema
+junitxml
 KARCH
 KBRANCH
 kbuild
@@ -148,6 +150,7 @@ layerconf
 layerdepends
 layerdir
 layerseries
+libatomic
 libpsats
 licenseremotefile
 linuxboot
@@ -206,6 +209,7 @@ prefuncs
 pregen
 prehook
 PREPROCESS
+procps
 psatest
 PSCI
 pseudodb
@@ -215,6 +219,7 @@ PWRSEQ
 pyasn
 pyelftools
 pyhsslms
+pytest
 pyyaml
 qcbor
 ramfw
@@ -222,6 +227,7 @@ rasdaemon
 rdaspen
 RDEPENDS
 realpath
+RECIPEINFO
 regs
 requireinclude
 requirenotfound
@@ -231,6 +237,7 @@ rotprivk
 RRECOMMENDS
 rseil
 rubocop
+runall
 safetydiagnostics
 SAST
 sbkeys
@@ -270,6 +277,7 @@ TFTF
 THISDIR
 toctree
 TOPDIR
+toupper
 tracefs
 TSTEE
 ttygif
@@ -294,5 +302,6 @@ walnascar
 XAUTHORITY
 yocto
 yoctoproject
+yoctoqa
 Zena
 zephyrcore
