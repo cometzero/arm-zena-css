@@ -9,17 +9,23 @@ check-layers:
   stage: Quality
   extends:
     - .kas_build_arm_zena_css
-
+  variables:
+    KAS_CONFIGS: >
+      yocto/kas/zena-css-bsp.yml
+      yocto/kas/repos.pinned.yml
   script:
+    - !reference [".kas_checkout_repos_ci", script]
+    - export KAS_ROOT="$KAS_WORK_DIR/arm-zena-css"
+    # Generate the combined kas config (same as build job)
+    - >
+      python3 .gitlab/scripts/generate_kas_config.py
+      ${KAS_ROOT} ${KAS_CONFIGS} > ${KAS_WORK_DIR}/.config.yaml
+    - cat "${KAS_WORK_DIR}/.config.yaml"
     - set -euo pipefail
     - echo "Validate layer ${LAYER} is Yocto Project compatible"
     - |
-      kas shell --update --force-checkout \
-        yocto/kas/zena-css-bsp.yml \
-        --command "
-      set -eu
-
-      yocto-check-layer-wrapper \
+      kas shell --update --force-checkout "${KAS_WORK_DIR}/.config.yaml" \
+        -c "yocto-check-layer-wrapper \
         ${CI_PROJECT_DIR}/yocto/${LAYER} \
         --dependency \
           ${CI_PROJECT_DIR}/yocto/meta-zena-css-bsp \
@@ -44,3 +50,4 @@ check-layers:
   rules:
     - !reference [".common:rules", rules]
     - !reference [".layer-check:rules", rules]
+    - !reference [".frequency-jobs:rules", rules]
