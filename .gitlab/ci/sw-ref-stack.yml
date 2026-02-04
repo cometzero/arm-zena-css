@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+---
+
+sw-ref-stack-with-zena-css:
+  inherit:
+    variables: false
+  stage: Build
+  trigger:
+    project: $SW_REF_STACK_PROJECT
+    branch: $REPOS_SW_REF_STACK_BRANCH
+    strategy: depend
+  variables:
+    PARENT_PIPELINE_ID: $CI_PIPELINE_ID
+    REPOS_ARM_ZENA_CSS_BRANCH: $CI_COMMIT_REF_NAME
+    REPOS_SW_REF_STACK_BRANCH: $REPOS_SW_REF_STACK_BRANCH
+    KAS_CONFIG_REF: $KAS_CONFIG_REF
+    REPO_MANIFEST_FILE: $ARM_ZENA_CSS_MANIFEST_FILE
+    CODE_QUALITY_DISABLED: "true"
+    SAST_DISABLED: "true"
+    SECRET_DETECTION_DISABLED: "true"
+    FREQUENCY: $FREQUENCY
+    PARENT_PIPELINE_SOURCE: $CI_PIPELINE_SOURCE
+  rules:
+    - if: '$BUILD_ENABLE_REGEX =~ /\S/'
+      variables:
+        BUILD_ENABLE_REGEX: '$BUILD_ENABLE_REGEX'
+    - if: '$BUILD_ARTIFACTORY_URL =~ /\S/'
+      variables:
+        BUILD_ARTIFACTORY_URL: '$BUILD_ARTIFACTORY_URL'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: on_success
+    - !reference [".common:rules", rules]
+    - !reference [".frequency-jobs:rules", rules]

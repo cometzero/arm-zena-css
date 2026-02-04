@@ -80,4 +80,5 @@ include:
   - local: '.gitlab/ci/rules.yml'
   - local: '.gitlab/ci/arm-zena-css-build.yml'
   - local: '.gitlab/ci/arm-zena-css-test.yml'
+  - local: '.gitlab/ci/sw-ref-stack.yml'
   - local: '.gitlab/ci/yocto-qa.yml'
