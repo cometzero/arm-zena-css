@@ -16,12 +16,15 @@ variables:
   FREQUENCY:
     value: adhoc
     description: How frequently is this build run
-                 (adhoc, nightly, weekly, release)
+                 (custom, adhoc, nightly, weekly, release). For custom, please
+                 use BUILD_ENABLE_REGEX to enable jobs
     options:
+      - 'custom'
       - 'adhoc'
       - 'nightly'
       - 'weekly'
       - 'release'
+
   PRE_COMMIT_ENABLED:
     value: 'true'
     description: Enable or disable running pre-commit quality checks

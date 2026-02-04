@@ -4,26 +4,34 @@
 # SPDX-License-Identifier: MIT
 ---
 # Conditions
-.if-scheduled-or-manual: &if-scheduled-or-manual
-  if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
 
-.if-api-or-pipeline: &if-api-or-pipeline
-  if: '$CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "pipeline"'
+# Note for regex: if you use !~ or =~, values in these variables must be
+# enclosed with /
+# BUILD_ENABLE_REGEX=/^Build-bsp/ is valid
+.if-build-enable-regex: &if-build-enable-regex
+  if: '$BUILD_ENABLE_REGEX =~ /\S/ && $CI_JOB_NAME !~ $BUILD_ENABLE_REGEX'
+  when: never
 
-# Changes patterns
-.ci-patterns: &ci-patterns
-  - ".gitlab-ci.yml"
-  - ".gitlab/**/*"
-  - "yocto/kas/**/*"
+.if-build-enable-regex-custom: &if-build-enable-regex-custom
+  if: >-
+    $BUILD_ENABLE_REGEX =~ /\S/ && $CI_JOB_NAME =~ $BUILD_ENABLE_REGEX &&
+    $FREQUENCY == "custom"
+  when: always
 
-.arm-zena-css-layer-patterns: &arm-zena-css-layer-patterns
-  - "yocto/meta-zena-css-bsp/**/*"
+.if-reuse-build-skip: &if-reuse-build-skip
+  if: '$BUILD_ARTIFACTORY_URL =~ /\S/'
+  when: never
+
+# Tests will still run
+.skip-build-jobs:rules:
+  rules:
+    - <<: *if-reuse-build-skip
 
 .global-patterns: &global-patterns
   - ".gitlab-ci.yml"
   - ".gitlab/**/*"
   - "yocto/kas/**/*"
-  - "yocto/meta-zena-css-bsp/**/*"
+  - "yocto/meta-*/**/*"
 
 workflow:
   name: "${CI_PIPELINE_NAME}"
@@ -33,16 +41,8 @@ workflow:
 # Common rules
 .common:rules:
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "never-match"'
-      when: never
-
-# arm-zena-css BSP build / image rules
-.build-arm-zena-css:rules:
-  rules:
-    - <<: *if-scheduled-or-manual
-    - <<: *if-api-or-pipeline
-    - changes: *ci-patterns
-    - changes: *arm-zena-css-layer-patterns
+    - <<: *if-build-enable-regex
+    - <<: *if-build-enable-regex-custom
 
 # Documentation rules
 .docs:rules:
@@ -51,8 +51,21 @@ workflow:
       changes:
         - .gitlab-ci.yml
         - .gitlab/ci/docs-build.yml
+        - .gitlab/ci/rules.yml
         - documentation/**/*
         - documentation/*
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
+
+# MR Variant BSP specific rules
+.mr-bsp-variant:rules:
+  rules:
+    - if: >-
+        $CI_PIPELINE_SOURCE == "merge_request_event" && (
+        ($BUILD_HOST_ARCH == "arm64" && $RD_ASPEN_VARIANT == "cfg1") ||
+        ($BUILD_HOST_ARCH == "x86_64" && $RD_ASPEN_VARIANT == "cfg2")
+        )
+      changes: *global-patterns
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
 
@@ -64,7 +77,65 @@ workflow:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
 
+# Scheduled pipelines rules
+
 # Jobs should include only this one
 .frequency-jobs:rules:
   rules:
-    - when: on_success
+    - !reference [".adhoc:rules", rules]
+    - !reference [".nightly:rules", rules]
+    - !reference [".weekly:rules", rules]
+    - !reference [".release:rules", rules]
+
+# Allow list for nightly/weekly jobs
+# Ideally we would have this as variable but Gitlab as of now 18.4 does not
+# support this
+.adhoc_if: &adhoc_if >
+  $FREQUENCY == "adhoc" &&
+  ($CI_JOB_NAME =~ /(?i)(Bsp-Image-(Build|Test)-base)/ ||
+   $CI_JOB_NAME =~ /(?i)(docs-build|check-layers)/ ||
+   $CI_JOB_NAME =~ /^test-automation-bsp-tests/ ||
+   $CI_JOB_NAME =~ /^sw-ref-stack-with-zena-css/)
+
+.nightly_if: &nightly_if >
+  $FREQUENCY == "nightly" &&
+  ($CI_JOB_NAME =~ /(?i)(Bsp-Image-(Build|Test)-base)/ ||
+   $CI_JOB_NAME =~ /(?i)(docs-build|check-layers)/ ||
+   $CI_JOB_NAME =~ /(?i)(tftf-image|tbb-image)/ ||
+   $CI_JOB_NAME =~ /(?i)(cleanup-artifacts)/ ||
+   $CI_JOB_NAME =~ /^test-automation-bsp-tests/ ||
+   $CI_JOB_NAME =~ /^sw-ref-stack-with-zena-css/)
+
+.weekly_if: &weekly_if >
+  $FREQUENCY == "weekly" &&
+  ($CI_JOB_NAME =~ /(?i)(systemready)/ ||
+   $CI_JOB_NAME =~ /(?i)(Bsp-Image-(Build|Test)-base)/ ||
+   $CI_JOB_NAME =~ /(?i)(docs-build|check-layers)/ ||
+   $CI_JOB_NAME =~ /(?i)(tftf-image|tbb-image)/ ||
+   $CI_JOB_NAME =~ /^test-automation-bsp-tests/ ||
+   $CI_JOB_NAME =~ /^sw-ref-stack-with-zena-css/)
+
+.release_if: &release_if >
+  $FREQUENCY == "release" &&
+  ($CI_JOB_NAME =~ /(?i)(systemready)/ ||
+   $CI_JOB_NAME =~ /(?i)(Bsp-Image-(Build|Test)-base)/ ||
+   $CI_JOB_NAME =~ /(?i)(docs-build|check-layers)/ ||
+   $CI_JOB_NAME =~ /(?i)(tftf-image|tbb-image)/ ||
+   $CI_JOB_NAME =~ /^test-automation-bsp-tests/ ||
+   $CI_JOB_NAME =~ /^sw-ref-stack-with-zena-css/)
+
+.adhoc:rules:
+  rules:
+    - if: *adhoc_if
+
+.nightly:rules:
+  rules:
+    - if: *nightly_if
+
+.weekly:rules:
+  rules:
+    - if: *weekly_if
+
+.release:rules:
+  rules:
+    - if: *release_if
