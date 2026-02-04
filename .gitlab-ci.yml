@@ -22,20 +22,54 @@ variables:
       - 'nightly'
       - 'weekly'
       - 'release'
+  PRE_COMMIT_ENABLED:
+    value: 'true'
+    description: Enable or disable running pre-commit quality checks
+    options:
+      - 'true'
+      - 'false'
+  CODECLIMATE_ENABLED:
+    value: 'true'
+    description: Enable or disable CodeClimate-based code quality analysis
+    options:
+      - 'true'
+      - 'false'
+  UPLOAD_TO_ARTIFACTORY: "yes"
+  CI_PIPELINE_NAME: >
+    ${FREQUENCY}: ${CI_PIPELINE_SOURCE} for ${CI_COMMIT_REF_SLUG}
+  BUILD_ENABLE_REGEX:
+    description: Regex must be enclosed with /, for example
+                 BUILD_ENABLE_REGEX=/^Build-bsp/
+  JOB_ARTIFACTS_LINKS: "${CI_PROJECT_DIR}/job-artifacts-links.txt"
+  BUILD_ARTIFACTORY_URL:
+    description: URL of pre-existing artifacts in Artifactory.
+                 Set this variable to inject pre-built images into the Test
+                 stage for CI development purposes.
+                 The Build stage will be skipped as a result.
+                 This URL has to point to the direct parent directory containing
+                 those images.
 
 stages:
+  - Setup
   - Quality
   - Build
+  - Test
+  - Release
+  - Cleanup
 
 # Include jobs
 include:
+
+  - project: $SOLUTIONS_CI_TEMPLATE_PROJECT
+    ref: $SOLUTIONS_CI_TEMPLATE_PROJECT_VERSION
+    file:
+      - 'Solutions-CI-pipeline.yml'
   - project: $CI_AUTOMATION_PROJECT
     ref: $CI_AUTOMATION_PROJECT_VERSION
     file:
-      - .gitlab/ci/common-job-helpers.yml
+      - .gitlab/ci/cleanup-artifacts.yml
       - .gitlab/ci/baseline-quality-checks.yml
       - .gitlab/ci/docs-build.yml
-
   # Local CI fragments for this repo
   - local: '.gitlab/ci/rules.yml'
   - local: '.gitlab/ci/arm-zena-css-build.yml'
