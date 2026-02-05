@@ -78,7 +78,6 @@ workflow:
       when: never
 
 # Scheduled pipelines rules
-
 # Jobs should include only this one
 .frequency-jobs:rules:
   rules:

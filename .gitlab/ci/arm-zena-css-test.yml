@@ -538,7 +538,6 @@ Bsp-Image-Test-systemready-devicetree-acs-arm64-fvp-rd-aspen-cfg2:
       pytest -s \
         $TESTS_DIR/test_sample.py \
         $TESTS_DIR/test_bsp_demos/ \
-
         -rA \
         --durations=0 \
         --debug-logs \

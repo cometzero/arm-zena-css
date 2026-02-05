@@ -5,7 +5,6 @@
 ---
 
 # Base kas build template for arm-zena-css jobs
-
 .kas_build_arm_zena_css:
   extends: .kas_build
   tags:

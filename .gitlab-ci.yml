@@ -62,7 +62,6 @@ stages:
 
 # Include jobs
 include:
-
   - project: $SOLUTIONS_CI_TEMPLATE_PROJECT
     ref: $SOLUTIONS_CI_TEMPLATE_PROJECT_VERSION
     file:
