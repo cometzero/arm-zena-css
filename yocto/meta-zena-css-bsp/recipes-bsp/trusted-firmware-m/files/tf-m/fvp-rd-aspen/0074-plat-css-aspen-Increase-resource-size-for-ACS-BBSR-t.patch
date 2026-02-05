@@ -1,0 +1,31 @@
+From 50f3ea2c1f05ef31ec487e06dc1484bf6ea02ddc Mon Sep 17 00:00:00 2001
+From: Shoraya Jain <shoraya.jain@arm.com>
+Date: Thu, 5 Feb 2026 15:37:05 +0000
+Subject: [PATCH] plat:css-aspen: Increase resource size for ACS BBSR tests
+
+Increase PS_MAX_ASSET_SIZE to enable BBSR SecureBoot tests in
+SystemReady ACS tests.
+
+Upstream-Status: Pending
+
+Signed-off-by: Shoraya Jain <shoraya.jain@arm.com>
+---
+ .../target/arm/rse/automotive_rd/css-aspen/config_tfm_target.h  | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/config_tfm_target.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/config_tfm_target.h
+index ca1420616..9e994de2a 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/config_tfm_target.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/config_tfm_target.h
+@@ -42,7 +42,7 @@
+ #define ITS_NUM_ASSETS 20
+ 
+ /* The maximum asset size to be stored in the Protected Storage */
+-#define PS_MAX_ASSET_SIZE                      6144
++#define PS_MAX_ASSET_SIZE                      7168
+ 
+ /* The maximum number of assets to be stored in the Protected Storage area. */
+ #if (TFM_PLATFORM_VARIANT == CSS_ASPEN_VARIANT_FVP)
+-- 
+2.34.1
+

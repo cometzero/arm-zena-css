@@ -132,6 +132,7 @@ SRC_URI:append = " \
     file://0071-rse-skip-SAM-response-configuration-during-secure-pr.patch \
     file://0072-rse-Fix-reset-syndrome-bit-field-handling.patch \
     file://0073-rse-css-aspen-Decrease-number-of-PS-assets-for-RTL.patch \
+    file://0074-plat-css-aspen-Increase-resource-size-for-ACS-BBSR-t.patch \
 "
 
 # cSpell:enable

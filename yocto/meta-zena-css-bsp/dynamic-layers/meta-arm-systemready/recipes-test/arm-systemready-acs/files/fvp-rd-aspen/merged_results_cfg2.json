@@ -7,7 +7,7 @@
             "Overall Compliance Result": "",
             "Suite_Name: Conditional-Mandatory  : PFDI_compliance": "Compliant",
             "Suite_Name: Extension  : BBSR-FWTS_compliance": "Compliant",
-            "Suite_Name: Extension  : BBSR-SCT_compliance": "Not Compliant: Failed 4",
+            "Suite_Name: Extension  : BBSR-SCT_compliance": "Not Compliant: Failed 5",
             "Suite_Name: Extension  : BBSR-TPM_compliance": "Not Run",
             "Suite_Name: Mandatory  : Capsule Update_compliance": "Compliant",
             "Suite_Name: Mandatory  : DT_VALIDATE_compliance": "Not Compliant: Failed 4",
@@ -94,10 +94,10 @@
     "Suite_Name: BBSR-SCT": {
         "suite_summary": {
             "total_aborted": 0,
-            "total_failed": 4,
+            "total_failed": 5,
             "total_failed_with_waiver": 0,
             "total_ignored": 0,
-            "total_passed": 69,
+            "total_passed": 80,
             "total_skipped": 0,
             "total_warnings": 4
         },
@@ -234,14 +234,14 @@
                 "Test_case_description": "Verifies Secure Boot variable updates.",
                 "test_case_summary": {
                     "total_aborted": 0,
-                    "total_failed": 2,
+                    "total_failed": 0,
                     "total_failed_with_waiver": 0,
                     "total_ignored": 0,
-                    "total_passed": 8,
+                    "total_passed": 10,
                     "total_skipped": 0,
                     "total_warnings": 0
                 },
-                "test_result": "FAILED",
+                "test_result": "PASSED",
                 "Waivable": "no",
                 "subtests": [
                     {
@@ -282,7 +282,7 @@
                         "sub_Test_GUID": "021EF001-0CB2-45D4-8529-D4F0E83ADD1F",
                         "sub_Test_Number": "5",
                         "sub_Test_Path": "",
-                        "sub_test_result": "FAILED"
+                        "sub_test_result": "PASSED"
                     },
                     {
                         "reason": "",
@@ -306,7 +306,7 @@
                         "sub_Test_GUID": "EFE0E633-FD4C-4B20-A64D-ED4F2AFBA5CE",
                         "sub_Test_Number": "8",
                         "sub_Test_Path": "",
-                        "sub_test_result": "FAILED"
+                        "sub_test_result": "PASSED"
                     },
                     {
                         "reason": "",
@@ -818,7 +818,7 @@
                 "Test_suite": "RuntimeServicesTest",
                 "Main Readiness Grouping": "security readiness",
                 "reason": "",
-                "Returned Status Code": "Not Found",
+                "Returned Status Code": "Success",
                 "SRS scope": "Required",
                 "Sub_test_suite": "SecureBootTest",
                 "Test Entry Point GUID": "BA4A8DD9-2D6A-43A6-96CF-7947892B7359",
@@ -826,10 +826,10 @@
                 "Test_case_description": "Verifies Secure Boot image loading.",
                 "test_case_summary": {
                     "total_aborted": 0,
-                    "total_failed": 1,
+                    "total_failed": 4,
                     "total_failed_with_waiver": 0,
                     "total_ignored": 0,
-                    "total_passed": 0,
+                    "total_passed": 9,
                     "total_skipped": 0,
                     "total_warnings": 0
                 },
@@ -837,11 +837,107 @@
                 "Waivable": "no",
                 "subtests": [
                     {
-                        "reason": "",
-                        "sub_Test_Description": "Secure Boot - ImageLoadingTest: unable to set db",
-                        "sub_Test_GUID": "6A8CAA83-B9DA-46C7-98F6-D4969DABDAA0",
+                        "reason": "Status - 800000000000001A",
+                        "sub_Test_Description": "SecureBoot - Verify load of unsigned image.",
+                        "sub_Test_GUID": "6C605B08-2AB7-4681-9F2F-74D08D964E35",
                         "sub_Test_Number": "1",
-                        "sub_Test_Path": "",
+                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:571:Status - 800000000000001A",
+                        "sub_test_result": "PASSED"
+                    },
+                    {
+                        "reason": "Status - 800000000000001A",
+                        "sub_Test_Description": "SecureBoot - Verify load of signed image, but no cert in db.",
+                        "sub_Test_GUID": "34DAA12D-302B-4AFD-9F1F-CB552E5948BE",
+                        "sub_Test_Number": "2",
+                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:611:Status - 800000000000001A",
+                        "sub_test_result": "PASSED"
+                    },
+                    {
+                        "reason": "Status - Success",
+                        "sub_Test_Description": "SecureBoot - Verify load of signed image, first certificate in db.",
+                        "sub_Test_GUID": "5E1C06CB-F84A-4B38-8096-2F7B9591BB3A",
+                        "sub_Test_Number": "3",
+                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:648:Status - Success",
+                        "sub_test_result": "PASSED"
+                    },
+                    {
+                        "reason": "Status - Success",
+                        "sub_Test_Description": "SecureBoot - Verify load of signed image, second certificate in db.",
+                        "sub_Test_GUID": "85F7E35E-E333-4D44-83F8-03394189F3B2",
+                        "sub_Test_Number": "4",
+                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:685:Status - Success",
+                        "sub_test_result": "PASSED"
+                    },
+                    {
+                        "reason": "Status - Success",
+                        "sub_Test_Description": "SecureBoot - Verify load of unsigned image with hash in db.",
+                        "sub_Test_GUID": "AA8167AE-F03A-4074-B278-D6F1290A86A7",
+                        "sub_Test_Number": "5",
+                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:722:Status - Success",
+                        "sub_test_result": "PASSED"
+                    },
+                    {
+                        "reason": "Status - Success",
+                        "sub_Test_Description": "SecureBoot - Verify load of image containing multiple signatures.",
+                        "sub_Test_GUID": "29ACBB98-DABE-43C1-8D9C-51AF51D41F75",
+                        "sub_Test_Number": "6",
+                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:871:Status - Success",
+                        "sub_test_result": "PASSED"
+                    },
+                    {
+                        "reason": "Status - Success",
+                        "sub_Test_Description": "SecureBoot - Verify load of signed image with certificate in db and revoked in dbx with SHA256 hash.",
+                        "sub_Test_GUID": "B62A25F4-C24E-4853-9AD1-8B3FC59B29D7",
+                        "sub_Test_Number": "7",
+                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:956:Status - Success",
+                        "sub_test_result": "FAILED"
+                    },
+                    {
+                        "reason": "Status - Success",
+                        "sub_Test_Description": "SecureBoot - Verify load of signed image with certificate in db and revoked in dbx with SHA384 hash.",
+                        "sub_Test_GUID": "F3FAC69F-E843-431F-9276-361105FD2EED",
+                        "sub_Test_Number": "8",
+                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:996:Status - Success",
+                        "sub_test_result": "FAILED"
+                    },
+                    {
+                        "reason": "Status - Success",
+                        "sub_Test_Description": "SecureBoot - Verify load of signed image with certificate in db and revoked in dbx with SHA512 hash.",
+                        "sub_Test_GUID": "71BA975A-019A-4A80-A113-8373963186B6",
+                        "sub_Test_Number": "9",
+                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:1036:Status - Success",
+                        "sub_test_result": "FAILED"
+                    },
+                    {
+                        "reason": "Status - 800000000000001A",
+                        "sub_Test_Description": "SecureBoot - Verify load of signed image with certificate in db and revoked in dbx with certificate.",
+                        "sub_Test_GUID": "54E33072-43D2-4FBF-B44E-1D1CE7F71AD2",
+                        "sub_Test_Number": "10",
+                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:1076:Status - 800000000000001A",
+                        "sub_test_result": "PASSED"
+                    },
+                    {
+                        "reason": "Status - 800000000000001A",
+                        "sub_Test_Description": "SecureBoot - Verify load of signed image with certificate in db and revoked in dbx with hash of image.",
+                        "sub_Test_GUID": "20A23F21-31F1-4264-A6CB-7DC7E6963C63",
+                        "sub_Test_Number": "11",
+                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:1116:Status - 800000000000001A",
+                        "sub_test_result": "PASSED"
+                    },
+                    {
+                        "reason": "Status - 800000000000001A",
+                        "sub_Test_Description": "SecureBoot - SecureBoot - Verify load of image containing multiple signatures, second cert in dbx.",
+                        "sub_Test_GUID": "E88E687D-FD1C-486E-A416-8F103C5CE0D0",
+                        "sub_Test_Number": "12",
+                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:1155:Status - 800000000000001A",
+                        "sub_test_result": "PASSED"
+                    },
+                    {
+                        "reason": "Status - Not Found",
+                        "sub_Test_Description": "Secure Boot - ImageLoadingTest: EFI Image Execution Info Table not found",
+                        "sub_Test_GUID": "6A8CAA83-B9DA-46C7-98F6-D4969DABDAA0",
+                        "sub_Test_Number": "13",
+                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:1263:Status - Not Found",
                         "sub_test_result": "FAILED"
                     }
                 ]
