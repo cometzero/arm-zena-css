@@ -255,21 +255,71 @@ test_10_safetydiagnostics_ssu_fmu.py`.
 Primary Compute CPUs RAS tests
 ==============================
 
-These tests consist of :ref:`rd-aspen_ras_error_processing` tests that can be
-found in
-:repo:`yocto/meta-zena-css-bsp/lib/oeqa/runtime/cases/test_00_tftf.py`.
+These tests consist of RAS CPU tests that can be found in
+:repo:`yocto/meta-arm-auto-solutions/lib/oeqa/runtime/cases/test_10_ras_cpu.py`.
 
-The validation for RAS are :link_subs:`rd-aspen:tf-a-tests-doc` based, and
-a special build configuration is used where :link_subs:`rd-aspen:u-boot`
-is replaced with the :link_subs:`rd-aspen:tf-a-tests-doc`.
+* ``test_10_ras_cpu``
+    * ``test_01_ts_ras_inject_list``
+       The ``test_01_ts_ras_inject_list`` captures the line that contains the 
+       list of ras errors such as "CorrectableCpuError,
+       UncorrectableFatalCpuError, DeferredCpuError" successfully. 
+	   
+    * ``test_02_ts_ras_inject_invalid_cpu_error``
+       The ``test_02_ts_ras_inject_invalid_cpu_error`` validates that providing an
+       invalid error name to ts-ras-inject returns a clear error message (for
+       example "Unknown error type: InvalidErrorType") and returns to the Linux
+       prompt.
+	   
+    * ``test_03_ts_ras_inject_usage``
+       The ``test_03_ts_ras_inject_usage`` validates the CLI usage output when
+       ts-ras-inject is invoked without an error name, and confirms that the
+       usage output lists the supported CPU error types.
+	   
+    * ``test_04_ts_ras_inject_correctable_cpu_error``
+       The ``test_04_ts_ras_inject_correctable_cpu_error`` injects a
+       ``CorrectableCpuError`` using ``ts-ras-inject`` and validates:
 
-The following test is executed as part of the validation.
+       - The CLI indicates the injection started and finished with *Success*.
+       - TF-A reports receiving CPU RAS interrupt and expected status values.
+       - Linux ``dmesg`` contains the expected corrected error severity and
+         associated context information.
 
-* ``TftfTest``
-   The `TftfTest` verifies that each RAS error is processed correctly by the
-   firmware. The test injects a RAS error and then awaits the error to be
-   cleared successfully. This test also verifies Transient Fault Protection
-   enablement.
+    * ``test_05_ts_ras_inject_deferred_cpu_error``
+       The ``test_05_ts_ras_inject_deferred_cpu_error`` injects a
+       ``DeferredCpuError`` using ``ts-ras-inject`` and validates:
+
+       - The CLI indicates the injection started and finished with *Success*.
+       - TF-A reports receiving CPU RAS interrupt and expected status values.
+       - Linux ``dmesg`` reports a recoverable event severity.
+	   
+    * ``test_06_ts_ras_inject_correctable_cpu_error_10x``
+       The ``test_06_ts_ras_inject_correctable_cpu_error_10x`` injects
+       CorrectableCpuError 10 times and validates that each iteration returns
+       to the Linux prompt. To avoid potential kernel log rate-limiting, the
+       test waits before collecting dmesg and then matches the indexed hardware
+       error form (for example "{10}[Hardware Error]: ... event severity:
+       corrected").
+	   
+    * ``test_07_ts_ras_inject_uncorrectable_cpu_error``
+       The ``test_07_ts_ras_inject_uncorrectable_cpu_error`` injects an
+       UncorrectableFatalCpuError and validates that the injection is initiated
+       from Linux and that SCP logs report the faulty CPU identification and
+       uncontainable fault handling. Because the platform may enter a hang 
+       state, the test transitions the target Off/On and reboots back to Linux. 
+	   
+    * ``test_08_ts_ras_inject_correctable_deferred_cpu_error``
+       The ``test_08_ts_ras_inject_correctable_deferred_cpu_error`` injects both
+       CorrectableCpuError and DeferredCpuError sequentially in a single shell
+       command and validates that both injections are initiated, at least one
+       injection finishes with Success, TF-A reports receiving a CPU RAS 
+       interrupt, and the test returns to the Linux prompt.
+	   
+    * ``test_09_journalctl_service``  
+       The ``test_09_journalctl_service`` validates rasdaemon service operation by
+       checking the rasdaemon journal for "rasdaemon: ras:arm_event event 
+       enabled". The test also verifies that the error indicator "affinity: -1"
+       does not appear in the rasdaemon journal, as this would indicate an 
+       incorrect setup.
 
 Safety Island Cluster 1
 ========================
