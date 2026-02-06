@@ -1,0 +1,379 @@
+From c5635357a633ae07804d53dfea2c7e2ae9582cb0 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Fri, 6 Feb 2026 14:43:58 +0000
+Subject: [PATCH] feat(pfdi): Simplify PFDI implementation
+
+Simplify the PFDI implementation by requiring the users to
+override the weak functions cpu_self_test_init and
+cpu_self_test_run.
+
+Also increase the maximum size of BL31 as the current size is
+not enough when PFDI is enabled with all 16 cores.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../platform/rdaspen/cpu_self_test.c          | 123 +++++++++++++++
+ .../platform/rdaspen/include/cpu_self_test.h  |  38 +++++
+ .../platform/rdaspen/include/platform_def.h   |   2 +-
+ .../platform/rdaspen/platform.mk              |   4 +-
+ .../platform/rdaspen/rdaspen_pfdi.c           | 144 ------------------
+ 5 files changed, 164 insertions(+), 147 deletions(-)
+ create mode 100644 plat/arm/board/automotive_rd/platform/rdaspen/cpu_self_test.c
+ create mode 100644 plat/arm/board/automotive_rd/platform/rdaspen/include/cpu_self_test.h
+ delete mode 100644 plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_pfdi.c
+
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/cpu_self_test.c b/plat/arm/board/automotive_rd/platform/rdaspen/cpu_self_test.c
+new file mode 100644
+index 000000000..7f24fd194
+--- /dev/null
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/cpu_self_test.c
+@@ -0,0 +1,123 @@
++/*
++ * Copyright (c) 2026, Arm Limited. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++/*
++ * This file provides a placeholder (dummy) implementation of the PFDI
++ * CPU self-test interfaces. It is intended for reference or simulation use
++ * only, and does not perform actual fault detection.
++ */
++
++#include <inttypes.h>
++#include <common/debug.h>
++#include <drivers/arm/pfdi_mod.h>
++
++#include "cpu_self_test.h"
++
++#define LIB_NAME        "PFDI_TESTS"
++#define MAX_NUM_TESTS   U(41)
++
++typedef struct {
++	pfdi_status_t status;
++	uint64_t ft_id;
++} pfdi_tests_results_t;
++
++static pfdi_tests_results_t oor_pfdi_tests_results[PLATFORM_CORE_COUNT] = {
++	[0 ... PLATFORM_CORE_COUNT - 1] = {
++		.status = PFDI_NOT_RUN,
++		.ft_id  = UINT64_MAX
++	}
++};
++
++static bool cpu_self_test_initialized[PLATFORM_CORE_COUNT];
++
++/* Weak stubs */
++#pragma weak cpu_self_test_init
++#pragma weak cpu_self_test_run
++
++pfdi_status_t cpu_self_test_init(uint32_t cpu_num)
++{
++	(void)cpu_num;
++	return PFDI_SUCCESS;
++}
++
++pfdi_status_t cpu_self_test_run(uint32_t cpu_num, uint32_t mode,
++				uint64_t start, uint64_t end, uint64_t *ft_id)
++{
++	(void)cpu_num;
++	(void)mode;
++	(void)start;
++	(void)end;
++
++	if (ft_id != NULL)
++		*ft_id = 0;
++
++	return PFDI_SUCCESS;
++}
++
++static pfdi_status_t pfdi_cpu_self_test_run(uint64_t start, uint64_t end,
++					    uint64_t mode, uint64_t *ft_id)
++{
++	uint64_t cpu_num = plat_my_core_pos();
++	pfdi_status_t status;
++
++	if (ft_id != NULL)
++		*ft_id = 0;
++
++	if (cpu_num >= PLATFORM_CORE_COUNT) {
++		WARN("%s: Invalid CPU index: %" PRIu64 "\n", LIB_NAME, cpu_num);
++		return PFDI_ERROR;
++	}
++
++	if (!cpu_self_test_initialized[cpu_num]) {
++		status = cpu_self_test_init((uint32_t)cpu_num);
++		if (status == PFDI_SUCCESS && mode == PFDI_ONL_MODE)
++			cpu_self_test_initialized[cpu_num] = true;
++		else if (status != PFDI_SUCCESS)
++			goto exit;
++	}
++
++	status = cpu_self_test_run((uint32_t)cpu_num, (uint32_t)mode,
++				   start, end, ft_id);
++
++exit:
++	if (mode == PFDI_OOR_MODE) {
++		oor_pfdi_tests_results[cpu_num].status = status;
++		oor_pfdi_tests_results[cpu_num].ft_id =
++			(ft_id != NULL) ? *ft_id : 0;
++	}
++
++	return status;
++}
++
++static pfdi_status_t pfdi_cpu_self_test_count(uint64_t *testcase_count)
++{
++	if (testcase_count == NULL)
++		return PFDI_ERROR;
++
++	if (MAX_NUM_TESTS == 0U)
++		return PFDI_TEST_COUNT_ZERO;
++
++	*testcase_count = (uint64_t)MAX_NUM_TESTS;
++	return PFDI_SUCCESS;
++}
++
++static pfdi_status_t pfdi_cpu_self_test_result(uint64_t cpu_num, uint64_t *ft_id)
++{
++	if (cpu_num >= PLATFORM_CORE_COUNT) {
++		WARN("%s: Invalid CPU index: %" PRIu64 "\n", LIB_NAME, cpu_num);
++		return PFDI_ERROR;
++	}
++
++	if (ft_id != NULL)
++		*ft_id = oor_pfdi_tests_results[cpu_num].ft_id;
++
++	return oor_pfdi_tests_results[cpu_num].status;
++}
++
++REGISTER_PFDI_FUNC(LIB_NAME,
++		   pfdi_cpu_self_test_run,
++		   pfdi_cpu_self_test_count,
++		   pfdi_cpu_self_test_result);
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/include/cpu_self_test.h b/plat/arm/board/automotive_rd/platform/rdaspen/include/cpu_self_test.h
+new file mode 100644
+index 000000000..35277e313
+--- /dev/null
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/include/cpu_self_test.h
+@@ -0,0 +1,38 @@
++/*
++ * Copyright (c) 2026, Arm Limited. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#ifndef CPU_SELF_TEST_H
++#define CPU_SELF_TEST_H
++
++#include <drivers/arm/pfdi_mod.h>
++
++/*
++ * Initialize CPU self-test infrastructure for a given CPU.
++ *
++ * Returns:
++ *  - PFDI_SUCCESS on success
++ *  - PFDI_ERROR on failure
++ */
++pfdi_status_t cpu_self_test_init(uint32_t cpu_num);
++
++/*
++ * Run CPU self-test.
++ *
++ * Parameters:
++ *  - cpu_num: platform CPU index
++ *  - mode:    PFDI_ONL_MODE or PFDI_OOR_MODE
++ *  - start/end: test range (implementation-defined)
++ *  - ft_id: optional; set to 0 on pass, set to failure/test identifier on failure
++ *
++ * Returns:
++ *  - PFDI_SUCCESS on pass
++ *  - PFDI_ERROR on failure
++ */
++pfdi_status_t cpu_self_test_run(uint32_t cpu_num, uint32_t mode,
++				uint64_t start, uint64_t end,
++				uint64_t *ft_id);
++
++#endif /* CPU_SELF_TEST_H */
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+index 113f1d81f..dd2da3c9b 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+@@ -103,7 +103,7 @@
+ #define PLAT_ARM_MAX_ROMLIB_RW_SIZE		U(0)
+ #define PLAT_ARM_MAX_ROMLIB_RO_SIZE		U(0)
+ 
+-#define PLAT_ARM_MAX_BL31_SIZE			UL(0xED000)
++#define PLAT_ARM_MAX_BL31_SIZE			UL(0xFC000)
+ 
+ #undef ARM_DRAM2_BASE
+ #undef ARM_DRAM2_SIZE
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+index 6a76a12e7..37675f369 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+@@ -67,8 +67,8 @@ EL3_EXCEPTION_HANDLING			:=	1
+ FAULT_INJECTION_SUPPORT			?=	1
+ 
+ ifeq (${PFDI_SUPPORT}, 1)
+-PFDI_SOURCE 		?=	${RDASPEN_BASE}/rdaspen_pfdi.c
+-BL31_SOURCES		+=	${RDASPEN_BASE}/rdaspen_sbist.c \
++BL31_SOURCES 		+=	${RDASPEN_BASE}/cpu_self_test.c \
++				${RDASPEN_BASE}/rdaspen_sbist.c \
+ 				${PFDI_SOURCE}
+ endif
+ 
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_pfdi.c b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_pfdi.c
+deleted file mode 100644
+index 8d2a2b2d1..000000000
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_pfdi.c
++++ /dev/null
+@@ -1,144 +0,0 @@
+-/*
+- * Copyright (c) 2025, Arm Limited. All rights reserved.
+- *
+- * SPDX-License-Identifier: BSD-3-Clause
+- *
+- * This file provides a placeholder (dummy) implementation of the PFDI CPU self-test
+- * interfaces. It is intended for reference or simulation use only, and does not
+- * perform actual fault detection.
+- */
+-
+-#include <stdint.h>
+-
+-#include <common/debug.h>
+-#include <drivers/arm/pfdi_mod.h>
+-#include <plat/common/platform.h>
+-
+-#define LIB_NAME "PFDI_TESTS"
+-
+-#define MAX_NUM_TESTS			U(41)
+-
+-typedef struct {
+-	pfdi_status_t status;
+-	uint64_t ft_id;
+-} pfdi_tests_results_t;
+-
+-static volatile pfdi_tests_results_t oor_pfdi_tests_results[PLATFORM_CORE_COUNT] = {
+-	[0 ... PLATFORM_CORE_COUNT - 1] = {
+-		.status = PFDI_NOT_RUN,
+-		.ft_id = UINT64_MAX
+-	}
+-};
+-
+-/* Executes CPU-specific self-tests for the current core.
+- *
+- * @start: Start index of the test range to execute.
+- * @end:   End index of the test range (exclusive).
+- * @mode:  Test execution mode:
+- *       - PFDI_OOR_MODE: Out-of-reset tests (run at boot).
+- *       - PFDI_ONL_MODE: Online tests (run periodically at runtime).
+- * @ft_id:  Output parameter. If a test fails, this is set to the ID of the
+- *      failed test case. If all tests pass, this is set to UINT64_MAX.
+- */
+-static pfdi_status_t pfdi_cpu_self_test_run(uint64_t start, uint64_t end,
+-					uint64_t mode, uint64_t *ft_id)
+-{
+-	uint64_t cpu_num = plat_my_core_pos();
+-	pfdi_status_t status = PFDI_SUCCESS;
+-	(void)start;
+-	(void)end;
+-
+-	if (cpu_num >= PLATFORM_CORE_COUNT) {
+-		WARN("PFDI: Invalid CPU index: %llu\n", cpu_num);
+-		return PFDI_ERROR;
+-	}
+-
+-	/*
+-	 * Placeholder for platform-specific CPU self-test integration.
+-	 *
+-	 * int run_cpu_self_test(uint64_t cpu_id, uint64_t start, uint64_t end, uint64_t mode)
+-	 * {
+-	 *   if (mode == PFDI_OOR_MODE) {
+-	 *     return run_oor_test(cpu_id, start, end);
+-	 *   } else if (mode == PFDI_ONL_MODE) {
+-	 *     return run_onl_test(cpu_id, start, end);
+-	 *   }
+-	 *   return -1;
+-	 * }
+-	 *
+-	 * // Real implementation example:
+-	 * int test_ret = run_cpu_self_test(cpu_num, start, end, mode);
+-	 * if (test_ret != UINT64_MAX && ft_id != NULL) {
+-	 *   status = PFDI_FAULT_FOUND;
+-	 *   *ft_id = (uint64_t)test_ret; // Assign ID of the failed test case
+-	 * }
+-	 */
+-
+-	if (ft_id) {
+-		*ft_id = UINT64_MAX;	/* All tests passed */
+-	}
+-
+-	/* Store result only in Out-of-Reset mode for later retrieval via result query */
+-	if (mode == PFDI_OOR_MODE) {
+-		oor_pfdi_tests_results[cpu_num].status = status;
+-		oor_pfdi_tests_results[cpu_num].ft_id = (ft_id != NULL) ? *ft_id : 0;
+-	}
+-
+-	return status;
+-}
+-
+-/*
+- * Returns the total number of CPU self-test cases available.
+- *
+- * @testcase_count: Output pointer to receive the test case count.
+- * Returns:
+- *   - PFDI_SUCCESS if count was set successfully
+- *   - PFDI_TEST_COUNT_ZERO if no tests are defined
+- *   - PFDI_ERROR if the input pointer is NULL
+- */
+-static pfdi_status_t pfdi_cpu_self_test_count(uint64_t *testcase_count)
+-{
+-	if (testcase_count == NULL) {
+-		return PFDI_ERROR;
+-	}
+-
+-	if (MAX_NUM_TESTS == 0) {
+-		return PFDI_TEST_COUNT_ZERO;
+-	}
+-
+-	*testcase_count = MAX_NUM_TESTS;
+-
+-	return PFDI_SUCCESS;
+-}
+-
+-/*
+- * Retrieves the result of the out-of-reset (OoR) CPU self-test for the specified core.
+- *
+- * @cpu_num:  Logical CPU/core number for which the OoR test result is requested.
+- * @ft_id:    Output parameter used to return the fault test ID associated with this CPU.
+- *        This may represent a specific test case ID recorded during the boot-time OOR test.
+- *
+- * Returns:
+- *  - PFDI_SUCCESS if the result is available
+- *  - PFDI_ERROR if the CPU index is invalid
+- *
+- * Note:
+- *  The results returned reflect the test status collected during the boot sequence
+- *  as part of platform-level fault detection.
+- */
+-static pfdi_status_t pfdi_cpu_self_test_result(uint64_t cpu_num, uint64_t *ft_id)
+-{
+-	if (cpu_num >= PLATFORM_CORE_COUNT) {
+-		WARN("PFDI: Invalid CPU index: %llu\n", cpu_num);
+-		return PFDI_ERROR;
+-	}
+-
+-	if (ft_id != NULL) {
+-		*ft_id = oor_pfdi_tests_results[cpu_num].ft_id;
+-	}
+-
+-	return oor_pfdi_tests_results[cpu_num].status;
+-}
+-
+-REGISTER_PFDI_FUNC(LIB_NAME, pfdi_cpu_self_test_run, pfdi_cpu_self_test_count,
+-	pfdi_cpu_self_test_result);
+-- 
+2.34.1
+
