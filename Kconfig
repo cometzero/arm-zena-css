@@ -23,6 +23,9 @@ config KAS_INCLUDE_BSP
     string
     default "yocto/kas/zena-css-bsp.yml"
 
+config ENABLE_INTERNAL_TEST_SUITES
+    def_bool y
+
 choice
     prompt "Platform Variant"
     depends on ARM_FVP_EULA_ACCEPT_CHOICE
