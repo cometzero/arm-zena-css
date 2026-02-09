@@ -124,6 +124,25 @@ TBB-Image-Build-base:
     - !reference [".common:rules", rules]
     - !reference [".frequency-jobs:rules", rules]
 
+RTL-Bsp-Image-Build-base:
+  extends: .kas_image_build_arm_bsp_extras
+  parallel:
+    matrix:
+      - BUILD_HOST_ARCH: [arm64, x86_64]
+        KAS_MACHINE: fvp-rd-aspen
+        RD_ASPEN_VARIANT: [rtl]
+  variables:
+    KAS_CONFIGS: >
+      yocto/kas/zena-css-bsp.yml
+      yocto/kas/repos.pinned.yml
+    RECIPEINFO_DIR: $DEPLOY_DIR/tmp/deploy/licenses/native
+    RD_ASPEN_PC_CPUS_COUNT: "16"
+  rules:
+    - !reference [".skip-build-jobs:rules", rules]
+    - !reference [".common:rules", rules]
+    - !reference [".mr-bsp-variant:rules", rules]
+    - !reference [".frequency-jobs:rules", rules]
+
 Bsp-Image-Build-systemready-linux-distros-debian:
   extends: .kas_image_build_systemready_linux_distros
   variables:
