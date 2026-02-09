@@ -10,6 +10,9 @@ header:
   includes:
     - yocto/kas/secure-sign.yml
 
+env:
+  PC_CPUS_COUNT:
+
 defaults:
   repos:
     branch: walnascar

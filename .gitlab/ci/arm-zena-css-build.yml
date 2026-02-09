@@ -86,7 +86,7 @@ Bsp-Image-Build-base:
       yocto/kas/zena-css-bsp.yml
       yocto/kas/repos.pinned.yml
     RECIPEINFO_DIR: $DEPLOY_DIR/tmp/deploy/licenses/native
-    RD_ASPEN_PC_CPUS_COUNT: "16"
+    PC_CPUS_COUNT: "16"
   rules:
     - !reference [".skip-build-jobs:rules", rules]
     - !reference [".common:rules", rules]
