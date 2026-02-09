@@ -3,6 +3,8 @@
 #
 # SPDX-License-Identifier: MIT
 
+orsource "../*/overrides.Kconfig"
+
 mainmenu "Zena CSS Build Config"
 
 #############################
@@ -36,6 +38,8 @@ config RD_ASPEN_CFG1
 
 config RD_ASPEN_CFG2
     bool "RD-Aspen Cfg2"
+
+orsource "../*/extraplatforms.Kconfig"
 
 endchoice
 
