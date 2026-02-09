@@ -163,7 +163,7 @@ do_init_psa_fwu_metadata() {
                ${AP_FIP_IMAGE_GUID}"
 
     # Extend list for Cfg2
-    if [ "${RD_ASPEN_VARIANT}" != "cfg1" ]; then
+    if [ "${RD_ASPEN_VARIANT}" != "cfg1" ] && [ "${RD_ASPEN_VARIANT}" != "rtl" ]; then
         UUID_LIST="${UUID_LIST} ${SAFETY_ISLAND_CL1_IMAGE_GUID}"
     fi
 

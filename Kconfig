@@ -26,6 +26,7 @@ config KAS_INCLUDE_BSP
     default "yocto/kas/zena-css-bsp.yml"
 
 config ENABLE_INTERNAL_TEST_SUITES
+    depends on !RD_ASPEN_RTL
     def_bool y
 
 choice
@@ -39,6 +40,9 @@ config RD_ASPEN_CFG1
 config RD_ASPEN_CFG2
     bool "RD-Aspen Cfg2"
 
+config RD_ASPEN_RTL
+    bool "RD-Aspen RTL"
+
 orsource "../*/extraplatforms.Kconfig"
 
 endchoice
@@ -47,6 +51,7 @@ config RD_ASPEN_VARIANT
     string
     default "cfg1" if RD_ASPEN_CFG1
     default "cfg2" if RD_ASPEN_CFG2
+    default "rtl" if RD_ASPEN_RTL
     # Fallback when EULA not accepted (neither bool is set)
     default "cfg1"
 
@@ -56,23 +61,30 @@ choice
     prompt "*** Use Case ***"
 
 config USE_CASE_DEMOS
+    depends on !RD_ASPEN_RTL
     bool "Arm Automotive Solutions Demo"
 
 config USE_CASE_SR_DT_FIRMWARE
+    depends on !RD_ASPEN_RTL
     bool "Arm SystemReady Devicetree Firmware Build"
 
 config USE_CASE_SR_DT_ACS
+    depends on !RD_ASPEN_RTL
     bool "Arm SystemReady Devicetree Architecture Compliance Suite (ACS) Tests"
 
 comment "Linux Distribution Installation (Debian, openSUSE and Fedora)"
+    depends on !RD_ASPEN_RTL
 
 config USE_CASE_LINUX_DISTRO_DEBIAN
+    depends on !RD_ASPEN_RTL
     bool "Debian Linux Distro Installation"
 
 config USE_CASE_LINUX_DISTRO_OPENSUSE
+    depends on !RD_ASPEN_RTL
     bool "openSUSE Linux Distro Installation"
 
 config USE_CASE_LINUX_DISTRO_FEDORA
+    depends on !RD_ASPEN_RTL
     bool "Fedora Linux Distro Installation"
 
 comment "BSP Build"
@@ -83,10 +95,10 @@ config ARCHITECTURE_BSP
 endchoice
 
 comment "Runtime Validation Setup"
-    depends on USE_CASE_DEMOS || ARCHITECTURE_BSP
+    depends on USE_CASE_DEMOS || ARCHITECTURE_BSP && !RD_ASPEN_RTL
 
 config RUN_TESTS
-    depends on USE_CASE_DEMOS || ARCHITECTURE_BSP
+    depends on USE_CASE_DEMOS || ARCHITECTURE_BSP && !RD_ASPEN_RTL
     bool "Run Automated Validation"
     default n
 
@@ -110,6 +122,7 @@ config RD_ASPEN_VARIANT
     string
     default "cfg1" if RD_ASPEN_CFG1
     default "cfg2" if RD_ASPEN_CFG2
+    default "rtl" if RD_ASPEN_RTL
 
 config KAS_INCLUDE_ARCHITECTURE
     string

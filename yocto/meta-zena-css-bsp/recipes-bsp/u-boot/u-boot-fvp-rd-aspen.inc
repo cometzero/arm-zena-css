@@ -41,8 +41,11 @@ SRC_URI += "${@bb.utils.contains('RD_ASPEN_VARIANT', 'cfg1', \
                                  ' file://rd-aspen-cfg2-extra.cfg', d)}"
 # cSpell:enable
 
-# cfg1 and cfg2 have different configurations in FWU.
-EXTRA_OEMAKE:append = "${@oe.utils.conditional('RD_ASPEN_VARIANT', 'cfg1', '', ' RD_ASPEN_VARIANT=cfg2', d)}"
+# cfg1/rtl and cfg2 have different configurations in FWU.
+EXTRA_OEMAKE:append = " \
+    ${@oe.utils.conditional('RD_ASPEN_VARIANT', 'cfg1', '', \
+    bb.utils.contains('RD_ASPEN_VARIANT', 'rtl',  '',  \
+    ' RD_ASPEN_VARIANT=cfg2', d), d)}"
 
 UEFI_SECURE_BOOT ?= "0"
 

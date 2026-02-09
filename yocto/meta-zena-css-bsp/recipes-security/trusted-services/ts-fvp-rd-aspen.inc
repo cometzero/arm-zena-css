@@ -45,7 +45,10 @@ EXTRA_OECMAKE:append = "${@bb.utils.contains('MACHINE_FEATURES', 'arm-branch-pro
 # Pass value of FWU images to cmake
 EXTRA_OECMAKE:append = " -DFWU_IMAGE_COUNT=${NR_IMAGES_PER_FWU_BANK}"
 # cfg1 and cfg2 have different configurations of FWU
-EXTRA_OECMAKE:append = "${@oe.utils.conditional('RD_ASPEN_VARIANT', 'cfg1', '', ' -DRD_ASPEN_VARIANT_CFG2=1', d)}"
+EXTRA_OECMAKE:append = " \
+    ${@oe.utils.conditional('RD_ASPEN_VARIANT', 'cfg1', '', \
+    bb.utils.contains('RD_ASPEN_VARIANT', 'rtl',  '',  \
+    ' -DRD_ASPEN_VARIANT_CFG2=1', d), d)}"
 
 UPSTREAM_CHECK_COMMITS = "1"
 

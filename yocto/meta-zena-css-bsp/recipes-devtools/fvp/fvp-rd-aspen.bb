@@ -16,6 +16,9 @@ PV = "${FVP_BUILD_NUMBER}"
 MODEL = "RD-Aspen"
 MODEL_CODE:native-cfg1 = "FVP_Zena_CSS_Cfg1"
 MODEL_CODE:native-cfg2 = "FVP_Zena_CSS_Cfg2"
+# RTL is the same Cfg1 without the Rest-of-System
+# Use the Cfg1 FVP as a placeholder
+MODEL_CODE:native-rtl = "FVP_Zena_CSS_Cfg1"
 
 ARTIFACTORY_URL ?= "https://developer.arm.com/-/cdn-downloads/permalink/FVPs-Automotive/Arm-Zena-CSS-FVP"
 ARTIFACTORY_USER ?= ""
@@ -29,6 +32,10 @@ AARCH64_FVP_CHECKSUM:native-cfg1 = "3815e14d06057f07402c052f8b7f1b143d9db72d56bf
 AARCH64_FVP_CHECKSUM:native-cfg2 = "d6a98a01c62ecbc383e23be06c0f1a54037fea1fd602a4e1ca06de2c568dc1a1"
 X86_64_FVP_CHECKSUM:native-cfg1 = "64b30ee263c9ae27ec4b145b758c2c7abfbd6ac48de91f947d5bc18cfc736b7d"
 X86_64_FVP_CHECKSUM:native-cfg2 = "6095db1a02d25c96e4675e3f274b709029e399e4504eb12e597659fa138e86bf"
+# RTL is the same Cfg1 without the Rest-of-System
+# Use the Cfg1 FVP as a placeholder
+AARCH64_FVP_CHECKSUM:native-rtl = "3815e14d06057f07402c052f8b7f1b143d9db72d56bfd61a73e9fbf641d0635b"
+X86_64_FVP_CHECKSUM:native-rtl = "64b30ee263c9ae27ec4b145b758c2c7abfbd6ac48de91f947d5bc18cfc736b7d"
 
 # Download URL contains ${PV_URL}, not ${PV}
 # nooelint: oelint.vars.downloadfilename
