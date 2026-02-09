@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -7,8 +7,8 @@
 FILESEXTRAPATHS:prepend := "${THISDIR}/files/${MACHINE}:"
 
 SRC_URI:append = " \
-    file://merged_results.json \
     file://waiver.json \
+    ${@bb.utils.contains('RD_ASPEN_VARIANT', 'cfg1', 'file://merged_results_cfg1.json', 'file://merged_results_cfg2.json', d)} \
 "
 
 # Ensure the EFI System Partition disk image is deployed

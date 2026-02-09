@@ -47,6 +47,7 @@ buildpaths
 capflag
 cassini
 cbor
+cfg1
 cfg2
 CFLAGS
 CHKSUM
@@ -142,6 +143,7 @@ intelhex
 IRQS
 isdir
 isfile
+json
 jsonschema
 junitxml
 KARCH
@@ -237,6 +239,7 @@ RDEPENDS
 realpath
 RECIPEINFO
 regs
+remoteproc
 requireinclude
 requirenotfound
 rootfs
