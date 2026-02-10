@@ -70,6 +70,14 @@ workflow:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
 
+# sw-ref-stack downstream specific rules
+.sw-ref-stack:rules:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: *global-patterns
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
+
 # Layer check rules
 .layer-check:rules:
   rules:

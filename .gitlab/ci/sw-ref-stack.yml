@@ -33,7 +33,6 @@ sw-ref-stack-with-zena-css:
     - if: '$CACHE_DIR =~ /\S/'
       variables:
         CACHE_DIR: '$CACHE_DIR'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      when: on_success
     - !reference [".common:rules", rules]
+    - !reference [".sw-ref-stack:rules", rules]
     - !reference [".frequency-jobs:rules", rules]
