@@ -131,6 +131,7 @@ SRC_URI:append = " \
     file://0070-rse-Preserve-provisioning-bundle-during-boot.patch \
     file://0071-rse-skip-SAM-response-configuration-during-secure-pr.patch \
     file://0072-rse-Fix-reset-syndrome-bit-field-handling.patch \
+    file://0073-rse-css-aspen-Decrease-number-of-PS-assets-for-RTL.patch \
 "
 
 # cSpell:enable
