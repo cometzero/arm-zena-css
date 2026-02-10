@@ -61,6 +61,8 @@
     - >
       python3 .gitlab/scripts/generate_kas_config.py ${CI_PROJECT_DIR}
       ${KAS_CONFIGS} > ${KAS_WORK_DIR}/.config.yaml
+    - export BB_NUMBER_THREADS="${KUBERNETES_CPU_REQUEST}"
+    - export PARALLEL_MAKE="-j ${KUBERNETES_CPU_REQUEST}"
     - >
       kas shell --update --force-checkout ${KAS_WORK_DIR}/.config.yaml
       -c 'cat conf/*.conf'
