@@ -148,6 +148,7 @@ fatinfo
 FCTLR
 fdtcontroladdr
 FDTI
+ferr
 ffch
 ffcw
 FFMIR
@@ -406,6 +407,7 @@ sbkeys
 SBSA
 sbsign
 sbsigntool
+SCHED
 SCHEDUTIL
 SCMI
 SDHCI
@@ -428,6 +430,7 @@ SMCR
 SMEN
 SMERR
 smmu
+snprintk
 socs
 sourceparams
 spacebar
