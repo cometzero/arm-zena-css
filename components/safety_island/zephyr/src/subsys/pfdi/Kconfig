@@ -68,4 +68,9 @@ config PFDI_FW_METADATA
 	  Upper 32 bits must be 0.
 	  Vendor ID 0x01 is RESERVED for Arm and must not be used by
 	  external vendors.
+
+config PFDI_MGMT_SHELL
+	bool "Enable Platform Fault Detection Interface shell Utils"
+	default y
+	depends on SHELL
 endif

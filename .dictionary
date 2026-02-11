@@ -288,6 +288,7 @@ multiview
 naccept
 nameservice
 nanbield
+ncpus
 Neoverse
 netdev
 networkx
@@ -451,6 +452,7 @@ striplevel
 struct
 Styhead
 SUBALIGN
+subcmd
 subdir
 subsys
 suggestedvar
