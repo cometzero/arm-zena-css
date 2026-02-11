@@ -1,4 +1,4 @@
-From 9efe2b873362a2cbb75a25199cf9ec4a104a3053 Mon Sep 17 00:00:00 2001
+From 130aabd5a1a7130d3631ed85bad90404ebd0d15d Mon Sep 17 00:00:00 2001
 From: Meet Patel <meet.patel2@arm.com>
 Date: Sat, 25 Oct 2025 15:13:45 +0100
 Subject: [PATCH] rd-aspen: Enable ESRT for FWU
@@ -460,12 +460,12 @@ index 00000000..38c05791
 +	return FWU_STATUS_SUCCESS;
 +}
 diff --git a/platform/providers/arm/automotive-rd/rdaspen/platform.cmake b/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
-index 38e374fb..42577862 100644
+index 5bfbf7ff..e33bdc75 100644
 --- a/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
 +++ b/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
-@@ -10,11 +10,13 @@ set(SMM_GATEWAY_MAX_UEFI_VARIABLES 60 CACHE STRING "Maximum UEFI variable count"
- set(SMM_RPC_CALLER_SESSION_SHARED_MEMORY_SIZE 18*4096 CACHE STRING "RPC caller buffer size in SMMGW")
+@@ -11,11 +11,13 @@ set(SMM_RPC_CALLER_SESSION_SHARED_MEMORY_SIZE 18*4096 CACHE STRING "RPC caller b
  set(SMM_SP_HEAP_SIZE 256*1024 CACHE STRING "SMM gateway SP heap size")
+ set(UEFI_MAX_VARIABLE_SIZE "65536" CACHE STRING "Maximum size (in bytes) of the data payload for a single UEFI variable")
  set(FWU_IMAGE_COUNT 4 CACHE STRING "Number of updatable images in FWU")
 +set(PLAT_HAS_ESRT_READ TRUE CACHE BOOL "Platform specific ESRT read support")
  
@@ -478,5 +478,5 @@ index 38e374fb..42577862 100644
  
  get_property(_platform_driver_dependencies TARGET ${TGT}
 -- 
-2.34.1
+2.43.0
 

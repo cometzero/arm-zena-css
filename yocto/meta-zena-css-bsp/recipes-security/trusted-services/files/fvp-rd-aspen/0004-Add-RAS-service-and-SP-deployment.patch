@@ -1,4 +1,4 @@
-From c773e9de65cf1f2d170b6893c1f351894da44a10 Mon Sep 17 00:00:00 2001
+From efd6be320b725491e2448417892732e26dd550a7 Mon Sep 17 00:00:00 2001
 From: Ahmed Tiba <ahmed.tiba@arm.com>
 Date: Tue, 9 Sep 2025 12:48:42 +0100
 Subject: [PATCH] Add RAS service and SP deployment
@@ -1325,5 +1325,5 @@ index 00000000..61a2ed39
 +
 +#endif /* TS_RAS_INJECT_OPCODES_H */
 -- 
-2.34.1
+2.43.0
 

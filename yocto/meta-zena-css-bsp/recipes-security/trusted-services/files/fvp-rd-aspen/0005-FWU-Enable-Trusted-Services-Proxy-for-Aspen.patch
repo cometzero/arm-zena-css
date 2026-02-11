@@ -1,4 +1,4 @@
-From 13d82019eb64797736c1838acbeca64038b0ac1a Mon Sep 17 00:00:00 2001
+From 20fedb5b396707b8e53430f348c77ec7a0e3a9a4 Mon Sep 17 00:00:00 2001
 From: Muhammad Hamza <muhammad.hamza@arm.com>
 Date: Wed, 10 Sep 2025 14:38:46 +0100
 Subject: [PATCH] FWU: Enable Trusted Services Proxy for Aspen
@@ -120,13 +120,13 @@ index 00000000..5601eebc
 +#define RDASPEN_SCP_FIRMWARE_IMAGE_INDEX	(psa_fwu_component_t)2
 +#define RDASPEN_TFA_FIP_IMAGE_INDEX		(psa_fwu_component_t)3
 diff --git a/platform/providers/arm/automotive-rd/rdaspen/platform.cmake b/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
-index c8760423..38e374fb 100644
+index 1416fa80..5bfbf7ff 100644
 --- a/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
 +++ b/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
-@@ -9,10 +9,12 @@
- set(SMM_GATEWAY_MAX_UEFI_VARIABLES 60 CACHE STRING "Maximum UEFI variable count")
+@@ -10,10 +10,12 @@ set(SMM_GATEWAY_MAX_UEFI_VARIABLES 60 CACHE STRING "Maximum UEFI variable count"
  set(SMM_RPC_CALLER_SESSION_SHARED_MEMORY_SIZE 18*4096 CACHE STRING "RPC caller buffer size in SMMGW")
  set(SMM_SP_HEAP_SIZE 256*1024 CACHE STRING "SMM gateway SP heap size")
+ set(UEFI_MAX_VARIABLE_SIZE "65536" CACHE STRING "Maximum size (in bytes) of the data payload for a single UEFI variable")
 +set(FWU_IMAGE_COUNT 4 CACHE STRING "Number of updatable images in FWU")
  
  target_compile_definitions(${TGT} PRIVATE
@@ -137,5 +137,5 @@ index c8760423..38e374fb 100644
  
  get_property(_platform_driver_dependencies TARGET ${TGT}
 -- 
-2.34.1
+2.43.0
 

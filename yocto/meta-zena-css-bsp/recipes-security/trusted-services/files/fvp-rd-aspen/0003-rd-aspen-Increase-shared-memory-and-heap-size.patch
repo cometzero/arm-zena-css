@@ -1,4 +1,4 @@
-From 28bf913b47b611a9b1cdeb4d5fe892e3a4e45ff7 Mon Sep 17 00:00:00 2001
+From dd210b183f5e3cbecf4d4d70c049ac50038b4633 Mon Sep 17 00:00:00 2001
 From: Debbie Horsfall <debbie.horsfall@arm.com>
 Date: Tue, 19 Aug 2025 13:42:22 +0100
 Subject: [PATCH] rd-aspen: Increase shared memory and heap size
@@ -10,12 +10,12 @@ and SMM_SP_HEAP_SIZE values also have to be increased to accommodate the
 larger payloads.
 Also increase the RSE comms carveout memory size.
 
-Upstream-Status: Pending
+Upstream-Status: Backport [integration:d9ac2bb0b18753ae7917e279d19056c8ae169d1e]
 Signed-off-by: Debbie Horsfall <debbie.horsfall@arm.com>
 ---
  deployments/se-proxy/config/rdaspen-opteesp/CMakeLists.txt  | 4 ++--
- platform/providers/arm/automotive-rd/rdaspen/platform.cmake | 4 ++--
- 2 files changed, 4 insertions(+), 4 deletions(-)
+ platform/providers/arm/automotive-rd/rdaspen/platform.cmake | 5 +++--
+ 2 files changed, 5 insertions(+), 4 deletions(-)
 
 diff --git a/deployments/se-proxy/config/rdaspen-opteesp/CMakeLists.txt b/deployments/se-proxy/config/rdaspen-opteesp/CMakeLists.txt
 index 62b1c6da..f4635629 100644
@@ -33,10 +33,10 @@ index 62b1c6da..f4635629 100644
  target_include_directories(
  	se-proxy PRIVATE
 diff --git a/platform/providers/arm/automotive-rd/rdaspen/platform.cmake b/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
-index c29e5a17..c8760423 100644
+index c29e5a17..1416fa80 100644
 --- a/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
 +++ b/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
-@@ -7,8 +7,8 @@
+@@ -7,8 +7,9 @@
  #-------------------------------------------------------------------------------
  
  set(SMM_GATEWAY_MAX_UEFI_VARIABLES 60 CACHE STRING "Maximum UEFI variable count")
@@ -44,9 +44,10 @@ index c29e5a17..c8760423 100644
 -set(SMM_SP_HEAP_SIZE 64*1024 CACHE STRING "SMM gateway SP heap size")
 +set(SMM_RPC_CALLER_SESSION_SHARED_MEMORY_SIZE 18*4096 CACHE STRING "RPC caller buffer size in SMMGW")
 +set(SMM_SP_HEAP_SIZE 256*1024 CACHE STRING "SMM gateway SP heap size")
++set(UEFI_MAX_VARIABLE_SIZE "65536" CACHE STRING "Maximum size (in bytes) of the data payload for a single UEFI variable")
  
  target_compile_definitions(${TGT} PRIVATE
  	PLAT_RSE_COMMS_PAYLOAD_MAX_SIZE=0x2080
 -- 
-2.34.1
+2.43.0
 

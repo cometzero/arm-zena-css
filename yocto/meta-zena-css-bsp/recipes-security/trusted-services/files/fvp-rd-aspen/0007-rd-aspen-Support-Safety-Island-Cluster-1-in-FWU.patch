@@ -1,4 +1,4 @@
-From 96a21f81e6e174dab2ceb7a88cbe12a7f07b9f47 Mon Sep 17 00:00:00 2001
+From e5f682d600031e3911f487714ced25488e666ec3 Mon Sep 17 00:00:00 2001
 From: Muhammad Hamza <muhammad.hamza@arm.com>
 Date: Tue, 25 Nov 2025 11:05:36 +0000
 Subject: [PATCH] rd-aspen: Support Safety Island Cluster 1 in FWU
@@ -96,13 +96,13 @@ index 5601eebc..13e289c3 100644
 +#define RDASPEN_TFA_FIP_IMAGE_INDEX		((psa_fwu_component_t)3)
 +#define RDASPEN_SI_CL1_IMAGE_INDEX		((psa_fwu_component_t)4)
 diff --git a/platform/providers/arm/automotive-rd/rdaspen/platform.cmake b/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
-index 42577862..450d49e1 100644
+index e33bdc75..9b709268 100644
 --- a/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
 +++ b/platform/providers/arm/automotive-rd/rdaspen/platform.cmake
-@@ -9,14 +9,22 @@
- set(SMM_GATEWAY_MAX_UEFI_VARIABLES 60 CACHE STRING "Maximum UEFI variable count")
+@@ -10,14 +10,22 @@ set(SMM_GATEWAY_MAX_UEFI_VARIABLES 60 CACHE STRING "Maximum UEFI variable count"
  set(SMM_RPC_CALLER_SESSION_SHARED_MEMORY_SIZE 18*4096 CACHE STRING "RPC caller buffer size in SMMGW")
  set(SMM_SP_HEAP_SIZE 256*1024 CACHE STRING "SMM gateway SP heap size")
+ set(UEFI_MAX_VARIABLE_SIZE "65536" CACHE STRING "Maximum size (in bytes) of the data payload for a single UEFI variable")
 -set(FWU_IMAGE_COUNT 4 CACHE STRING "Number of updatable images in FWU")
  set(PLAT_HAS_ESRT_READ TRUE CACHE BOOL "Platform specific ESRT read support")
 +set(RD_ASPEN_VARIANT_CFG2 FALSE CACHE BOOL "RD-Aspen FVP variant cfg2")
@@ -124,5 +124,5 @@ index 42577862..450d49e1 100644
  
  get_property(_platform_driver_dependencies TARGET ${TGT}
 -- 
-2.34.1
+2.43.0
 

@@ -37,8 +37,6 @@ EXTRA_OECMAKE:remove = "-DNEWLIB_INSTALL_DIR=${STAGING_DIR_HOST}/usr/opteesp/new
 # Include libpsats
 EXTRA_OECMAKE:append = " -Dlibpsats_ROOT=${STAGING_DIR_HOST}${TS_INSTALL}/lib/cmake/libpsats/"
 
-EXTRA_OECMAKE:append = " -DUEFI_MAX_VARIABLE_SIZE=65536"
-
 # Set BranchProtection to standard
 EXTRA_OECMAKE:append = "${@bb.utils.contains('MACHINE_FEATURES', 'arm-branch-protection', ' -DBRANCH_PROTECTION=1', '', d)}"
 
