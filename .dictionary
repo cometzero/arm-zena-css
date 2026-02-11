@@ -47,6 +47,7 @@ buildpaths
 capflag
 cassini
 cbor
+cfg2
 CFLAGS
 CHKSUM
 cleandirs
@@ -122,6 +123,7 @@ hdimage
 headercheck
 helloworld
 heredocs
+HIPC
 homepageping
 hostbridge
 hostkeys
@@ -240,6 +242,7 @@ requirenotfound
 rootfs
 rotpk
 rotprivk
+rproc
 RRECOMMENDS
 rseil
 rubocop

@@ -81,6 +81,7 @@ SRC_URI:append = " \
     file://0048-fix-rdaspen-remove-DRAM2-in-case-of-RTL.patch \
     file://0049-fix-rdaspen-disable-access-to-system-counter.patch \
     file://0050-feat-pfdi-Simplify-PFDI-implementation.patch \
+    file://0051-feat-rdaspen-hipc-add-device-tree-node-for-rproc-and.patch \
 "
 # cSpell:enable
 

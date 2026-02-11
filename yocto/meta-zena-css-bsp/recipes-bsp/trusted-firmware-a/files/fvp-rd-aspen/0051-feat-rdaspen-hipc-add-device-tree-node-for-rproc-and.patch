@@ -1,0 +1,148 @@
+From faa593d92faef3b15ec44370272cf6a9046b687c Mon Sep 17 00:00:00 2001
+From: Shivani Mundra <shivani.mundra@arm.com>
+Date: Wed, 11 Feb 2026 23:52:21 +0530
+Subject: [PATCH] feat(rdaspen/hipc): add device tree node for rproc and mhu
+
+Add a device tree node to describe the remote processor setup and MHU
+required for HIPC. This enables proper initialization and messaging
+support for the remote processor.
+
+Upstream-Status: Pending
+
+Signed-off-by: Shivani Mundra <shivani.mundra@arm.com>
+---
+ fdts/rdaspen.dts                              | 94 +++++++++++++++++++
+ .../platform/rdaspen/platform.mk              |  4 +
+ 2 files changed, 98 insertions(+)
+
+diff --git a/fdts/rdaspen.dts b/fdts/rdaspen.dts
+index 757ec473e..a4d8b9cec 100644
+--- a/fdts/rdaspen.dts
++++ b/fdts/rdaspen.dts
+@@ -96,6 +96,34 @@
+ 			reg = <0x0 0xffa00000 0x0 0x00100000>;
+ 			no-map;
+ 		};
++
++		si_cl1_rproc_rsctbl: rsctbl@100000 {
++			status = "disabled";
++			compatible = "shared-dma-pool";
++			reg = <0x0 0x00100000 0x0 0x1000>;
++			no-map;
++		};
++
++		si_cl1_vdev0vring0: vdev0vring0@101000 {
++			status = "disabled";
++			compatible = "shared-dma-pool";
++			reg = <0x0 0x00101000 0x0 0x1000>;
++			no-map;
++		};
++
++		si_cl1_vdev0vring1: vdev0vring1@102000 {
++			status = "disabled";
++			compatible = "shared-dma-pool";
++			reg = <0x0 0x00102000 0x0 0x1000>;
++			no-map;
++		};
++
++		si_cl1_vdev0buffer: vdev0buffer@103000 {
++			status = "disabled";
++			compatible = "shared-dma-pool";
++			reg = <0x0 0x00103000 0x0 0x1000>;
++			no-map;
++		};
+ 	};
+ 
+ 	soc {
+@@ -238,6 +266,61 @@
+ 			interrupt-names = "combined";
+ 			msi-parent = <&its1 0x10000>;
+ 		};
++
++		si_cl1_mbox_rproc_tx: mhu@40120000 {
++			status = "disabled";
++			compatible = "arm,mhuv3";
++			reg = <0x0 0x40120000 0x0 MHU_V3_TX_RX_FRAME_SIZE>;
++			clocks = <&soc_clk24mhz>;
++			#mbox-cells = <3>;
++			interrupt-names = "combined";
++			interrupts = <GIC_SPI 120 IRQ_TYPE_LEVEL_HIGH>;
++		};
++
++		si_cl1_mbox_rproc_rx: mhu@40160000 {
++			status = "disabled";
++			compatible = "arm,mhuv3";
++			reg = <0x0 0x40160000 0x0 MHU_V3_TX_RX_FRAME_SIZE>;
++			clocks = <&soc_clk24mhz>;
++			#mbox-cells = <3>;
++			interrupt-names = "combined";
++			interrupts = <GIC_SPI 121 IRQ_TYPE_LEVEL_HIGH>;
++		};
++
++		si_remoteproc: si_remoteproc@100000 {
++			status = "disabled";
++			compatible = "arm,si-rproc";
++			ranges = <0x0 0x0 0x00100000 0x4000>;
++			#address-cells = <1>;
++			#size-cells = <1>;
++			si_cl1: si-cl1@1 {
++				status = "disabled";
++				compatible = "arm,si-channel";
++				reg = <0x1 0x2000>;
++				memory-region = <&si_cl1_rproc_rsctbl>,
++						<&si_cl1_vdev0vring0>,
++						<&si_cl1_vdev0vring1>,
++						<&si_cl1_vdev0buffer>;
++					 /* RX-DBE Channel Window 0, Doorbell 0 */
++				mboxes = <&si_cl1_mbox_rproc_rx 0 0 0>,
++					 /* RX-DBE Channel Window 0, Doorbell 1 */
++					 <&si_cl1_mbox_rproc_rx 0 0 1>,
++					 /* TX-DBE Channel Window 0, Doorbell 0 */
++					 <&si_cl1_mbox_rproc_tx 0 0 0>,
++					 /* TX-DBE Channel Window 0, Doorbell 1 */
++					 <&si_cl1_mbox_rproc_tx 0 0 1>,
++					 /* TX-DBE Channel Window 0, Doorbell 2 */
++					 <&si_cl1_mbox_rproc_tx 0 0 2>,
++					 /* TX-DBE Channel Window 0, Doorbell 3 */
++					 <&si_cl1_mbox_rproc_tx 0 0 3>,
++					 /* RX-DBE Channel Window 0, Doorbell 2 */
++					 <&si_cl1_mbox_rproc_rx 0 0 2>;
++				mbox-names = "vq0_rx", "vq1_rx", "vq0_tx",
++					     "vq1_tx", "detach", "attach",
++					     "ack";
++			};
++
++		};
+ 	};
+ 
+ 	psci {
+@@ -300,3 +383,14 @@
+ 	};
+ 
+ };
++
++#ifdef RD_ASPEN_CFG2
++	&si_cl1                     { status = "okay"; };
++	&si_remoteproc              { status = "okay"; };
++	&si_cl1_rproc_rsctbl        { status = "okay"; };
++	&si_cl1_vdev0vring0         { status = "okay"; };
++	&si_cl1_vdev0vring1         { status = "okay"; };
++	&si_cl1_vdev0buffer         { status = "okay"; };
++	&si_cl1_mbox_rproc_tx       { status = "okay"; };
++	&si_cl1_mbox_rproc_rx       { status = "okay"; };
++#endif
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+index 37675f369..164860faa 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+@@ -187,3 +187,7 @@ endif
+ $(eval $(call add_define,TFA_PLATFORM_VARIANT))
+ $(eval $(call add_define,RD_ASPEN_VARIANT_FVP))
+ $(eval $(call add_define,RD_ASPEN_VARIANT_RTL))
++
++ifeq ($(RD_ASPEN_VARIANT),cfg2)
++$(eval $(call add_define, RD_ASPEN_CFG2))
++endif
+-- 
+2.34.1
+
