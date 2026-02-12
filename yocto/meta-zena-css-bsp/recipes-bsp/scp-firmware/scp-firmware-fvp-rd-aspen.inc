@@ -99,6 +99,7 @@ SRC_URI:append = " \
     file://0081-prod-rdaspen-Temporarily-disable-FMU-interrupts-for-.patch \
     file://0082-prod-rdaspen-Configure-peripheral-port-ranges-in-clu.patch \
     file://0083-mod-transport-Add-memory-barriers-around-mailbox-upd.patch \
+    file://0084-arch-aarch64-don-t-use-u-suffix-when-passing-immedia.patch \
 "
 # cSpell:enable
 
