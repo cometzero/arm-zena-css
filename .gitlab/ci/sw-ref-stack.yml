@@ -33,6 +33,14 @@ sw-ref-stack-with-zena-css:
     - if: '$CACHE_DIR =~ /\S/'
       variables:
         CACHE_DIR: '$CACHE_DIR'
+    - if: '$SW_REF_STACK_STL_INTEGRATION_BRANCH =~ /\S/'
+      variables:
+        SW_REF_STACK_STL_INTEGRATION_BRANCH: >-
+          $SW_REF_STACK_STL_INTEGRATION_BRANCH
+    - if: '$SW_REF_STACK_EXTRAS_VC_BRANCH =~ /\S/'
+      variables:
+        SW_REF_STACK_EXTRAS_VC_BRANCH: >-
+          $SW_REF_STACK_EXTRAS_VC_BRANCH
     - !reference [".common:rules", rules]
     - !reference [".sw-ref-stack:rules", rules]
     - !reference [".frequency-jobs:rules", rules]
