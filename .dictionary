@@ -457,6 +457,7 @@ sysfs
 systemready
 SYSTOP
 tbbr
+testcase
 testimage
 TESTSTATUS
 textcopyright
