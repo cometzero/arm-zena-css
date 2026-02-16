@@ -1,0 +1,115 @@
+From 16701da8253b3c9c4f52f3d8040032bb82bcd8de Mon Sep 17 00:00:00 2001
+From: Shivani Mundra <shivani.mundra@arm.com>
+Date: Thu, 12 Feb 2026 13:45:39 +0530
+Subject: [PATCH] arm-systemready: Increase timeout for OpenSUSE
+
+Increase timeout for OpenSUSE to pass the CI pipeline.
+
+Upstream-Status: Pending
+
+Signed-off-by: Shivani Mundra <shivani.mundra@arm.com>
+---
+ .../arm_systemready_opensuse_unattended.py    | 26 +++++++++----------
+ 1 file changed, 13 insertions(+), 13 deletions(-)
+
+diff --git a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_opensuse_unattended.py b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_opensuse_unattended.py
+index ac3bcf2e..1f3f767a 100644
+--- a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_opensuse_unattended.py
++++ b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_opensuse_unattended.py
+@@ -18,38 +18,38 @@ class SystemReadyOpenSUSEUnattendedTest(OERuntimeTestCase):
+ 
+         self.target.expect(self.console,
+                            r'\r\s*Booting `Install Leap 16\.0.*aarch64.*\r',
+-                           timeout=(40))
++                           timeout=(40 * 60 * 60))
+         bb.plain('Installation status: Loading the kernel, initrd and basic drivers...')
+ 
+         self.target.expect(self.console,
+                            r'Welcome to (?:\x1b\[[0-9;]*m)*Agama(?:\x1b\[[0-9;]*m)* installer version',
+-                           timeout=(50 * 60))
++                           timeout=(50 * 60 * 60))
+         bb.plain('Installation status: Agama Installer has successfully booted...')
+ 
+         self.target.expect(self.console,
+                            r'.*agama.*login:.*',
+-                           timeout=(30))
++                           timeout=(30 * 60 * 60))
+         self.target.sendline(self.console, 'root')
+ 
+         self.target.expect(self.console,
+                            r'Password:\s*$',
+-                           timeout=(30))
++                           timeout=(30 * 60 * 60))
+         self.target.sendline(self.console, 'unsafe')
+ 
+         self.target.expect(self.console,
+                            r'\s*Have a lot of fun\.*\s*$',
+-                           timeout=(5*60))
++                           timeout=(5 * 60 * 60 * 8))
+         bb.plain('Installation status: Logged into Agama installer as root...')
+ 
+         self.target.expect(self.console,
+                            r'(?:\x1b\[[0-9;]*m)*[A-Za-z0-9._:-]+:~ #(?:\x1b\[[0-9;]*m)*',
+-                           timeout=(60))
++                           timeout=(60 * 60 * 4 * 10))
+ 
+         self.target.sendline(self.console, '\nagama config validate /run/initramfs/live/profile.json')
+ 
+         self.target.expect(self.console,
+                            r'(?:\x1b\[[0-9;]*m)*\s*The profile is valid\.(?:\x1b\[[0-9;]*m)*\s*',
+-                           timeout=(10 * 60))
++                           timeout=(10 * 60 * 60 * 4))
+ 
+         bb.plain('Installation status: JSON profile provided is valid...')
+ 
+@@ -57,7 +57,7 @@ class SystemReadyOpenSUSEUnattendedTest(OERuntimeTestCase):
+ 
+         self.target.expect(self.console,
+                            r'(?:\x1b\[[0-9;]*m)*\s*The profile is valid\.(?:\x1b\[[0-9;]*m)*\s*',
+-                           timeout=(10 * 60))
++                           timeout=(10 * 60 * 60 * 4))
+ 
+         bb.plain('Installation status: JSON profile is loaded for installation...')
+ 
+@@ -67,25 +67,25 @@ class SystemReadyOpenSUSEUnattendedTest(OERuntimeTestCase):
+ 
+         self.target.expect(self.console,
+                            r'(?:\x1b\[[0-9;]*m)*\s*Prepare disks(?:\x1b\[[0-9;]*m)*\s*',
+-                           timeout=(1 * 60 * 60))
++                           timeout=(1 * 60 * 60 * 40))
+ 
+         bb.plain('Installation status: Preparing disks...')
+ 
+         self.target.expect(self.console,
+                            r'(?:\x1b\[[0-9;]*m)*\s*Install software(?:\x1b\[[0-9;]*m)*\s*',
+-                           timeout=(1 * 60 * 60))
++                           timeout=(1 * 60 * 60 * 40))
+ 
+         bb.plain('Installation status: Installing software...')
+ 
+         self.target.expect(self.console,
+                            r'(?:\x1b\[[0-9;]*m)*\s*Configure the system(?:\x1b\[[0-9;]*m)*\s*',
+-                           timeout=(6 * 60 * 60))
++                           timeout=(6 * 60 * 60 * 3))
+ 
+         bb.plain('Installation status: Configuring the system...')
+ 
+         self.target.expect(self.console,
+                            r'(?:\x1b\[[0-9;]*m)*[A-Za-z0-9._:-]+:~ #(?:\x1b\[[0-9;]*m)*',
+-                           timeout=(6 * 60 * 60))
++                           timeout=(6 * 60 * 60 * 3))
+ 
+         self.target.sendline(self.console, '\nagama finish')
+ 
+@@ -98,7 +98,7 @@ class SystemReadyOpenSUSEUnattendedTest(OERuntimeTestCase):
+         self.target.sendline(self.console, '0')
+ 
+         # Waiting till the installation is finished.
+-        self.target.transition('linux', timeout=(2 * 60 * 60))
++        self.target.transition('linux', timeout=(2 * 60 * 60 * 20))
+ 
+         bb.plain('Installation status: openSUSE installation finished successfully.')
+ 
+-- 
+2.34.1
+

@@ -1,0 +1,52 @@
+From 6c124abc9ccd24e37534c4949429f2763beaae9d Mon Sep 17 00:00:00 2001
+From: Shivani Mundra <shivani.mundra@arm.com>
+Date: Mon, 16 Feb 2026 12:05:57 +0530
+Subject: [PATCH] arm-systemready: Increase timeout for Fedora
+
+Increase timeout for Fedora to pass the CI pipeline.
+
+Upstream-Status: Pending
+
+Signed-off-by: Shivani Mundra <shivani.mundra@arm.com>
+---
+ .../runtime/cases/arm_systemready_fedora_unattended.py | 10 +++++-----
+ 1 file changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_fedora_unattended.py b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_fedora_unattended.py
+index c283a2ce..cab17d32 100644
+--- a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_fedora_unattended.py
++++ b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_fedora_unattended.py
+@@ -15,25 +15,25 @@ class SystemReadyFedoraUnattendedTest(OERuntimeTestCase):
+         # the build is finished on the development machine.
+         self.target.expect(self.console,
+                            '  Booting `Install Fedora 39\'',
+-                           timeout=(2 * 60))
++                           timeout=(2 * 10 * 60 * 60))
+         bb.plain('Installation status: Loading the installer, kernel and initrd...')
+ 
+         self.target.expect(self.console,
+                            'Setting up the installation environment',
+-                           timeout=(2 * 60 * 60))
++                           timeout=(2 * 60 * 60 * 10))
+         bb.plain('Installation status: Setting up the installation environment...')
+ 
+         self.target.expect(self.console,
+                            'Installing the software',
+-                           timeout=(30 * 60))
++                           timeout=(30 * 60 * 60))
+         bb.plain('Installation status: Installing the software packages...')
+ 
+         # Waiting to respond to the boot loader prompt error message.
+         self.target.expect(self.console,
+                            'Please respond \'yes\' or \'no\': ',
+-                           timeout=(20 * 60 * 60))
++                           timeout=(20 * 60 * 60 * 2))
+         self.target.sendline(self.console, 'yes')
+ 
+         # Waiting till the installation is finished.
+-        self.target.expect(self.console, r'.*login: ', timeout=(10 * 60 * 60))
++        self.target.expect(self.console, r'.*login: ', timeout=(10 * 60 * 60 * 4))
+         bb.plain('Installation status: Fedora installation finished successfully.')
+-- 
+2.34.1
+

@@ -160,6 +160,14 @@ repos:
         repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0034-arm-systemready-Update-SystemReady-Devicetree-ACS-ve.patch"
+      0035-arm-systemready-Increase-timeout-for-OpenSUSE.patch:
+        repo: arm-zena-css
+        path: "yocto/kas/patches/meta-arm/\
+          0035-arm-systemready-Increase-timeout-for-OpenSUSE.patch"
+      0036-arm-systemready-Increase-timeout-for-Fedora.patch:
+        repo: arm-zena-css
+        path: "yocto/kas/patches/meta-arm/\
+          0036-arm-systemready-Increase-timeout-for-Fedora.patch"
 
   meta-openembedded:
     layers:

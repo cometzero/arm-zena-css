@@ -75,6 +75,7 @@ destsuffix
 devel
 Devicetree
 diskmon
+distro
 DISTROOVERRIDES
 distros
 dosfstools
@@ -197,6 +198,7 @@ OEMAKE
 oeqa
 ONDEMAND
 openembedded
+openSUSE
 optee
 OPTEEMACHINE
 opteesp
