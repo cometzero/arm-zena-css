@@ -1,0 +1,10 @@
+#
+# SPDX-FileCopyrightText: <text>Copyright 2026 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+
+inherit pv-tracker
+
+require recipes-kernel/zephyr-kernel/zephyr-sample.inc
+ZEPHYR_SRC_DIR = "${ZEPHYR_SAFETY_ISLAND_MODULE}/apps/sample"
