@@ -101,6 +101,7 @@ SRC_URI:append = " \
     file://0083-mod-transport-Add-memory-barriers-around-mailbox-upd.patch \
     file://0084-arch-aarch64-don-t-use-u-suffix-when-passing-immedia.patch \
     file://0085-mod-gtimer-Define-only-one-gtimer-element-fix-access.patch \
+    file://0086-prod-rdaspen-Assign-AP-MHUv3-SPI-to-GIC-view-1.patch \
 "
 # cSpell:enable
 

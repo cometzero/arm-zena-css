@@ -175,10 +175,12 @@ mbedcrypto
 MBEDTLS
 mcuboot
 MDATA
+MHUv3
 mmio
 modsign
 mtools
 multilineident
+multiview
 networkx
 noanonpython
 nocopy
