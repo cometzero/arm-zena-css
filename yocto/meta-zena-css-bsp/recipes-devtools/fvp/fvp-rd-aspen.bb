@@ -55,7 +55,7 @@ python() {
         p = os.path.expanduser(p)
         p = os.path.realpath(p)
         d.setVar('PV', 'local')
-        d.setVar('SRC_URI', f"file://{p};subdir=${{BP}}")
+        d.setVar('SRC_URI', f"file://{p};striplevel=1")
         d.setVar('FVP_OVERRIDE', '1')
 
     if  d.getVar('FVP_OVERRIDE') == '1':
