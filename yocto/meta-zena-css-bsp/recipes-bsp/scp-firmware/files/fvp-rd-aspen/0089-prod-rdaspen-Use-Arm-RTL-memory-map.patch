@@ -1,0 +1,126 @@
+From 1438cc11804e9a10fc6afadbd78fd9fc2af0e954 Mon Sep 17 00:00:00 2001
+From: Peter Hoyes <peter.hoyes@arm.com>
+Date: Thu, 29 Jan 2026 17:08:38 +0000
+Subject: [PATCH] prod/rdaspen: Use Arm RTL memory map
+
+The Arm memory map has the following differences from the
+previous memory map:
+ * Uses the default "power of 2" hashing instead of direct mapping
+ * Uses a hash address mask of 0x7
+ * Reorders the HN-S -> SBSX mapping
+
+Upstream-Status: Pending
+Signed-off-by: Peter Hoyes <peter.hoyes@arm.com>
+---
+ .../rdaspen/si0_ramfw/config_cmn_cyprus.c     | 60 ++-----------------
+ .../rdaspen/si0_ramfw/include/cmn_node_id.h   | 16 ++---
+ 2 files changed, 12 insertions(+), 64 deletions(-)
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_cmn_cyprus.c b/product/automotive-rd/rdaspen/si0_ramfw/config_cmn_cyprus.c
+index 5701ecc11..04aaefd8a 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_cmn_cyprus.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_cmn_cyprus.c
+@@ -71,62 +71,6 @@ static const struct mod_cmn_cyprus_mem_region_map mmap[] = {
+         .type = MOD_CMN_CYPRUS_MEM_REGION_TYPE_IO,
+         .node_id = NODE_ID_HNI1,
+     },
+-    {
+-        /* DRAM region 1 */
+-        .base = UINT64_C(0x80000000),
+-        .size = UINT64_C(256) * FWK_MIB,
+-        .type = MOD_CMN_CYPRUS_MEM_REGION_TYPE_SYSCACHE_SUB,
+-        .node_id = NODE_ID_SBSX1,
+-    },
+-    {
+-        /* DRAM region 2 */
+-        .base = UINT64_C(0x90000000),
+-        .size = UINT64_C(256) * FWK_MIB,
+-        .type = MOD_CMN_CYPRUS_MEM_REGION_TYPE_SYSCACHE_SUB,
+-        .node_id = NODE_ID_SBSX2,
+-    },
+-    {
+-        /* DRAM region 3 */
+-        .base = UINT64_C(0xa0000000),
+-        .size = UINT64_C(256) * FWK_MIB,
+-        .type = MOD_CMN_CYPRUS_MEM_REGION_TYPE_SYSCACHE_SUB,
+-        .node_id = NODE_ID_SBSX3,
+-    },
+-    {
+-        /* DRAM region 4 */
+-        .base = UINT64_C(0xb0000000),
+-        .size = UINT64_C(256) * FWK_MIB,
+-        .type = MOD_CMN_CYPRUS_MEM_REGION_TYPE_SYSCACHE_SUB,
+-        .node_id = NODE_ID_SBSX4,
+-    },
+-    {
+-        /* DRAM region 5 */
+-        .base = UINT64_C(0xc0000000),
+-        .size = UINT64_C(256) * FWK_MIB,
+-        .type = MOD_CMN_CYPRUS_MEM_REGION_TYPE_SYSCACHE_SUB,
+-        .node_id = NODE_ID_SBSX5,
+-    },
+-    {
+-        /* DRAM region 6 */
+-        .base = UINT64_C(0xd0000000),
+-        .size = UINT64_C(256) * FWK_MIB,
+-        .type = MOD_CMN_CYPRUS_MEM_REGION_TYPE_SYSCACHE_SUB,
+-        .node_id = NODE_ID_SBSX6,
+-    },
+-    {
+-        /* DRAM region 7 */
+-        .base = UINT64_C(0xe0000000),
+-        .size = UINT64_C(256) * FWK_MIB,
+-        .type = MOD_CMN_CYPRUS_MEM_REGION_TYPE_SYSCACHE_SUB,
+-        .node_id = NODE_ID_SBSX7,
+-    },
+-    {
+-        /* DRAM region 8 */
+-        .base = UINT64_C(0xf0000000),
+-        .size = UINT64_C(256) * FWK_MIB,
+-        .type = MOD_CMN_CYPRUS_MEM_REGION_TYPE_SYSCACHE_SUB,
+-        .node_id = NODE_ID_SBSX8,
+-    },
+     {
+         /*
+          * CMN-S3-AE GPV
+@@ -181,6 +125,10 @@ static struct mod_cmn_cyprus_config cmn_config_table[1] = {
+             .snf_count = FWK_ARRAY_SIZE(snf_table),
+             .hnf_sam_mode = MOD_CMN_CYPRUS_HNF_SAM_MODE_DIRECT_MAPPING,
+         },
++        .rnsam_scg_config = {
++            .scg_hashing_mode = MOD_CMN_CYPRUS_RNSAM_SCG_POWER_OF_TWO_HASHING,
++            .hash_addr_mask = 0x7,
++        },
+     },
+ };
+ 
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/cmn_node_id.h b/product/automotive-rd/rdaspen/si0_ramfw/include/cmn_node_id.h
+index b1f312378..b1187f591 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/cmn_node_id.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/cmn_node_id.h
+@@ -19,14 +19,14 @@
+ #define NODE_ID_HNP1 348 /* IO Block 0 */
+ 
+ #define NODE_ID_SBSX0 0
+-#define NODE_ID_SBSX1 88
+-#define NODE_ID_SBSX2 152
+-#define NODE_ID_SBSX3 216
+-#define NODE_ID_SBSX4 280
+-#define NODE_ID_SBSX5 64
+-#define NODE_ID_SBSX6 128
+-#define NODE_ID_SBSX7 192
+-#define NODE_ID_SBSX8 256
++#define NODE_ID_SBSX1 64
++#define NODE_ID_SBSX2 88
++#define NODE_ID_SBSX3 128
++#define NODE_ID_SBSX4 152
++#define NODE_ID_SBSX5 192
++#define NODE_ID_SBSX6 216
++#define NODE_ID_SBSX7 256
++#define NODE_ID_SBSX8 280
+ 
+ #define MESH_SIZE_X 6
+ #define MESH_SIZE_Y 4
+-- 
+2.43.0
+

@@ -1,0 +1,180 @@
+From bac551d9d72cc5b346919630cdff859659369ae7 Mon Sep 17 00:00:00 2001
+From: Peter Hoyes <peter.hoyes@arm.com>
+Date: Thu, 29 Jan 2026 17:04:15 +0000
+Subject: [PATCH] mod/cmn_cyprus: Introduce hash address mask configuration
+
+The CMN has the ability to apply an address mask prior to hashing the
+address bits.
+
+Add a hash_addr_mask value to the RNSAM configuration structure. When
+set, this will set the HASH_ADDR_MASK value for each RNSAM. For
+backwards compatibility, if zero nothing will change.
+
+Upstream-Status: Pending
+Signed-off-by: Peter Hoyes <peter.hoyes@arm.com>
+---
+ .../include/internal/cmn_cyprus_reg.h         |  5 +++--
+ .../include/internal/cmn_cyprus_rnsam_reg.h   |  9 ++++++++-
+ module/cmn_cyprus/include/mod_cmn_cyprus.h    |  8 +++++++-
+ module/cmn_cyprus/src/cmn_cyprus_rnsam_reg.c  | 15 ++++++++++++++-
+ .../cmn_cyprus/src/cmn_cyprus_rnsam_setup.c   | 19 ++++++++++++++++++-
+ 5 files changed, 50 insertions(+), 6 deletions(-)
+
+diff --git a/module/cmn_cyprus/include/internal/cmn_cyprus_reg.h b/module/cmn_cyprus/include/internal/cmn_cyprus_reg.h
+index 6a67d25c9..1f4e6943f 100644
+--- a/module/cmn_cyprus/include/internal/cmn_cyprus_reg.h
++++ b/module/cmn_cyprus/include/internal/cmn_cyprus_reg.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2023-2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2023-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -146,7 +146,8 @@ struct cmn_cyprus_rnsam_reg {
+     FWK_RW  uint64_t  SYS_CACHE_GRP_REGION[RNSAM_HTG_REG_COUNT];
+     FWK_RW  uint64_t  HASHED_TGT_GRP_CFG1_REGION[RNSAM_HTG_REG_GRP2_COUNT];
+     FWK_RW  uint64_t  SYS_CACHE_GRP_SECONDARY_REG[8];
+-            uint8_t   RESERVED5[0xEA0 - 0xE80];
++    FWK_RW  uint64_t  HASH_ADDR_MASK;
++            uint8_t   RESERVED5[0xEA0 - 0xE88];
+     FWK_RW  uint64_t  SYS_CACHE_GROUP_HN_COUNT;
+             uint8_t   RESERVED6[0xEB0 - 0xEA8];
+     FWK_RW  uint64_t  SYS_CACHE_GRP_SN_ATTR[2];
+diff --git a/module/cmn_cyprus/include/internal/cmn_cyprus_rnsam_reg.h b/module/cmn_cyprus/include/internal/cmn_cyprus_rnsam_reg.h
+index b6f739946..882a23541 100644
+--- a/module/cmn_cyprus/include/internal/cmn_cyprus_rnsam_reg.h
++++ b/module/cmn_cyprus/include/internal/cmn_cyprus_rnsam_reg.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2023-2024, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2023-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -225,6 +225,13 @@ void rnsam_enable_htg_cal_mode(
+     struct cmn_cyprus_rnsam_reg *rnsam,
+     uint8_t scg_idx);
+ 
++/*
++ * Set the hash address mask for the given RNSAM node.
++ */
++void rnsam_set_hash_addr_mask(
++    struct cmn_cyprus_rnsam_reg *rnsam,
++    uintptr_t hash_addr_mask);
++
+ /*
+  * Mark the hashed region as valid in RNSAM.
+  *
+diff --git a/module/cmn_cyprus/include/mod_cmn_cyprus.h b/module/cmn_cyprus/include/mod_cmn_cyprus.h
+index 4a05e732b..0a4fd54a8 100644
+--- a/module/cmn_cyprus/include/mod_cmn_cyprus.h
++++ b/module/cmn_cyprus/include/mod_cmn_cyprus.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2023-2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2023-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -324,6 +324,12 @@ struct mod_cmn_cyprus_rnsam_scg_config {
+      * \note Used only when hierarchical hashing mode is selected.
+      */
+     struct mod_cmn_cyprus_scg_hier_hashing_cfg hier_hash_cfg;
++
++    /*!
++     * The address mask that is applied before hashing the address bits.
++     * A zero value means no mask is applied.
++     */
++    uintptr_t hash_addr_mask;
+ };
+ 
+ /*!
+diff --git a/module/cmn_cyprus/src/cmn_cyprus_rnsam_reg.c b/module/cmn_cyprus/src/cmn_cyprus_rnsam_reg.c
+index 0feee0f0a..fbdbf3c41 100644
+--- a/module/cmn_cyprus/src/cmn_cyprus_rnsam_reg.c
++++ b/module/cmn_cyprus/src/cmn_cyprus_rnsam_reg.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2023-2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2023-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -47,6 +47,9 @@
+ #define RNSAM_REGION_ENTRY_BASE_POS        26
+ #define RNSAM_ENCODED_REGION_SIZE_MASK     UINT64_C(0x7F)
+ 
++/* RNSAM hash address mask */
++#define RNSAM_HASH_ADDR_MASK_POS 6
++
+ /* RNSAM Non-hashed region target node id */
+ #define RNSAM_NON_HASH_TGT_NODEID_ENTRY_BITS_WIDTH  12
+ #define RNSAM_NON_HASH_TGT_NODEID_ENTRIES_PER_GROUP 4
+@@ -277,6 +280,16 @@ static void set_htg_region_target_type(
+     }
+ }
+ 
++void rnsam_set_hash_addr_mask(
++    struct cmn_cyprus_rnsam_reg *rnsam,
++    uintptr_t hash_addr_mask)
++{
++    if (hash_addr_mask == 0)
++        return;
++
++    rnsam->HASH_ADDR_MASK = hash_addr_mask << RNSAM_HASH_ADDR_MASK_POS;
++}
++
+ /* Configure the target type for the secondary HTG region */
+ static void set_htg_sec_region_target_type(
+     struct cmn_cyprus_rnsam_reg *rnsam,
+diff --git a/module/cmn_cyprus/src/cmn_cyprus_rnsam_setup.c b/module/cmn_cyprus/src/cmn_cyprus_rnsam_setup.c
+index 9b99b56ea..54831b2b7 100644
+--- a/module/cmn_cyprus/src/cmn_cyprus_rnsam_setup.c
++++ b/module/cmn_cyprus/src/cmn_cyprus_rnsam_setup.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2023-2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2023-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -881,6 +881,21 @@ static int setup_rnsam_remote_regions(void)
+     return FWK_SUCCESS;
+ }
+ 
++static void setup_rnsam_hash_addr_mask(void)
++{
++    unsigned int rnsam_idx;
++    struct cmn_cyprus_rnsam_reg *rnsam;
++
++    /* Iterate through each RNSAM node and configure the hash address mask */
++    for (rnsam_idx = 0; rnsam_idx < shared_ctx->rnsam_count; rnsam_idx++) {
++        rnsam = shared_ctx->rnsam_table[rnsam_idx];
++
++        /* Setup the hash address mask */
++        rnsam_set_hash_addr_mask(
++            rnsam, shared_ctx->config->rnsam_scg_config.hash_addr_mask);
++    }
++}
++
+ void get_rnsam_memmap_api(const void **api)
+ {
+     *api = &memmap_rnsam_api;
+@@ -942,6 +957,8 @@ int cmn_cyprus_setup_rnsam(struct cmn_cyprus_ctx *ctx)
+         }
+     }
+ 
++    setup_rnsam_hash_addr_mask();
++
+     unstall_rnsam_requests();
+ 
+     FWK_LOG_INFO(MOD_NAME "RNSAM setup complete");
+-- 
+2.43.0
+

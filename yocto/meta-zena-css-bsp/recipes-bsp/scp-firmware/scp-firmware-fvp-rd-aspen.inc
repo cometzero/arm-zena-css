@@ -102,6 +102,9 @@ SRC_URI:append = " \
     file://0084-arch-aarch64-don-t-use-u-suffix-when-passing-immedia.patch \
     file://0085-mod-gtimer-Define-only-one-gtimer-element-fix-access.patch \
     file://0086-prod-rdaspen-Assign-AP-MHUv3-SPI-to-GIC-view-1.patch \
+    file://0087-tools-Disable-ArmClang-builds.patch \
+    file://0088-mod-cmn_cyprus-Introduce-hash-address-mask-configura.patch \
+    file://0089-prod-rdaspen-Use-Arm-RTL-memory-map.patch \
 "
 # cSpell:enable
 
