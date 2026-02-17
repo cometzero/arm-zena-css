@@ -39,8 +39,8 @@ sw-ref-stack-with-zena-css:
       variables:
         SW_REF_STACK_STL_INTEGRATION_BRANCH: >-
           $SW_REF_STACK_STL_INTEGRATION_BRANCH
-    - if: '$SW_REF_STACK_EXTRAS_VC_BRANCH =~ /\S/'
+    - if: '$SW_REF_STACK_VC_INTEGRATION_BRANCH =~ /\S/'
       variables:
-        SW_REF_STACK_EXTRAS_VC_BRANCH: >-
-          $SW_REF_STACK_EXTRAS_VC_BRANCH
+        SW_REF_STACK_VC_INTEGRATION_BRANCH: >-
+          $SW_REF_STACK_VC_INTEGRATION_BRANCH
     - !reference [".frequency-jobs:rules", rules]
