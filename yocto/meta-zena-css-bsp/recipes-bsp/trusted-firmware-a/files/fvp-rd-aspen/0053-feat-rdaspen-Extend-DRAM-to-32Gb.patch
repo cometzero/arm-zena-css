@@ -1,0 +1,59 @@
+From 3b716ab84bb65ffa77c170d6a7e61315f42a3712 Mon Sep 17 00:00:00 2001
+From: Peter Hoyes <peter.hoyes@arm.com>
+Date: Thu, 29 Jan 2026 17:17:11 +0000
+Subject: [PATCH] feat(rdaspen): Extend DRAM to 32Gb
+
+Using the "Arm" memory map on RTL there are 32G of DRAM available.
+Extend the second DRAM region to use all the available DRAM for the RTL
+platform variant.
+
+Upstream-Status: Pending
+Signed-off-by: Peter Hoyes <peter.hoyes@arm.com>
+---
+ fdts/rdaspen.dts                                             | 5 ++++-
+ .../automotive_rd/platform/rdaspen/include/platform_def.h    | 5 ++---
+ 2 files changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/fdts/rdaspen.dts b/fdts/rdaspen.dts
+index a4d8b9cec..3f8893365 100644
+--- a/fdts/rdaspen.dts
++++ b/fdts/rdaspen.dts
+@@ -63,11 +63,14 @@
+ 		device_type = "memory";
+ 
+ 		/* Bank 0: start = 0x0000_0000_8000_0000, size = ~2 GiB (0x7F00_0000) */
+-		/* Bank 1: start = 0x0000_0200_0000_0000, size = 2 GiB  (0x8000_0000) */
++		/* Bank 1 (FVP): start = 0x0000_0200_0000_0000, size = 2 GiB  (0x8000_0000) */
++		/* Bank 1 (RTL): start = 0x0000_0200_0000_0000, size = 30 GiB  (0x7_8000_0000) */
+ 		reg = <
+ 			0x00000000  0x80000000  0x00000000  0x7F000000
+ #if (TFA_PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP)
+ 			0x00000200  0x00000000  0x00000000  0x80000000
++#else
++			0x00000200  0x00000000  0x00000007  0x80000000
+ #endif
+ 		>;
+ 	};
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+index dd2da3c9b..2346969a5 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+@@ -107,13 +107,12 @@
+ 
+ #undef ARM_DRAM2_BASE
+ #undef ARM_DRAM2_SIZE
++#define ARM_DRAM2_BASE				ULL(0x20000000000)
+ 
+ #if (TFA_PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP)
+-#define ARM_DRAM2_BASE				ULL(0x20000000000)
+ #define ARM_DRAM2_SIZE		 		SZ_2G
+ #elif (TFA_PLATFORM_VARIANT == RD_ASPEN_VARIANT_RTL)
+-#define ARM_DRAM2_BASE				ARM_DRAM1_BASE
+-#define ARM_DRAM2_SIZE		 		ARM_DRAM1_SIZE
++#define ARM_DRAM2_SIZE		 		SZ_1G * 30
+ #endif
+ 
+ /*
+-- 
+2.43.0
+
