@@ -24,6 +24,8 @@ sw-ref-stack-with-zena-css:
     FREQUENCY: $FREQUENCY
     PARENT_PIPELINE_SOURCE: $CI_PIPELINE_SOURCE
   rules:
+    - !reference [".common:rules", rules]
+    - !reference [".sw-ref-stack:rules", rules]
     - if: '$BUILD_ENABLE_REGEX =~ /\S/'
       variables:
         BUILD_ENABLE_REGEX: '$BUILD_ENABLE_REGEX'
@@ -41,6 +43,4 @@ sw-ref-stack-with-zena-css:
       variables:
         SW_REF_STACK_EXTRAS_VC_BRANCH: >-
           $SW_REF_STACK_EXTRAS_VC_BRANCH
-    - !reference [".common:rules", rules]
-    - !reference [".sw-ref-stack:rules", rules]
     - !reference [".frequency-jobs:rules", rules]
