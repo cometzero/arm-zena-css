@@ -73,6 +73,8 @@ workflow:
 # sw-ref-stack downstream specific rules
 .sw-ref-stack:rules:
   rules:
+    - if: '$SKIP_SW_REF_STACK == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: *global-patterns
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
