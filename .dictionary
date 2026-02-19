@@ -8,6 +8,7 @@ addpylib
 addtask
 aemv
 ahci
+aidr
 AMBA
 APDSU
 apitest
@@ -57,6 +58,7 @@ cbor
 cfg1
 cfg2
 CFLAGS
+chans
 CHKSUM
 cleandirs
 clearpage
@@ -79,6 +81,8 @@ csslintrc
 cstate
 cstates
 Dangerfile
+dbch
+dbcw
 DBOARD
 DCLS
 DEADLCK
@@ -113,6 +117,7 @@ elif
 EMMC
 ENCKW
 endchoice
+endmenu
 ERRC
 ERRCID
 ERRGSR
@@ -138,6 +143,8 @@ fatinfo
 FCTLR
 fdtcontroladdr
 FDTI
+ffch
+ffcw
 FFMIR
 FILESEXTRAPATHS
 filesize
@@ -186,6 +193,8 @@ idxitem
 ieeexplore
 IERR
 Iexecute
+ifdef
+iidr
 IMAGEDEPENDS
 imagesign
 IMAGETYPE
@@ -193,6 +202,8 @@ IMGDEPLOYDIR
 IMGMANIFESTDIR
 imgtool
 IMGTYPE
+impdef
+implem
 inappropriatemsg
 includedir
 includenotfound
@@ -248,9 +259,12 @@ Mbed
 mbedcrypto
 MBEDTLS
 MBIST
+mbox
+mboxes
 MBPP
 mcuboot
 MDATA
+mdbcw
 MHUv3
 MIDR
 mkboth
@@ -302,6 +316,7 @@ patchdir
 PCCPUS
 pclk
 PCSA
+pdbcw
 periph
 PFDI
 pipefail
@@ -358,6 +373,7 @@ rotprivk
 rproc
 RRECOMMENDS
 rseil
+rsource
 rubocop
 runall
 runfvp
@@ -461,6 +477,7 @@ wakeup
 walnascar
 Widgits
 XAUTHORITY
+xbcw
 xendomains
 yocto
 yoctoproject
