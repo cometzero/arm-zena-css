@@ -82,6 +82,7 @@ SRC_URI:append = " \
     file://0049-fix-rdaspen-disable-access-to-system-counter.patch \
     file://0050-feat-pfdi-Simplify-PFDI-implementation.patch \
     file://0051-feat-rdaspen-hipc-add-device-tree-node-for-rproc-and.patch \
+    file://0052-fix-rdaspen-Fix-interrupt-name-of-mbox-in-device-tree.patch \
 "
 # cSpell:enable
 

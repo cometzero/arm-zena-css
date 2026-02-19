@@ -1,0 +1,30 @@
+From 83386c63e38d8714c35eefb1d76bf09af66759e8 Mon Sep 17 00:00:00 2001
+From: Balachandran Lakshmanan <balachandran.lakshmanan@arm.com>
+Date: Fri, 6 Feb 2026 15:35:52 +0530
+Subject: [PATCH] fix(rdaspen): Fix interrupt name of mbox in device tree
+
+Update the TF-A device tree to use the correct "pbx-dbch-xfer-ack-0"
+interrupt name for the MHU mailbox. Using the generic "combined" name
+caused the driver to select an incorrect completion path and trigger
+the TX ticker warning.
+
+Upstream-Status: Pending
+
+Signed-off-by: Balachandran Lakshmanan <balachandran.lakshmanan@arm.com>
+---
+ fdts/rdaspen.dts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/fdts/rdaspen.dts b/fdts/rdaspen.dts
+index 757ec473e..339656d6e 100644
+--- a/fdts/rdaspen.dts
++++ b/fdts/rdaspen.dts
+@@ -271,7 +271,7 @@
+ 		clocks = <&soc_clk24mhz>;
+ 		#mbox-cells = <3>;
+ 		interrupts = <GIC_SPI 112 IRQ_TYPE_LEVEL_HIGH>;
+-		interrupt-names = "combined";
++		interrupt-names = "pbx-dbch-xfer-ack-0";
+ 	};
+ 
+ 	mbox_db_rx: mhu@40060000 {
