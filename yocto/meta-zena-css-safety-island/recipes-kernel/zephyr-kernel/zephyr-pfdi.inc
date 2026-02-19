@@ -5,3 +5,4 @@
 # SPDX-License-Identifier: MIT
 
 OVERLAY_PFDI = "${ZEPHYR_SAFETY_ISLAND_MODULE}/overlays/pfdi/${BOARD}"
+OVERLAY_PFDI_AGENT = "${ZEPHYR_SAFETY_ISLAND_MODULE}/overlays/pfdi_agent/${BOARD}"

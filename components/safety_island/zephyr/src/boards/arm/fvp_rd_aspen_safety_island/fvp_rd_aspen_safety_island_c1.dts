@@ -72,6 +72,13 @@
 		#clock-cells = <0>;
 	};
 
+	scmi_shmem_region: memory@48000000 {
+		compatible = "zephyr,memory-region", "mmio-sram";
+		reg = <0x0 0x48000000 0x1000>;
+		zephyr,memory-region = "SCMI_SHMEM";
+		zephyr,memory-attr = <( DT_MEM_ARM(ATTR_MPU_RAM_NOCACHE) )>;
+	};
+
 	soc {
 		#address-cells = <2>;
 		#size-cells = <1>;
@@ -104,6 +111,23 @@
 			reg = <0x1 0x40000000 DT_SIZE_M(8)>;
 		};
 
+		/* MHUv3 Transmit for PFDI Agent */
+		mhu_tx0: mailbox@39200000 {
+			compatible = "arm,mhuv3";
+			reg = <0x0 0x39200000 0x20000>;
+			interrupts = <GIC_SPI 50 IRQ_TYPE_LEVEL IRQ_DEFAULT_PRIORITY>;
+			interrupt-names = "combined";
+			#mbox-cells = <1>;
+			status = "disabled";
+		};
+
+		/* Shared Memory for SCMI */
+		scmi_shmem: shmem@48000000 {
+			compatible = "arm,scmi-shmem";
+			reg = <0x0 0x48000000 0x1000>;
+			status = "disabled";
+		};
+
 		device_region_0: memory@8000000 {
 			compatible = "zephyr,memory-region", "mmio-sram";
 			reg = <0x0 0x8000000 DT_SIZE_M(128)>;
@@ -133,6 +157,15 @@
 			reg = <0x0 0x39040000 0x30000>;
 			interrupts = <GIC_SPI 41 IRQ_TYPE_LEVEL IRQ_DEFAULT_PRIORITY>;
 			interrupt-names = "combined";
+			status = "disabled";
+		};
+
+		/* PFDI Agent - sends status to Cluster 0 */
+		pfdi_agent: pfdi-agent {
+			compatible = "arm,pfdi-agent";
+			mboxes = <&mhu_tx0 64>, <&mhu_tx0 96>,
+				 <&mhu_tx0 128>, <&mhu_tx0 160>;
+			shmem = <&scmi_shmem>;
 			status = "disabled";
 		};
 	};

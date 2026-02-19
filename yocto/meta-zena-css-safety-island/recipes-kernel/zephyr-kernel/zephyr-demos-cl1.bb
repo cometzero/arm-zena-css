@@ -8,7 +8,8 @@ DESCRIPTION = "This recipe sets up a Zephyr application for \
 Safety Island Cluster 1. \
 Supporting Features: \
 1. HIPC: Heterogeneous inter-processor communication \
-2. PFDI: This feature is used to validate CPU functionality"
+2. PFDI: This feature is used to validate CPU functionality \
+3. PFDI AGENT: Used to update status of PFDI to monitor running on Cluster 0."
 
 HOMEPAGE = "https://arm-auto-solutions.docs.arm.com/"
 LICENSE = "MIT"
@@ -21,7 +22,10 @@ require recipes-kernel/zephyr-kernel/zephyr-pfdi.inc
 
 ZEPHYR_BOARD = "${MACHINE}_safety_island_c1"
 
+PFDI_AGENT_DTC_OVERLAY = "${@oe.utils.conditional('PFDI_MONITOR_SUPPORT', '1', ';${OVERLAY_PFDI_AGENT}.overlay', '', d)}"
+PFDI_AGENT_CONF_OVERLAY = "${@oe.utils.conditional('PFDI_MONITOR_SUPPORT', '1', ';${OVERLAY_PFDI_AGENT}.conf', '', d)}"
+
 EXTRA_OECMAKE:append = "\
-    -DDTC_OVERLAY_FILE='${OVERLAY_HIPC}.overlay' \
-    -DOVERLAY_CONFIG='${OVERLAY_HIPC}.conf;${OVERLAY_ZPERF}.conf;${OVERLAY_PFDI}.conf' \
+    -DDTC_OVERLAY_FILE='${OVERLAY_HIPC}.overlay${PFDI_AGENT_DTC_OVERLAY}' \
+    -DOVERLAY_CONFIG='${OVERLAY_HIPC}.conf;${OVERLAY_ZPERF}.conf;${OVERLAY_PFDI}.conf${PFDI_AGENT_CONF_OVERLAY}' \
 "
