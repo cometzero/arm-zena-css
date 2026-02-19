@@ -270,7 +270,7 @@ Linux Distribution Installation
 ===============================
 
 Demonstrates the installation of three unmodified generic UEFI distribution
-images, Debian, openSUSE and Fedora.
+images, Debian, openSUSE and Rocky Linux.
 
 Firmware aiming to align with Arm SystemReady Devicetree
 ========================================================

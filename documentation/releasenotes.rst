@@ -47,6 +47,7 @@ Changed
  * Upgraded SystemReady Devicetree ACS version to 3.1.1.
  * Upgraded Trusted Services version to 1.3.0.
  * Upgraded U-Boot version to 2026.01.
+ * Replaced Fedora Server with Rocky Linux 10.1.
 
 Limitations
 -----------

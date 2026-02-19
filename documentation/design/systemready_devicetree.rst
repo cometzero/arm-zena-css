@@ -73,12 +73,6 @@ compliance:
 
   * Ping is a limitation of the FVP
 
-* Distros
-
-  * The SystemReady Devicetree specification requires that three actively
-    supported distributions are installed and tested, however only the
-    Debian and openSUSE distros are actively supported.
-
 Following non-alignments are recommended to be addressed for SystemReady
 compliance:
 
@@ -131,7 +125,7 @@ distributions must be able to install and boot using the UEFI boot flow.
 This Software Stack currently supports three Linux distributions:
 
   * Debian v13.0.0
-  * Fedora v39.1.5
+  * Rocky Linux v10.1
   * openSUSE v16.0
 
 For the ACS tests use case to pass, these distributions must be tested and the

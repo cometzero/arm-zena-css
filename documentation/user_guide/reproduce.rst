@@ -145,7 +145,7 @@ List of Demos
    * - Arm SystemReady Devicetree validation
      - Not Applicable
      - Not Applicable
-   * - Linux distribution installation (Debian, openSUSE and Fedora)
+   * - Linux distribution installation (Debian, openSUSE and Rocky Linux)
      - Not Applicable
      - Not Applicable
    * - Arm Cryptographic Extension demo
@@ -2146,15 +2146,15 @@ automated :ref:`validation <rd_aspen_virtualization_xen_test_validation>`.
 
 .. _user_guide_reproduce_arm_systemready_devicetree_linux:
 
-Linux distribution installation (Debian, openSUSE and Fedora)
-=============================================================
+Linux distribution installation (Debian, openSUSE and Rocky Linux)
+==================================================================
 
 An Arm SystemReady Devicetree firmware must boot at least three unmodified
 generic UEFI distribution images from an ISO image.
 
 This Software Stack currently supports three Linux distributions:
 :link_subs:`common:deb-stable`, :link_subs:`common:opensuse-leap` and
-:link_subs:`common:fed-server`.
+:link_subs:`common:roc-linux`.
 
 .. note::
 
@@ -2221,7 +2221,7 @@ To run the configuration menu:
 To build the Arm SystemReady Devicetree Linux distros installation tests:
 
 1. Select ``Debian Linux Distro Installation`` under
-   ``Linux Distribution Installation (Debian, openSUSE and Fedora)`` from the
+   ``Linux Distribution Installation (Debian, openSUSE and Rocky Linux)`` from the
    ``Use Case`` menu.
 2. Select ``Distros Unattended Installation Setup`` > ``Run Unattended Installation``.
 3. Select ``Build``.
@@ -2305,7 +2305,7 @@ To run the configuration menu:
 
 To build the Arm SystemReady Devicetree Linux distros installation tests:
 
-1. Select ``Use Case`` > ``Linux Distribution Installation (Debian, openSUSE and Fedora)`` >
+1. Select ``Use Case`` > ``Linux Distribution Installation (Debian, openSUSE and Rocky Linux)`` >
    ``Debian Linux Distro Installation``.
 2. Select ``Build``.
 
@@ -2389,7 +2389,7 @@ To run the configuration menu:
 
 To build the Arm SystemReady Devicetree Linux distros installation tests:
 
-1. Select ``Use Case`` > ``Linux Distribution Installation (Debian, openSUSE and Fedora)`` >
+1. Select ``Use Case`` > ``Linux Distribution Installation (Debian, openSUSE and Rocky Linux)`` >
    ``openSUSE Linux Distro Installation``.
 2. Select ``Distros Unattended Installation Setup`` > ``Run Unattended Installation``.
 3. Select ``Build``.
@@ -2478,7 +2478,7 @@ To run the configuration menu:
 
 To build the Arm SystemReady Devicetree Linux distros installation tests:
 
-1. Select ``Use Case`` > ``Linux Distribution Installation (Debian, openSUSE and Fedora)`` >
+1. Select ``Use Case`` > ``Linux Distribution Installation (Debian, openSUSE and Rocky Linux)`` >
    ``openSUSE Linux Distro Installation``.
 2. Unselect ``Distros Unattended Installation Setup`` >
    ``Run Unattended Installation``.
@@ -2596,8 +2596,8 @@ Select ``Install Leap 16.0 (aarch64)`` to start the installation process.
 
   Subsequently running the FVP will boot into openSUSE.
 
-Fedora
-------
+Rocky Linux
+-----------
 
 Distro unattended installation
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -2606,7 +2606,7 @@ In this test we have modified the installation ISO image to add the kickstart
 configuration file inside it. This required editing the ``grub.cfg`` file inside
 the ISO image to locate the kickstart configuration file (:meta-arm-repo:`meta\
 -arm-systemready/recipes-test/arm-systemready-linux-distros/files/\
-unattended-boot-conf/Fedora/ks.cfg`).
+unattended-boot-conf/Rocky/ks.cfg`).
 
 Distro installation
 ~~~~~~~~~~~~~~~~~~~
@@ -2625,20 +2625,20 @@ To run the configuration menu:
 
 To build the Arm SystemReady Devicetree Linux distros installation tests:
 
-1. Select ``Use Case`` > ``Linux Distribution Installation (Debian, openSUSE and Fedora)`` >
-   ``Fedora Linux Distro Installation``.
+1. Select ``Use Case`` > ``Linux Distribution Installation (Debian, openSUSE and Rocky Linux)`` >
+   ``Rocky Linux Distro Installation``.
 2. Select ``Distros Unattended Installation Setup`` > ``Run Unattended Installation``.
 3. Select ``Build``.
 
-.. figure:: ../images/build_config_sr_distro_fedora_unattended.*
+.. figure:: ../images/build_config_sr_distro_rocky_unattended.*
    :align: center
-   :alt: Arm Zena CSS Build Configuration Menu - Fedora Linux Distro Installation
+   :alt: Arm Zena CSS Build Configuration Menu - Rocky Linux Distro Installation
 
-   Arm Zena CSS Build Configuration Menu - Fedora Linux Distro Installation
+   Arm Zena CSS Build Configuration Menu - Rocky Linux Distro Installation
 
 |
 
- This installation will take around 18 hours to complete. A similar output to
+ This installation will take around 8 hours to complete. A similar output to
  the following shows when the installation is finished:
 
   .. code-block:: text
@@ -2648,12 +2648,12 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
      Installation status: Loading the installer, kernel and initrd...
      Installation status: Setting up the installation environment...
      Installation status: Installing the software packages...
-     Installation status: Fedora installation finished successfully.
+     Installation status: Rocky installation finished successfully.
      Transitioned to OEFVPTargetState.OFF
      RESULTS:
-     RESULTS - arm_systemready_fedora_unattended.SystemReadyFedoraUnattendedTest.test_fedora_unattended: PASSED (61939.30s)
+     RESULTS - arm_systemready_rocky_unattended.SystemReadyRockyUnattendedTest.test_rocky_unattended: PASSED (24246.22s)
      SUMMARY:
-     arm-systemready-linux-distros-fedora () - Ran 1 test in 61939.303s
+     arm-systemready-linux-distros-rocky () - Ran 1 test in 24246.22s
 
 * Log in
 
@@ -2683,12 +2683,12 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
 
          reboot: Power down
 
-  Subsequently running the FVP will boot into Fedora.
+  Subsequently running the FVP will boot into Rocky Linux.
 
 Distro manual installation
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-To install Fedora, see the :link_subs:`common:fed-inst-guide`.
+To install Rocky Linux, see the :link_subs:`common:roc-inst-guide`.
 
 Distro installation media preparation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -2707,17 +2707,17 @@ To run the configuration menu:
 
 To build the Arm SystemReady Devicetree Linux distros installation tests:
 
-1. Select ``Use Case`` > ``Linux Distribution Installation (Debian, openSUSE and Fedora)`` >
-   ``Fedora Linux Distro Installation``.
+1. Select ``Use Case`` > ``Linux Distribution Installation (Debian, openSUSE and Rocky Linux)`` >
+   ``Rocky Linux Distro Installation``.
 2. Unselect ``Distros Unattended Installation Setup`` >
    ``Run Unattended Installation``.
 3. Select ``Build``.
 
-.. figure:: ../images/build_config_sr_distro_fedora_manual.*
+.. figure:: ../images/build_config_sr_distro_rocky_manual.*
    :align: center
-   :alt: Arm Zena CSS Build Configuration Menu - Fedora Linux Distro Installation
+   :alt: Arm Zena CSS Build Configuration Menu - Rocky Linux Distro Installation
 
-   Arm Zena CSS Build Configuration Menu - Fedora Linux Distro Installation
+   Arm Zena CSS Build Configuration Menu - Rocky Linux Distro Installation
 
 |
 
@@ -2730,18 +2730,18 @@ Run the following command to start the installation:
 
   kas shell -c "../layers/meta-arm/scripts/runfvp -t tmux --verbose"
 
-The whole process of installing Fedora will probably take about 24 hours. The
+The whole process of installing Rocky Linux will probably take about 12 hours. The
 installation process begins when you see the following:
 
-    .. figure:: ../images/sr-devicetree-linux-distro-fedora-install-grub.*
+    .. figure:: ../images/sr-devicetree-linux-distro-rocky-install-grub.*
        :align: center
-       :alt: Grub Install Options Menu - Fedora Linux Distro Installation
+       :alt: Grub Install Options Menu - Rocky Linux Distro Installation
 
-       Grub Install Options Menu - Fedora Linux Distro Installation
+       Grub Install Options Menu - Rocky Linux Distro Installation
 
-Select ``Install Fedora 39`` to start the installation process.
+Select ``Install Rocky Linux 10.1`` to start the installation process.
 
-Here are some tips for installing Fedora:
+Here are some tips for installing Rocky Linux:
 
 1. It will take a few minutes for GRUB to load the installer, kernel and initrd.
 2. When the installer has started, enter ``2`` to choose ``Use text mode``.
@@ -2749,7 +2749,7 @@ Here are some tips for installing Fedora:
    .. code-block:: text
 
       Starting installer, one moment...
-      anaconda 39.32.6-2.fc39 for Fedora 39 started.
+      anaconda 40.22.3.33-1.el10.rocky.0.3 for Rocky Linux 10.1 started.
        * installation log files are stored in /tmp during the installation
        * shell is available on TTY2 and in second TMUX pane (Ctrl-b, then press 2)
        * when reporting a bug add logs from /tmp as separate text/plain attachments
@@ -2831,7 +2831,7 @@ Here are some tips for installing Fedora:
       1) [x] Language settings                 2) [x] Time settings
              (English (United States))                (America/Chicago timezone)
       3) [x] Installation source               4) [x] Software selection
-             (Local media)                            (Fedora Server Edition)
+             (Local media)                            (Rocky Linux 10.1)
       5) [x] Installation Destination          6) [x] Network configuration
              (Automatic partitioning                  (Connected: eth0)
              selected)
@@ -2890,7 +2890,7 @@ Here are some tips for installing Fedora:
 
          reboot: Power down
 
-  Subsequently running the FVP will boot into Fedora.
+  Subsequently running the FVP will boot into Rocky Linux.
 
 .. _rd-aspen_user_guide_reproduce_arm_systemready_devicetree_validation:
 
