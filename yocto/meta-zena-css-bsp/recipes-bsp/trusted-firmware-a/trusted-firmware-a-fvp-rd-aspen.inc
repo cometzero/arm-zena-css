@@ -84,6 +84,7 @@ SRC_URI:append = " \
     file://0051-feat-rdaspen-hipc-add-device-tree-node-for-rproc-and.patch \
     file://0052-fix-rdaspen-Fix-interrupt-name-of-mbox-in-device-tree.patch \
     file://0053-feat-rdaspen-Extend-DRAM-to-32Gb.patch \
+    file://0054-fix-pfdi-force-error-handling-multiple-cpu.patch \
 "
 # cSpell:enable
 
