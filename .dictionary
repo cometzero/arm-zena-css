@@ -253,6 +253,7 @@ linkcheck
 linuxboot
 linuxlogin
 linuxshutdown
+LISTIFY
 LLRAM
 loadaddr
 machineoverrides

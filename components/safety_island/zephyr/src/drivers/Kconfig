@@ -8,4 +8,5 @@ menu "Drivers"
 rsource "mbox/Kconfig.mhuv3"
 rsource "ethernet/Kconfig.veth_rpmsg"
 rsource "pfdi/Kconfig"
+rsource "pfdi_agent/Kconfig"
 endmenu
