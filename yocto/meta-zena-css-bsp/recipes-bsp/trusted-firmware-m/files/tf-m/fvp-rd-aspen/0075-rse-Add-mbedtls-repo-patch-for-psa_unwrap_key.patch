@@ -1,0 +1,258 @@
+From 567200a064ad27d188012bcf8df6ce5288097dcf Mon Sep 17 00:00:00 2001
+From: Athul P Satheesan <athul.ps@arm.com>
+Date: Thu, 19 Feb 2026 15:17:07 +0530
+Subject: [PATCH] rse: Add mbedtls repo patch for psa_unwrap_key
+
+Add support fot psa_unwrap_key in mbedtls psa crypto library.
+
+Upstream-Status: Inappropriate [Workaround until PSA Crypto API 1.4.0]
+Signed-off-by: Athul P Satheesan <athul.ps@arm.com>
+---
+ ...iltin-Key-Loader-driver-entry-points.patch |  2 +-
+ ...de-sharing-between-independent-binar.patch |  2 +-
+ ...-use-key-vendor-id-within-PSA-crypto.patch |  2 +-
+ ...r-wrappers-as-first-step-in-psa_cryp.patch |  2 +-
+ .../0005-Hardcode-CC3XX-entry-points.patch    |  2 +-
+ .../0006-Enable-psa_can_do_hash.patch         |  2 +-
+ ...M-Add-option-to-force-not-use-of-asm.patch |  2 +-
+ .../0008-Move-NIST_KW-to-PSA-API.patch        |  2 +-
+ ...l-memset-if-key_length-is-less-than-.patch |  2 +-
+ ...10-Add-CC3XX-Opaque-Key-entry-points.patch |  2 +-
+ ...ibutes-and-structure-for-SP800-108-C.patch |  2 +-
+ ...al-LMS-support-as-a-vendor-extension.patch |  2 +-
+ .../0013-Enable-psa_unwrap_key.patch          | 67 +++++++++++++++++++
+ 13 files changed, 79 insertions(+), 12 deletions(-)
+ create mode 100644 lib/ext/mbedcrypto/0013-Enable-psa_unwrap_key.patch
+
+diff --git a/lib/ext/mbedcrypto/0001-Add-TF-M-Builtin-Key-Loader-driver-entry-points.patch b/lib/ext/mbedcrypto/0001-Add-TF-M-Builtin-Key-Loader-driver-entry-points.patch
+index b908319e7..e37620147 100644
+--- a/lib/ext/mbedcrypto/0001-Add-TF-M-Builtin-Key-Loader-driver-entry-points.patch
++++ b/lib/ext/mbedcrypto/0001-Add-TF-M-Builtin-Key-Loader-driver-entry-points.patch
+@@ -1,7 +1,7 @@
+ From 1c73a080fdba6fe67532c087a47be19eea39fac5 Mon Sep 17 00:00:00 2001
+ From: Antonio de Angelis <Antonio.deAngelis@arm.com>
+ Date: Thu, 21 Mar 2024 11:44:56 +0000
+-Subject: [PATCH 01/12] Add TF-M Builtin Key Loader driver entry points
++Subject: [PATCH 01/13] Add TF-M Builtin Key Loader driver entry points
+ 
+ TF-M requires a mechanism to leverage the drivers
+ and builtin keys at the same time to allow for
+diff --git a/lib/ext/mbedcrypto/0002-Enable-crypto-code-sharing-between-independent-binar.patch b/lib/ext/mbedcrypto/0002-Enable-crypto-code-sharing-between-independent-binar.patch
+index bd6ee8d11..8b8b8ddc8 100644
+--- a/lib/ext/mbedcrypto/0002-Enable-crypto-code-sharing-between-independent-binar.patch
++++ b/lib/ext/mbedcrypto/0002-Enable-crypto-code-sharing-between-independent-binar.patch
+@@ -1,7 +1,7 @@
+ From bc04ee46f67d3dd92eb2ea9b99de38fbbfed0ae8 Mon Sep 17 00:00:00 2001
+ From: Tamas Ban <tamas.ban@arm.com>
+ Date: Tue, 27 Oct 2020 08:55:37 +0000
+-Subject: [PATCH 02/12] Enable crypto code sharing between independent binaries
++Subject: [PATCH 02/13] Enable crypto code sharing between independent binaries
+ 
+ Signed-off-by: Tamas Ban <tamas.ban@arm.com>
+ ---
+diff --git a/lib/ext/mbedcrypto/0003-Allow-SE-key-to-use-key-vendor-id-within-PSA-crypto.patch b/lib/ext/mbedcrypto/0003-Allow-SE-key-to-use-key-vendor-id-within-PSA-crypto.patch
+index c4acfeba9..5df07f610 100644
+--- a/lib/ext/mbedcrypto/0003-Allow-SE-key-to-use-key-vendor-id-within-PSA-crypto.patch
++++ b/lib/ext/mbedcrypto/0003-Allow-SE-key-to-use-key-vendor-id-within-PSA-crypto.patch
+@@ -1,7 +1,7 @@
+ From c3fcdc805e050fa24a627d4e523a3f287599266b Mon Sep 17 00:00:00 2001
+ From: Benjamin Baratte <benjamin.baratte@st.com>
+ Date: Thu, 9 Feb 2023 10:35:01 +0100
+-Subject: [PATCH 03/12] Allow SE key to use key vendor id within PSA crypto
++Subject: [PATCH 03/13] Allow SE key to use key vendor id within PSA crypto
+ 
+ Signed-off-by: Benjamin Baratte <benjamin.baratte@st.com>
+ ---
+diff --git a/lib/ext/mbedcrypto/0004-Initialise-driver-wrappers-as-first-step-in-psa_cryp.patch b/lib/ext/mbedcrypto/0004-Initialise-driver-wrappers-as-first-step-in-psa_cryp.patch
+index d872405c4..86c61e76d 100644
+--- a/lib/ext/mbedcrypto/0004-Initialise-driver-wrappers-as-first-step-in-psa_cryp.patch
++++ b/lib/ext/mbedcrypto/0004-Initialise-driver-wrappers-as-first-step-in-psa_cryp.patch
+@@ -1,7 +1,7 @@
+ From da67812094b5bc757917214f8bf3ff50517bf074 Mon Sep 17 00:00:00 2001
+ From: Antonio de Angelis <Antonio.deAngelis@arm.com>
+ Date: Thu, 21 Mar 2024 11:58:19 +0000
+-Subject: [PATCH 04/12] Initialise driver wrappers as first step in
++Subject: [PATCH 04/13] Initialise driver wrappers as first step in
+  psa_crypto_init()
+ 
+ This patch amends the order of initialisations performed in
+diff --git a/lib/ext/mbedcrypto/0005-Hardcode-CC3XX-entry-points.patch b/lib/ext/mbedcrypto/0005-Hardcode-CC3XX-entry-points.patch
+index ba4c1a26e..0c0507689 100644
+--- a/lib/ext/mbedcrypto/0005-Hardcode-CC3XX-entry-points.patch
++++ b/lib/ext/mbedcrypto/0005-Hardcode-CC3XX-entry-points.patch
+@@ -1,7 +1,7 @@
+ From f41954dd6faa726f10264f431ba970918561c5f4 Mon Sep 17 00:00:00 2001
+ From: Antonio de Angelis <Antonio.deAngelis@arm.com>
+ Date: Thu, 21 Mar 2024 12:58:37 +0000
+-Subject: [PATCH 05/12] Hardcode CC3XX entry points
++Subject: [PATCH 05/13] Hardcode CC3XX entry points
+ 
+ Manually hardcode PSA driver entry points for the CC3XX driver
+ into psa crypto driver wrappers file (and provide missing entry point
+diff --git a/lib/ext/mbedcrypto/0006-Enable-psa_can_do_hash.patch b/lib/ext/mbedcrypto/0006-Enable-psa_can_do_hash.patch
+index eb5194c49..99647e5a6 100644
+--- a/lib/ext/mbedcrypto/0006-Enable-psa_can_do_hash.patch
++++ b/lib/ext/mbedcrypto/0006-Enable-psa_can_do_hash.patch
+@@ -1,7 +1,7 @@
+ From 3c1baa224b8d622857d24f8bfa98cfe869e85960 Mon Sep 17 00:00:00 2001
+ From: Antonio de Angelis <Antonio.deAngelis@arm.com>
+ Date: Thu, 21 Mar 2024 13:02:44 +0000
+-Subject: [PATCH 06/12] Enable psa_can_do_hash
++Subject: [PATCH 06/13] Enable psa_can_do_hash
+ 
+ CC312 driver want to use hash in md for entropy operations.
+ Enable psa_can_do_hash by directly returning 1.
+diff --git a/lib/ext/mbedcrypto/0007-P256M-Add-option-to-force-not-use-of-asm.patch b/lib/ext/mbedcrypto/0007-P256M-Add-option-to-force-not-use-of-asm.patch
+index c07094182..caf012c56 100644
+--- a/lib/ext/mbedcrypto/0007-P256M-Add-option-to-force-not-use-of-asm.patch
++++ b/lib/ext/mbedcrypto/0007-P256M-Add-option-to-force-not-use-of-asm.patch
+@@ -1,7 +1,7 @@
+ From 60ac2c5931295125fcd87dd3d37172772877dd62 Mon Sep 17 00:00:00 2001
+ From: Antonio de Angelis <Antonio.deAngelis@arm.com>
+ Date: Wed, 9 Oct 2024 13:36:42 +0100
+-Subject: [PATCH 07/12] P256M: Add option to force not use of asm
++Subject: [PATCH 07/13] P256M: Add option to force not use of asm
+ 
+ Add an option to let the compiler generate the assembly
+ code for u32_muladd64(), especially for MinSizeRel and
+diff --git a/lib/ext/mbedcrypto/0008-Move-NIST_KW-to-PSA-API.patch b/lib/ext/mbedcrypto/0008-Move-NIST_KW-to-PSA-API.patch
+index 588fa243f..f8c5e98c9 100644
+--- a/lib/ext/mbedcrypto/0008-Move-NIST_KW-to-PSA-API.patch
++++ b/lib/ext/mbedcrypto/0008-Move-NIST_KW-to-PSA-API.patch
+@@ -1,7 +1,7 @@
+ From 8dfff4e553a9635c478535ef8cf0b4a08462cf84 Mon Sep 17 00:00:00 2001
+ From: Waleed Elmelegy <waleed.elmelegy@arm.com>
+ Date: Mon, 19 May 2025 14:01:03 +0000
+-Subject: [PATCH 08/12] Move NIST_KW to PSA API
++Subject: [PATCH 08/13] Move NIST_KW to PSA API
+ 
+ Backport version of https://github.com/Mbed-TLS/TF-PSA-Crypto/pull/180
+ & https://github.com/Mbed-TLS/mbedtls/pull/9983
+diff --git a/lib/ext/mbedcrypto/0009-psa-mac-only-call-memset-if-key_length-is-less-than-.patch b/lib/ext/mbedcrypto/0009-psa-mac-only-call-memset-if-key_length-is-less-than-.patch
+index e139f592b..b719c3781 100644
+--- a/lib/ext/mbedcrypto/0009-psa-mac-only-call-memset-if-key_length-is-less-than-.patch
++++ b/lib/ext/mbedcrypto/0009-psa-mac-only-call-memset-if-key_length-is-less-than-.patch
+@@ -1,7 +1,7 @@
+ From ddff0fa228ccaf2cd20f8255c90e2961d03a8144 Mon Sep 17 00:00:00 2001
+ From: Amjad Ouled-Ameur <amjad.ouled-ameur@arm.com>
+ Date: Thu, 31 Jul 2025 17:34:32 +0100
+-Subject: [PATCH 09/12] psa: mac: only call memset if key_length is less than
++Subject: [PATCH 09/13] psa: mac: only call memset if key_length is less than
+  block size
+ 
+ In case key_length is equal to block_size, memset would be called with a
+diff --git a/lib/ext/mbedcrypto/0010-Add-CC3XX-Opaque-Key-entry-points.patch b/lib/ext/mbedcrypto/0010-Add-CC3XX-Opaque-Key-entry-points.patch
+index f2d88ec39..7736951a1 100644
+--- a/lib/ext/mbedcrypto/0010-Add-CC3XX-Opaque-Key-entry-points.patch
++++ b/lib/ext/mbedcrypto/0010-Add-CC3XX-Opaque-Key-entry-points.patch
+@@ -1,7 +1,7 @@
+ From a3bbcf2bb3bd5a04456e296496f362f8834f2cba Mon Sep 17 00:00:00 2001
+ From: Amjad Ouled-Ameur <amjad.ouled-ameur@arm.com>
+ Date: Sun, 28 Sep 2025 16:49:12 +0100
+-Subject: [PATCH 10/12] Add CC3XX Opaque Key entry points
++Subject: [PATCH 10/13] Add CC3XX Opaque Key entry points
+ 
+ TF-M requires a mechanism to leverage the use of HW-managed keys, the
+ concept is called "Opaque Keys". Basically, the key ID as well as the key
+diff --git a/lib/ext/mbedcrypto/0011-Define-base-attributes-and-structure-for-SP800-108-C.patch b/lib/ext/mbedcrypto/0011-Define-base-attributes-and-structure-for-SP800-108-C.patch
+index e4f24b0af..331a9cbeb 100644
+--- a/lib/ext/mbedcrypto/0011-Define-base-attributes-and-structure-for-SP800-108-C.patch
++++ b/lib/ext/mbedcrypto/0011-Define-base-attributes-and-structure-for-SP800-108-C.patch
+@@ -1,7 +1,7 @@
+ From 352829f09df40825284b6c7ee4c2d156a289d0fc Mon Sep 17 00:00:00 2001
+ From: David Vincze <david.vincze@arm.com>
+ Date: Thu, 27 Nov 2025 20:41:02 +0000
+-Subject: [PATCH 11/12] Define base attributes and structure for SP800-108 CMAC
++Subject: [PATCH 11/13] Define base attributes and structure for SP800-108 CMAC
+ 
+ This adds support for CMAC-based, counter mode key-derivation function,
+ using the construction recommended by NIST Special Publication 800-108r1
+diff --git a/lib/ext/mbedcrypto/0012-Add-experimental-LMS-support-as-a-vendor-extension.patch b/lib/ext/mbedcrypto/0012-Add-experimental-LMS-support-as-a-vendor-extension.patch
+index d17b89606..67b108d83 100644
+--- a/lib/ext/mbedcrypto/0012-Add-experimental-LMS-support-as-a-vendor-extension.patch
++++ b/lib/ext/mbedcrypto/0012-Add-experimental-LMS-support-as-a-vendor-extension.patch
+@@ -1,7 +1,7 @@
+ From f3dd4e731bf12484d93a8487757c0fc8c86fc821 Mon Sep 17 00:00:00 2001
+ From: David Vincze <david.vincze@arm.com>
+ Date: Thu, 11 Dec 2025 12:40:30 +0000
+-Subject: [PATCH 12/12] Add experimental LMS support as a vendor extension
++Subject: [PATCH 12/13] Add experimental LMS support as a vendor extension
+ 
+ Add experimental support for PSA_ALG_LMS to PSA as a vendor algorithm
+ and extend the PSA_ALG_IS_VENDOR_HASH_AND_SIGN macro accordingly.
+diff --git a/lib/ext/mbedcrypto/0013-Enable-psa_unwrap_key.patch b/lib/ext/mbedcrypto/0013-Enable-psa_unwrap_key.patch
+new file mode 100644
+index 000000000..3d44e1342
+--- /dev/null
++++ b/lib/ext/mbedcrypto/0013-Enable-psa_unwrap_key.patch
+@@ -0,0 +1,67 @@
++From 8c0e275d85a867ded4dc949d7981c7f4e0f1c23b Mon Sep 17 00:00:00 2001
++From: Athul P Satheesan <athul.ps@arm.com>
++Date: Thu, 19 Feb 2026 15:09:03 +0530
++Subject: [PATCH 13/13] Enable psa_unwrap_key
++
++psa_unwrap_key is required for image decryption in runtime.
++key unwrap support is only available from PSA Crypto API 1.4.0.
++After switching to the new version, this change is not required.
++
++Signed-off-by: Athul P Satheesan <athul.ps@arm.com>
++---
++ library/psa_crypto.c | 32 ++++++++++++++++++++++++++++++++
++ 1 file changed, 32 insertions(+)
++
++diff --git a/library/psa_crypto.c b/library/psa_crypto.c
++index 22f143bdfc..6675dca42c 100644
++--- a/library/psa_crypto.c
+++++ b/library/psa_crypto.c
++@@ -72,6 +72,7 @@
++ #include "mbedtls/sha512.h"
++ #include "mbedtls/psa_util.h"
++ #include "mbedtls/threading.h"
+++#include "mbedtls/nist_kw.h"
++ 
++ #include "constant_time_internal.h"
++ 
++@@ -1560,6 +1561,37 @@ exit:
++     return (status == PSA_SUCCESS) ? unlock_status : status;
++ }
++ 
+++psa_status_t psa_unwrap_key(const psa_key_attributes_t *attributes,
+++                            psa_key_id_t wrap_key_id,
+++                            psa_algorithm_t alg,
+++                            const uint8_t *data,
+++                            size_t data_length,
+++                            psa_key_id_t *key_id)
+++{
+++    psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
+++    unsigned char key[PSA_CIPHER_MAX_KEY_LENGTH] = {0};
+++    size_t output_length = 0;
+++    mbedtls_svc_key_id_t mbedtls_wrap_key_id;
+++
+++    (void) alg;
+++    mbedtls_wrap_key_id.key_id = wrap_key_id;
+++    status = mbedtls_nist_kw_unwrap(mbedtls_wrap_key_id, MBEDTLS_KW_MODE_KW,
+++                                    data, data_length,
+++                                    &key[0], sizeof(key),
+++                                    &output_length);
+++    if (status != PSA_SUCCESS) {
+++        return status;
+++    }
+++    status = psa_import_key(attributes, (const uint8_t *) key,
+++                            output_length, key_id);
+++    if (status != PSA_SUCCESS) {
+++        return status;
+++    }
+++
+++    status = psa_destroy_key(mbedtls_wrap_key_id);
+++    return status;
+++}
+++
++ psa_status_t psa_export_public_key_internal(
++     const psa_key_attributes_t *attributes,
++     const uint8_t *key_buffer,
++-- 
++2.34.1
++
+-- 
+2.34.1
+

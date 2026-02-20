@@ -133,6 +133,7 @@ SRC_URI:append = " \
     file://0072-rse-Fix-reset-syndrome-bit-field-handling.patch \
     file://0073-rse-css-aspen-Decrease-number-of-PS-assets-for-RTL.patch \
     file://0074-plat-css-aspen-Increase-resource-size-for-ACS-BBSR-t.patch \
+    file://0075-rse-Add-mbedtls-repo-patch-for-psa_unwrap_key.patch \
 "
 
 # cSpell:enable
