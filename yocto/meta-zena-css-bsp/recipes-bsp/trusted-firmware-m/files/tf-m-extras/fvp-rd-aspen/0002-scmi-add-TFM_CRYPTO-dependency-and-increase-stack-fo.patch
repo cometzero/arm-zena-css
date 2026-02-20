@@ -1,0 +1,41 @@
+From d5719a85a564563e33cab4d7a0847556fecc0096 Mon Sep 17 00:00:00 2001
+From: Athul P Satheesan <athul.ps@arm.com>
+Date: Fri, 20 Feb 2026 11:10:59 +0530
+Subject: [PATCH] scmi: add TFM_CRYPTO dependency and increase stack for
+ decrypt
+
+Add crypto support for runtime loading and decryption of AP BL2
+image for standalone reset.
+Stack size increased to support psa unwrap and decrypt functionalities
+in runtime.
+
+Upstream-Status: Pending
+Signed-off-by: Athul P Satheesan <athul.ps@arm.com>
+---
+ partitions/scmi/scmi_comms.yaml | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/partitions/scmi/scmi_comms.yaml b/partitions/scmi/scmi_comms.yaml
+index b2f106c..7606a0a 100644
+--- a/partitions/scmi/scmi_comms.yaml
++++ b/partitions/scmi/scmi_comms.yaml
+@@ -11,7 +11,7 @@
+   "priority": "NORMAL",
+   "model": "IPC",
+   "entry_point": "scmi_comms_main",
+-  "stack_size": "0x400",
++  "stack_size": "0x500",
+   "irqs": [
+     {
+       "source": "SCP_DOORBELL_IRQ",
+@@ -19,4 +19,7 @@
+       "handling": "SLIH",
+     }
+   ],
++  "dependencies": [
++    "TFM_CRYPTO"
++  ],
+ }
+-- 
+2.34.1
+

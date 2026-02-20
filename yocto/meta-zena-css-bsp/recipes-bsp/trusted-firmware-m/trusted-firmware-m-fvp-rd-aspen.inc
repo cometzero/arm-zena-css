@@ -41,6 +41,7 @@ FILESEXTRAPATHS:prepend := "${THISDIR}/files/tf-m-extras:"
 # cSpell:disable
 SRC_URI:append = " \
   file://0001-TEMP-SCMI-Comms-Refactor-SCMI-Comms-to-abstract-func.patch;patchdir=${WORKDIR}/git/tfm-extras \
+  file://0002-scmi-add-TFM_CRYPTO-dependency-and-increase-stack-fo.patch;patchdir=${WORKDIR}/git/tfm-extras \
 "
 # cSpell:enable
 
