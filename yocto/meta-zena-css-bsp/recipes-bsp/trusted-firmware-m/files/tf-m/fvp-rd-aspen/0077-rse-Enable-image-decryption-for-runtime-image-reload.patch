@@ -1,0 +1,601 @@
+From e61bcf8cc06761765ad4635ab65fd8feaad8785b Mon Sep 17 00:00:00 2001
+From: Athul P Satheesan <athul.ps@arm.com>
+Date: Fri, 20 Feb 2026 12:24:20 +0530
+Subject: [PATCH] rse: Enable image decryption for runtime image reload
+
+Enable image decrytion during runtime reload of AP BL2
+image during AP standalone reset.
+
+Upstream-Status: Pending
+Signed-off-by: Athul P Satheesan <athul.ps@arm.com>
+---
+ interface/include/tfm_crypto_defs.h           |   3 +-
+ interface/src/tfm_crypto_api.c                |  26 +++
+ .../mbedcrypto_config/crypto_config_default.h |   1 +
+ .../automotive_rd/css-aspen/CMakeLists.txt    |   7 +-
+ .../bootloader/rse_image_loader/include/tlv.h |  54 +++++
+ .../src/rse_image_load_util.c                 | 188 +++++++++++++++---
+ .../bootloader/rse_image_loader/src/tlv.c     | 126 ++++++++++++
+ .../partitions/crypto/crypto_key_management.c |  28 ++-
+ secure_fw/partitions/crypto/crypto_spe.h      |   1 +
+ 9 files changed, 396 insertions(+), 38 deletions(-)
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/bootloader/rse_image_loader/include/tlv.h
+ create mode 100644 platform/ext/target/arm/rse/automotive_rd/css-aspen/bootloader/rse_image_loader/src/tlv.c
+
+diff --git a/interface/include/tfm_crypto_defs.h b/interface/include/tfm_crypto_defs.h
+index 530a01534..78fea5342 100644
+--- a/interface/include/tfm_crypto_defs.h
++++ b/interface/include/tfm_crypto_defs.h
+@@ -93,7 +93,8 @@ enum tfm_crypto_group_id_t {
+     X(TFM_CRYPTO_EXPORT_PUBLIC_KEY)                \
+     X(TFM_CRYPTO_PURGE_KEY)                        \
+     X(TFM_CRYPTO_COPY_KEY)                         \
+-    X(TFM_CRYPTO_GENERATE_KEY)
++    X(TFM_CRYPTO_GENERATE_KEY)                     \
++    X(TFM_CRYPTO_UNWRAP_KEY)
+ 
+ #define HASH_FUNCS                                 \
+     X(TFM_CRYPTO_HASH_COMPUTE)                     \
+diff --git a/interface/src/tfm_crypto_api.c b/interface/src/tfm_crypto_api.c
+index df38f3b39..c047d8a05 100644
+--- a/interface/src/tfm_crypto_api.c
++++ b/interface/src/tfm_crypto_api.c
+@@ -209,6 +209,32 @@ TFM_CRYPTO_API(psa_status_t, psa_export_key)(psa_key_id_t key,
+     return status;
+ }
+ 
++TFM_CRYPTO_API(psa_status_t, psa_unwrap_key)(const psa_key_attributes_t *attributes,
++                                             psa_key_id_t wrapped_key,
++                                             psa_algorithm_t alg,
++                                             const uint8_t *data,
++                                             size_t data_size,
++                                             psa_key_id_t *key)
++ {
++  psa_status_t status;
++  struct tfm_crypto_pack_iovec iov = {
++      .function_id = TFM_CRYPTO_UNWRAP_KEY_SID,
++      .key_id = wrapped_key,
++      .alg = alg,
++
++  };
++  psa_invec in_vec[] = {
++      {.base = &iov, .len = sizeof(struct tfm_crypto_pack_iovec)},
++      {.base = attributes, .len = sizeof(psa_key_attributes_t)},
++      {.base = data, .len = data_size},
++  };
++  psa_outvec out_vec[] = {{.base = key, .len = sizeof(psa_key_id_t)}};
++
++  status = API_DISPATCH(in_vec, out_vec);
++
++  return status;
++}
++
+ TFM_CRYPTO_API(psa_status_t, psa_export_public_key)(psa_key_id_t key,
+                                                     uint8_t *data,
+                                                     size_t data_size,
+diff --git a/lib/ext/mbedcrypto/mbedcrypto_config/crypto_config_default.h b/lib/ext/mbedcrypto/mbedcrypto_config/crypto_config_default.h
+index a26aa2946..28d6b3d0d 100644
+--- a/lib/ext/mbedcrypto/mbedcrypto_config/crypto_config_default.h
++++ b/lib/ext/mbedcrypto/mbedcrypto_config/crypto_config_default.h
+@@ -142,4 +142,5 @@
+ #include "crypto_accelerator_config.h"
+ #endif
+ 
++#define MBEDTLS_NIST_KW_C
+ #endif /* PSA_CRYPTO_CONFIG_H */
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt b/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
+index 8810d3b4a..2118f14a2 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
+@@ -139,7 +139,10 @@ target_sources(bootutil
+ 
+ add_library(runtime_image_loader STATIC
+     ${CMAKE_CURRENT_SOURCE_DIR}/bootloader/rse_image_loader/src/rse_image_load_util.c
++    ${CMAKE_CURRENT_SOURCE_DIR}/bootloader/rse_image_loader/src/tlv.c
+     ${CMAKE_SOURCE_DIR}/bl2/src/flash_map.c
++    ${CMAKE_CURRENT_SOURCE_DIR}/bl2/flash_map_bl2.c
++    ${CMAKE_SOURCE_DIR}/platform/ext/common/boot_hal_bl2.c
+     $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_hal_bl2.c>
+     $<$<BOOL:${TFM_PARTITION_FIRMWARE_UPDATE}>:${CMAKE_CURRENT_SOURCE_DIR}/fwu/fwu_private_metadata.c>
+ )
+@@ -154,12 +157,14 @@ target_include_directories(runtime_image_loader
+ 
+ target_link_libraries(runtime_image_loader
+     PRIVATE
+-        bl2_crypto
++        bl2_crypto_config
++        tfm_sprt
+ )
+ 
+ target_compile_definitions(runtime_image_loader
+     PRIVATE
+         $<$<BOOL:${PLATFORM_RSE_HAS_ATU_OWNERSHIP}>:PLATFORM_RSE_HAS_ATU_OWNERSHIP>
++        $<$<BOOL:${TFM_RUNTIME_DECRYPTION}>:TFM_RUNTIME_DECRYPTION>
+ )
+ 
+ #========================= Platform Secure ====================================#
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bootloader/rse_image_loader/include/tlv.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bootloader/rse_image_loader/include/tlv.h
+new file mode 100644
+index 000000000..844dfa4b8
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bootloader/rse_image_loader/include/tlv.h
+@@ -0,0 +1,54 @@
++/*                                                                                                                                                                                                       
++ * SPDX-License-Identifier: BSD-3-Clause
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ */
++
++#ifndef TLV_H
++#define TLV_H
++
++#include <stdint.h>
++#include <stddef.h>
++#include <stdbool.h>
++#include <string.h>
++
++#define IMAGE_TLV_ENC_KW           0x31
++#define IMAGE_TLV_INFO_MAGIC       0x6907
++#define IMAGE_TLV_PROT_INFO_MAGIC  0x6908
++
++enum rse_tlv_status {
++    RSE_TLV_FOUND            = 0,
++    RSE_TLV_NOT_FOUND        = 1,
++
++    RSE_TLV_ERR_INVALID_ARG      = -1,
++    RSE_TLV_ERR_PROT_SIZE_MISMATCH = -2,
++    RSE_TLV_ERR_PROT_INFO_MISSING  = -3,
++    RSE_TLV_ERR_BAD_MAGIC        = -4,
++    RSE_TLV_ERR_TRUNC_HDR        = -5,
++    RSE_TLV_ERR_TRUNC_PAYLOAD    = -6
++};
++
++struct image_header {
++    uint32_t ih_magic;
++    uint32_t ih_load_addr;
++    uint16_t ih_hdr_size;
++    uint16_t ih_protect_tlv_size;
++    uint32_t ih_img_size;
++};
++
++struct image_tlv_info {
++    uint16_t it_magic;
++    uint16_t it_tlv_tot;
++};
++
++struct image_tlv {
++    uint8_t  it_type;
++    uint8_t  _pad;
++    uint16_t it_len;
++};
++
++int rse_find_tlv(const struct image_header *hdr,
++         const uint8_t *img_base,
++         bool prot,
++         uint32_t *enc_kw_off,
++         uint16_t *enc_kw_len);
++#endif
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bootloader/rse_image_loader/src/rse_image_load_util.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bootloader/rse_image_loader/src/rse_image_load_util.c
+index 48ca0fba0..dfcd1c3ba 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bootloader/rse_image_loader/src/rse_image_load_util.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bootloader/rse_image_loader/src/rse_image_load_util.c
+@@ -3,16 +3,19 @@
+  * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+  */
+ 
++#include <psa/crypto.h>
+ #include <string.h>
+ 
+ #include "bootutil/boot_record.h"
+ #include "bootutil/bootutil_log.h"
++#include "bootutil/image.h"
+ #include "device_definition.h"
+ #include "fip_parser.h"
+ #include "flash_layout.h"
+ #include "fwu_hal_bl2.h"
+ #include "host_base_address.h"
+ #include "rse_image_load_util.h"
++#include "tfm_builtin_key_ids.h"
+ #include "tfm_plat_defs.h"
+ 
+ #ifdef MCUBOOT_ENCRYPT_RSA
+@@ -21,6 +24,10 @@
+ #define BL2_MBEDTLS_MEM_BUF_LEN 0x2000
+ #endif
+ 
++#define IMAGE_RAM_BASE ((uintptr_t)0)
++#define EXPECTED_ENC_LEN (24)
++#define MAX_CHUNK 1024U
++
+ extern ARM_DRIVER_FLASH AP_FLASH_DEV_NAME;
+ extern struct flash_area flash_map[];
+ extern const int flash_map_entry_num;
+@@ -330,6 +337,157 @@ static int rse_image_post_load_ap_bl2(void)
+     return 0;
+ }
+ 
++static psa_status_t ctr_decrypt_chunk(psa_key_id_t aes_key,
++                                      uint32_t payload_off_bytes,
++                                      const uint8_t *in,
++                                      size_t len,
++                                      uint8_t *out)
++{
++    psa_cipher_operation_t op = psa_cipher_operation_init();
++    uint8_t iv[16] = {0};
++    size_t out_len = 0;
++    psa_status_t st;
++
++    /* Set counter = block index within encrypted region */
++    uint32_t blk = (payload_off_bytes >> 4);
++    iv[12] = (uint8_t)(blk >> 24);
++    iv[13] = (uint8_t)(blk >> 16);
++    iv[14] = (uint8_t)(blk >> 8);
++    iv[15] = (uint8_t)(blk);
++
++    st = psa_cipher_decrypt_setup(&op, aes_key, PSA_ALG_CTR);
++    if (st != PSA_SUCCESS)
++        goto out;
++
++    st = psa_cipher_set_iv(&op, iv, sizeof(iv));
++    if (st != PSA_SUCCESS)
++        goto out;
++
++    st = psa_cipher_update(&op, in, len, out, len, &out_len);
++    if (st != PSA_SUCCESS)
++        goto out;
++
++    st = psa_cipher_finish(&op, out + out_len, len - out_len, &out_len);
++
++out:
++    psa_cipher_abort(&op);
++
++    return st;
++}
++
++static int rse_ap_bl2_load_and_decrypt(const struct flash_area *fa,
++                                       const struct image_header *hdr)
++{
++    uint32_t src_sz =
++        (hdr->ih_hdr_size + hdr->ih_img_size + hdr->ih_protect_tlv_size);
++    uint8_t *ram_dst = (void *)(IMAGE_RAM_BASE + hdr->ih_load_addr);
++    struct image_tlv_info info;
++    uint16_t len;
++    int rc;
++    uint32_t off;
++    uint32_t chunk;
++    uint32_t payload_size;
++    uint32_t done = 0;
++    uint32_t img_base, img_end;
++    uint8_t *payload_ram;
++
++#ifdef TFM_RUNTIME_DECRYPTION
++    psa_key_id_t key_id = TFM_BUILTIN_KEY_ID_KEK;
++    psa_status_t status = PSA_ERROR_INVALID_ARGUMENT;
++    psa_key_id_t output_key_id = PSA_KEY_ID_NULL;
++    psa_key_attributes_t key_attributes;
++#endif /* TFM_RUNTIME_DECRYPTION */
++
++    rc = flash_area_read(fa, src_sz, &info, sizeof(info));
++    if (rc != 0) {
++        BOOT_LOG_INF("AP_BL2: flash_area_read(image) failed rc:%d\r\n", rc);
++        return rc;
++    }
++    if (info.it_magic != IMAGE_TLV_INFO_MAGIC &&
++            info.it_magic != IMAGE_TLV_PROT_INFO_MAGIC) {
++        BOOT_LOG_ERR("AP_BL2: invalid TLV magic 0x%x\r\n", info.it_magic);
++        return -1;
++    }
++    src_sz += info.it_tlv_tot;
++
++    /* Compute RAM destination for full image (header + payload + TLVs) */
++    img_base = IMAGE_RAM_BASE + hdr->ih_load_addr + hdr->ih_hdr_size;
++    img_end  = img_base + src_sz;
++
++    /* Sanity check against AP BL2 SRAM window */
++    if ((img_base < HOST_AP_BL2_IMG_CODE_BASE_S) ||
++            (img_end  > HOST_AP_BL2_IMG_CODE_BASE_S + HOST_AP_BL2_ATU_SIZE)) {
++
++        BOOT_LOG_ERR("AP_BL2: image region [0x%08x..0x%08x) "
++                "outside RSE AP BL2 SRAM window [0x%08x..0x%08x)\r\n",
++                (unsigned)img_base, (unsigned)img_end,
++                (unsigned)HOST_AP_BL2_IMG_CODE_BASE_S,
++                (unsigned)(HOST_AP_BL2_IMG_CODE_BASE_S +
++                    HOST_AP_BL2_ATU_SIZE));
++
++        return -1;
++    }
++    /* Load full image into RAM */
++    rc = flash_area_read(fa, 0, ram_dst, src_sz);
++    if (rc != 0) {
++        BOOT_LOG_INF("AP_BL2: flash_area_read(image) failed rc:%d\r\n", rc);
++        return rc;
++    }
++
++#ifdef TFM_RUNTIME_DECRYPTION
++    /* Locate encrypted key TLV */
++    rc = rse_find_tlv(hdr, ram_dst, false, &off, &len);
++    if (rc != 0) {
++        BOOT_LOG_INF("AP_BL2: rse_find_tlv failed rc:%d\r\n", rc);
++        return rc;
++    }
++    if (len != EXPECTED_ENC_LEN) {
++        return -1;
++    }
++
++    const uint8_t *wrapped_key = (const uint8_t *)(ram_dst + off);
++
++    /* Unwrap AES key */
++    key_attributes = psa_key_attributes_init();
++    psa_set_key_algorithm(&key_attributes, PSA_ALG_CTR);
++    psa_set_key_type(&key_attributes, PSA_KEY_TYPE_AES);
++    psa_set_key_usage_flags(&key_attributes, PSA_KEY_USAGE_DECRYPT);
++
++    status = psa_unwrap_key(&key_attributes, key_id, PSA_ALG_ECB_NO_PADDING,
++            wrapped_key, EXPECTED_ENC_LEN, &output_key_id);
++    if (status != PSA_SUCCESS) {
++        BOOT_LOG_INF("AP_BL2: key unwrap failed status:%d", status);
++        return status;
++    }
++
++    /* Decrypt payload in place */
++    payload_size = hdr->ih_img_size;
++    payload_ram = ram_dst + hdr->ih_hdr_size;
++
++    while (done < payload_size) {
++        chunk = payload_size - done;
++        if (chunk > MAX_CHUNK) {
++            chunk = MAX_CHUNK;
++        }
++        /* payload offset (bytes) relative to start of payload region */
++        rc = ctr_decrypt_chunk(output_key_id, done, (payload_ram + done), chunk,
++                (payload_ram + done));
++        if (rc != PSA_SUCCESS) {
++            BOOT_LOG_ERR("AP BL2: CTR decrypt failed st=%d at off=%u", rc, done);
++            psa_destroy_key(output_key_id);
++            return -1;
++        }
++        done += chunk;
++    }
++    psa_destroy_key(output_key_id);
++
++    BOOT_LOG_INF("AP_BL2: load and decrypt complete");
++#else
++    BOOT_LOG_INF("AP_BL2: load complete");
++#endif /* TFM_RUNTIME_DECRYPTION */
++    return 0;
++}
++
+ /*
+  * Helper: load primary slot for AP BL2 from flash into AP_BL2_RAM_BASE and
+  * verify hash from TLV using Mbed TLS SHA-256.
+@@ -373,35 +531,11 @@ static int rse_ap_bl2_load_and_validate(void)
+         return -1;
+     }
+ 
+-    /* Compute RAM destination for CODE (not header) */
+-    code_base = hdr.ih_load_addr + hdr.ih_hdr_size;
+-    code_size = hdr.ih_img_size;
+-    flash_off = hdr.ih_hdr_size;
+-    code_end  = code_base + code_size;
+-
+-    /* Sanity check against AP BL2 SRAM window */
+-    if ((code_base < HOST_AP_BL2_IMG_CODE_BASE_S) ||
+-        (code_end > HOST_AP_BL2_IMG_CODE_BASE_S + HOST_AP_BL2_ATU_SIZE)) {
+-        BOOT_LOG_ERR("AP_BL2: code region [0x%08x..0x%08x) "
+-                     "outside RSE AP BL2 SRAM window [0x%08x..0x%08x)\r\n",
+-                     (unsigned)code_base, (unsigned)code_end,
+-                     (unsigned)HOST_AP_BL2_IMG_CODE_BASE_S,
+-                     (unsigned)(HOST_AP_BL2_IMG_CODE_BASE_S +
+-                                HOST_AP_BL2_ATU_SIZE));
+-        flash_area_close(fa);
+-        return -1;
+-    }
+-
+-    /* Copy image body from flash to RAM (into CODE region) */
+-    rc = flash_area_read(fa, flash_off, (void *)code_base, code_size);
+-    flash_area_close(fa);
+-
++    rc = rse_ap_bl2_load_and_decrypt(fa, &hdr);
+     if (rc != 0) {
+-        BOOT_LOG_INF("AP_BL2: image body read failed, rc=%d\r\n", rc);
+-        return rc;
++      BOOT_LOG_INF("AP_BL2: load and decrypt failed");
++      return rc;
+     }
+-
+-    BOOT_LOG_INF("AP_BL2: image load complete");
+     return 0;
+ }
+ 
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/bootloader/rse_image_loader/src/tlv.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bootloader/rse_image_loader/src/tlv.c
+new file mode 100644
+index 000000000..6d6e61b94
+--- /dev/null
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/bootloader/rse_image_loader/src/tlv.c
+@@ -0,0 +1,126 @@
++ /*
++ * SPDX-License-Identifier: BSD-3-Clause
++ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
++ */
++
++#include "tlv.h"
++
++/*
++ * Find the ENCKW (encryption key) TLV and return its payload offset.
++ *
++ * TLV Region Layout
++ *
++ * The TLV region starts at:
++ *     off_base = hdr->ih_hdr_size + hdr->ih_img_size
++ *
++ *   +-------------------------------+
++ *   | Protected TLV Info Header     |  (magic: IMAGE_TLV_PROT_INFO_MAGIC)
++ *   |  - it_tlv_tot = protected_sz  |
++ *   +-------------------------------+
++ *   | Protected TLVs                |
++ *   |   [ type | len | value ]      |
++ *   |   [ type | len | value ]      |
++ *   |   ...                         |
++ *   +-------------------------------+
++ *   | Non-Protected TLV Info Header |  (magic: IMAGE_TLV_INFO_MAGIC)
++ *   |  - it_tlv_tot = nonprot_sz    |
++ *   +-------------------------------+
++ *   | Non-Protected TLVs            |
++ *   |   [ type | len | value ]      |
++ *   |   [ type | len | value ]      |
++ *   |   [ ENCKW TLV ]               |
++ *   |   ...                         |
++ *   +-------------------------------+
++ *
++ * @param hdr         Image_header of the slot's image
++ * @param img_base    Base address of the image in RAM (offset 0 of image).
++ * @param prot        true: search only protected TLVs, false: search only non-protected TLVs
++ * @param enc_kw_off  [out] offset of ENCKW TLV payload in flash
++ * @param enc_kw_len  [out, optional] length of ENCKW TLV payload
++ *
++ * @returns 0  if ENCKW TLV was found
++ *          1  if ENCKW TLV was not found
++ *         <0  on errors
++ */
++int rse_find_tlv(const struct image_header *hdr,
++        const uint8_t *img_base,
++        bool prot,
++        uint32_t *enc_kw_off,
++        uint16_t *enc_kw_len)
++{
++    struct image_tlv_info info;
++    struct image_tlv tlv;
++    uint32_t off_base, prot_end, tlv_end, tlv_off;
++
++    if (!hdr || !img_base || !enc_kw_off) {
++        return RSE_TLV_ERR_INVALID_ARG;
++    }
++
++    off_base = hdr->ih_hdr_size + hdr->ih_img_size;
++
++    /* Ensure the base read is within the loaded buffer is caller's responsibility */
++
++    memcpy(&info, img_base + off_base, sizeof(info));
++
++    if (info.it_magic == IMAGE_TLV_PROT_INFO_MAGIC) {
++        if (hdr->ih_protect_tlv_size != info.it_tlv_tot) {
++            return RSE_TLV_ERR_PROT_SIZE_MISMATCH;
++        }
++        memcpy(&info, img_base + off_base + info.it_tlv_tot, sizeof(info));
++    } else if (hdr->ih_protect_tlv_size != 0) {
++        return RSE_TLV_ERR_PROT_INFO_MISSING;
++    }
++
++    if (info.it_magic != IMAGE_TLV_INFO_MAGIC) {
++        return RSE_TLV_ERR_BAD_MAGIC;
++    }
++
++    prot_end = off_base + hdr->ih_protect_tlv_size;
++    tlv_end  = off_base + hdr->ih_protect_tlv_size + info.it_tlv_tot;
++
++    tlv_off = off_base + sizeof(info);
++
++    while (tlv_off < tlv_end) {
++        if (hdr->ih_protect_tlv_size > 0 && tlv_off == prot_end) {
++            /* Ensure the extra image_tlv_info header fits before skipping it. */
++            if (tlv_end - tlv_off < (uint32_t)sizeof(struct image_tlv_info)) {
++                return RSE_TLV_ERR_TRUNC_HDR;
++            }
++
++            tlv_off += (uint32_t)sizeof(struct image_tlv_info);
++
++            /* If we've reached or passed the end, there are no more TLVs. */
++            if (tlv_off >= tlv_end) {
++                return RSE_TLV_NOT_FOUND;
++            }
++        }
++
++        /* Ensure there is room for a TLV header */
++        if (tlv_end - tlv_off < (uint32_t)sizeof(tlv)) {
++            return RSE_TLV_ERR_TRUNC_HDR;
++        }
++
++        memcpy(&tlv, img_base + tlv_off, sizeof(tlv));
++
++        if (prot && tlv_off >= prot_end) {
++            return RSE_TLV_NOT_FOUND;
++        }
++
++        if (tlv.it_type == IMAGE_TLV_ENC_KW) {
++            *enc_kw_off = tlv_off + sizeof(tlv);
++            if (enc_kw_len) {
++                *enc_kw_len = tlv.it_len;
++            }
++            return RSE_TLV_FOUND;
++        }
++
++        /* Ensure TLV payload fits before advancing past it. */
++        if (tlv.it_len > (tlv_end - (tlv_off + (uint32_t)sizeof(tlv)))) {
++            return RSE_TLV_ERR_TRUNC_PAYLOAD;
++        }
++
++        tlv_off += (uint32_t)sizeof(tlv) + tlv.it_len;
++    }
++
++    return RSE_TLV_NOT_FOUND;
++}
+diff --git a/secure_fw/partitions/crypto/crypto_key_management.c b/secure_fw/partitions/crypto/crypto_key_management.c
+index ed733e99d..5fd3611f4 100644
+--- a/secure_fw/partitions/crypto/crypto_key_management.c
++++ b/secure_fw/partitions/crypto/crypto_key_management.c
+@@ -39,13 +39,16 @@ psa_status_t tfm_crypto_key_management_interface(psa_invec in_vec[],
+     case TFM_CRYPTO_IMPORT_KEY_SID:
+     case TFM_CRYPTO_COPY_KEY_SID:
+     case TFM_CRYPTO_GENERATE_KEY_SID:
+-        if ((in_vec[1].base == NULL) ||
+-            (in_vec[1].len != (sizeof(srv_key_attr) - TFM_CRYPTO_KEY_ATTR_OFFSET_CLIENT_SERVER))) {
+-            return PSA_ERROR_PROGRAMMER_ERROR;
+-        }
+-        memcpy(&srv_key_attr, in_vec[1].base, in_vec[1].len);
+-        tfm_crypto_library_get_library_key_id_set_owner(encoded_key->owner, &srv_key_attr);
+-        break;
++    case TFM_CRYPTO_UNWRAP_KEY_SID:
++      if ((in_vec[1].base == NULL) ||
++          (in_vec[1].len !=
++           (sizeof(srv_key_attr) - TFM_CRYPTO_KEY_ATTR_OFFSET_CLIENT_SERVER))) {
++        return PSA_ERROR_PROGRAMMER_ERROR;
++      }
++      memcpy(&srv_key_attr, in_vec[1].base, in_vec[1].len);
++      tfm_crypto_library_get_library_key_id_set_owner(encoded_key->owner,
++                                                      &srv_key_attr);
++      break;
+     default:
+         break;
+     }
+@@ -115,8 +118,15 @@ psa_status_t tfm_crypto_key_management_interface(psa_invec in_vec[],
+         if (status != PSA_SUCCESS) {
+             out_vec[0].len = 0;
+         }
+-    }
+-    break;
++    } break;
++    case TFM_CRYPTO_UNWRAP_KEY_SID: {
++      const uint8_t *data = in_vec[2].base;
++      size_t data_size = in_vec[2].len;
++      psa_key_id_t *key_id = out_vec[0].base;
++
++      status = psa_unwrap_key(&srv_key_attr, iov->key_id, iov->alg, data,
++                              data_size, key_id);
++    } break;
+     case TFM_CRYPTO_EXPORT_PUBLIC_KEY_SID:
+     {
+         uint8_t *data = out_vec[0].base;
+diff --git a/secure_fw/partitions/crypto/crypto_spe.h b/secure_fw/partitions/crypto/crypto_spe.h
+index 73af8bf9b..0d46c1805 100644
+--- a/secure_fw/partitions/crypto/crypto_spe.h
++++ b/secure_fw/partitions/crypto/crypto_spe.h
+@@ -91,6 +91,7 @@
+         PSA_FUNCTION_NAME(psa_reset_key_attributes)
+ #define psa_export_key \
+         PSA_FUNCTION_NAME(psa_export_key)
++#define psa_unwrap_key PSA_FUNCTION_NAME(psa_unwrap_key)
+ #define psa_export_public_key \
+         PSA_FUNCTION_NAME(psa_export_public_key)
+ #define psa_purge_key \
+-- 
+2.34.1
+

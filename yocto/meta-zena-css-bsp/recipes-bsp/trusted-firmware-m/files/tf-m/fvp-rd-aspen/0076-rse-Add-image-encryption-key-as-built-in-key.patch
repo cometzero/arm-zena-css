@@ -1,0 +1,175 @@
+From a330e22abfecbaf9d54d89ddb82aa1d07a5a9fec Mon Sep 17 00:00:00 2001
+From: Athul P Satheesan <athul.ps@arm.com>
+Date: Fri, 20 Feb 2026 14:50:46 +0530
+Subject: [PATCH] rse: Add image encryption key as built in key
+
+Allow TFM runtime to access image encryption key from crypto
+service.
+Encryption key is hardcoded temporarily until provision for reading
+the key using KMU driver is added.
+
+Upstream-Status: Inappropriate [Workaround]
+Signed-off-by: Athul P Satheesan <athul.ps@arm.com>
+---
+ .../ext/target/arm/rse/common/CMakeLists.txt  |  4 ++
+ .../ext/target/arm/rse/common/config.cmake    |  3 ++
+ .../ext/target/arm/rse/common/crypto_keys.c   | 46 +++++++++++++++++++
+ .../common/platform_builtin_key_loader_ids.h  |  3 ++
+ .../arm/rse/common/tfm_builtin_key_ids.h      |  3 ++
+ secure_fw/partitions/crypto/CMakeLists.txt    |  5 ++
+ 6 files changed, 64 insertions(+)
+
+diff --git a/platform/ext/target/arm/rse/common/CMakeLists.txt b/platform/ext/target/arm/rse/common/CMakeLists.txt
+index 20e904204..2a9b00cbe 100644
+--- a/platform/ext/target/arm/rse/common/CMakeLists.txt
++++ b/platform/ext/target/arm/rse/common/CMakeLists.txt
+@@ -350,6 +350,10 @@ if (TFM_PARTITION_CRYPTO)
+             ./device/config
+             ${RSE_SUBPLATFORM_PAL_CONFIG_DIR}
+     )
++    target_compile_definitions(platform_crypto_keys
++    PRIVATE
++        $<$<BOOL:${TFM_RUNTIME_DECRYPTION}>:TFM_RUNTIME_DECRYPTION>
++    )
+ endif()
+ 
+ #========================= Platform BL2 =======================================#
+diff --git a/platform/ext/target/arm/rse/common/config.cmake b/platform/ext/target/arm/rse/common/config.cmake
+index 914a1844d..91363e528 100644
+--- a/platform/ext/target/arm/rse/common/config.cmake
++++ b/platform/ext/target/arm/rse/common/config.cmake
+@@ -91,6 +91,9 @@ endif()
+ set(ATTEST_KEY_BITS                     384        CACHE STRING   "The size of the initial attestation key in bits")
+ set(PSA_INITIAL_ATTEST_MAX_TOKEN_SIZE   0x800      CACHE STRING    "The maximum possible size of a token")
+ 
++################# Decryption ###################################################
++set(TFM_RUNTIME_DECRYPTION                ON         CACHE BOOL     "Enable runtime decryption")
++
+ ######################### BL1 ##################################################
+ 
+ set(RSE_SUPPORT_ROM_LIB_RELOCATION      OFF        CACHE BOOL "Whether shared ROM code supports being copied to SRAM and then executed")
+diff --git a/platform/ext/target/arm/rse/common/crypto_keys.c b/platform/ext/target/arm/rse/common/crypto_keys.c
+index df6324512..3a499e598 100644
+--- a/platform/ext/target/arm/rse/common/crypto_keys.c
++++ b/platform/ext/target/arm/rse/common/crypto_keys.c
+@@ -22,6 +22,7 @@
+ #define NUMBER_OF_ELEMENTS_OF(x) sizeof(x)/sizeof(*x)
+ #define MAPPED_RSE_MBOX_NS_AGENT_DEFAULT_CLIENT_ID -0x04000000
+ #define TFM_NS_PARTITION_ID                        MAPPED_RSE_MBOX_NS_AGENT_DEFAULT_CLIENT_ID
++#define ENC_KEY_LEN 32
+ 
+ static enum tfm_plat_err_t tfm_plat_get_huk(const void *ctx,
+                                             uint8_t *buf, size_t buf_len,
+@@ -49,6 +50,39 @@ static enum tfm_plat_err_t tfm_plat_get_huk(const void *ctx,
+     return TFM_PLAT_ERR_SUCCESS;
+ }
+ 
++#ifdef TFM_RUNTIME_DECRYPTION
++static enum tfm_plat_err_t tfm_plat_get_kek(const void *ctx,
++                                     uint8_t *buf, size_t buf_len,
++                                     size_t *key_len,
++                                     psa_key_bits_t *key_bits,
++                                     psa_algorithm_t *algorithm,
++                                     psa_key_type_t *type)
++{
++    if (buf_len < 32) {
++        return TFM_PLAT_ERR_SYSTEM_ERR;
++    }
++
++    /*
++     * This key is temporarily added until provision for getting the key from
++     * the key slot is in place
++     */
++    static uint8_t test_enc_key[ENC_KEY_LEN] = {
++        0x67, 0xdb, 0x6f, 0x5c, 0xc0, 0xb2, 0x92, 0xfc,
++        0x05, 0xfb, 0xcf, 0x50, 0x1e, 0xe5, 0x70, 0x0b,
++        0xd8, 0xd0, 0x82, 0xa0, 0x53, 0x94, 0xe2, 0x02,
++        0x74, 0x10, 0x37, 0x81, 0x4c, 0x79, 0xd6, 0xa8};
++
++    *key_len = ENC_KEY_LEN;
++    *key_bits = *key_len * 8;
++    *type = PSA_KEY_TYPE_AES;
++    *algorithm = PSA_ALG_ECB_NO_PADDING;
++
++    memcpy(buf, test_enc_key, ENC_KEY_LEN);
++
++    return TFM_PLAT_ERR_SUCCESS;
++}
++#endif /* TFM_RUNTIME_DECRYPTION */
++
+ static enum tfm_plat_err_t tfm_plat_get_iak(const void *ctx,
+                                      uint8_t *buf, size_t buf_len,
+                                      size_t *key_len,
+@@ -385,6 +419,11 @@ static const tfm_plat_builtin_key_policy_t g_builtin_keys_policy[] = {
+      .per_user_policy = NUMBER_OF_ELEMENTS_OF(g_rot_cdi_per_user_policy),
+      .policy_ptr = g_rot_cdi_per_user_policy},
+ #endif /* TFM_PARTITION_DPE */
++#ifdef TFM_RUNTIME_DECRYPTION
++    {.key_id = TFM_BUILTIN_KEY_ID_KEK,
++     .per_user_policy = 0,
++     .usage = PSA_KEY_USAGE_UNWRAP | PSA_KEY_USAGE_DECRYPT},
++#endif /* TFM_RUNTIME_DECRYPTION */
+ };
+ 
+ /**
+@@ -417,6 +456,13 @@ static const tfm_plat_builtin_key_descriptor_t g_builtin_keys_desc[] = {
+      .loader_key_func = tfm_plat_get_rot_cdi,
+      .loader_key_ctx = NULL},
+ #endif /* TFM_PARTITION_DPE */
++#ifdef TFM_RUNTIME_DECRYPTION
++    {.key_id = TFM_BUILTIN_KEY_ID_KEK,
++     .slot_number = TFM_BUILTIN_KEY_SLOT_KEK,
++     .lifetime = TFM_BUILTIN_KEY_LOADER_LIFETIME,
++     .loader_key_func = tfm_plat_get_kek,
++     .loader_key_ctx = NULL},
++#endif /* TFM_RUNTIME_DECRYPTION */
+ };
+ 
+ size_t tfm_plat_builtin_key_get_policy_table_ptr(const tfm_plat_builtin_key_policy_t *policy_ptr[])
+diff --git a/platform/ext/target/arm/rse/common/platform_builtin_key_loader_ids.h b/platform/ext/target/arm/rse/common/platform_builtin_key_loader_ids.h
+index 38f4a2d6b..9fb6859f4 100644
+--- a/platform/ext/target/arm/rse/common/platform_builtin_key_loader_ids.h
++++ b/platform/ext/target/arm/rse/common/platform_builtin_key_loader_ids.h
+@@ -33,6 +33,9 @@ enum psa_drv_slot_number_t {
+     TFM_BUILTIN_KEY_SLOT_HOST_CM_MAX = TFM_BUILTIN_KEY_SLOT_HOST_CM_MIN + RSE_ROTPK_CM_HOST_AMOUNT,
+     TFM_BUILTIN_KEY_SLOT_HOST_DM_MIN,
+     TFM_BUILTIN_KEY_SLOT_HOST_DM_MAX = TFM_BUILTIN_KEY_SLOT_HOST_DM_MIN + RSE_ROTPK_DM_HOST_AMOUNT,
++#ifdef TFM_RUNTIME_DECRYPTION
++    TFM_BUILTIN_KEY_SLOT_KEK,
++#endif /* TFM_RUNTIME_DECRYPTION */
+     TFM_BUILTIN_KEY_SLOT_MAX,
+ };
+ 
+diff --git a/platform/ext/target/arm/rse/common/tfm_builtin_key_ids.h b/platform/ext/target/arm/rse/common/tfm_builtin_key_ids.h
+index cefceefc8..1c8c2725a 100644
+--- a/platform/ext/target/arm/rse/common/tfm_builtin_key_ids.h
++++ b/platform/ext/target/arm/rse/common/tfm_builtin_key_ids.h
+@@ -36,6 +36,9 @@ enum tfm_key_id_builtin_t {
+     TFM_BUILTIN_KEY_HOST_CM_MAX = TFM_BUILTIN_KEY_HOST_CM_MIN + RSE_ROTPK_CM_HOST_AMOUNT,
+     TFM_BUILTIN_KEY_HOST_DM_MIN,
+     TFM_BUILTIN_KEY_HOST_DM_MAX = TFM_BUILTIN_KEY_HOST_DM_MIN + RSE_ROTPK_DM_HOST_AMOUNT,
++#ifdef TFM_RUNTIME_DECRYPTION
++    TFM_BUILTIN_KEY_ID_KEK,
++#endif /* TFM_RUNTIME_DECRYPTION */
+     TFM_BUILTIN_KEY_ID_MAX = 0x7FFF817Bu,
+ };
+ 
+diff --git a/secure_fw/partitions/crypto/CMakeLists.txt b/secure_fw/partitions/crypto/CMakeLists.txt
+index bcb7cae96..c6409cf80 100644
+--- a/secure_fw/partitions/crypto/CMakeLists.txt
++++ b/secure_fw/partitions/crypto/CMakeLists.txt
+@@ -99,6 +99,11 @@ target_compile_definitions(tfm_psa_rot_partition_crypto
+         $<$<STREQUAL:${CRYPTO_HW_ACCELERATOR_TYPE},cc312>:CRYPTO_HW_ACCELERATOR_CC312>
+ )
+ 
++target_compile_definitions(tfm_psa_rot_partition_crypto
++    PRIVATE
++        $<$<BOOL:${TFM_RUNTIME_DECRYPTION}>:TFM_RUNTIME_DECRYPTION>
++)
++
+ ############################ Partition Defs ####################################
+ 
+ target_link_libraries(tfm_partitions
+-- 
+2.34.1
+
