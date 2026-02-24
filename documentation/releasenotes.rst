@@ -44,6 +44,7 @@ Changed
  * Implemented Linux sniff tests for unattended openSUSE installations.
  * Upgraded SystemReady Devicetree ACS version to 3.1.1.
  * Upgraded Trusted Services version to 1.3.0.
+ * Upgraded U-Boot version to 2026.01.
 
 Limitations
 -----------

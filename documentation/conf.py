@@ -230,7 +230,7 @@ uboot_version = "2023.07.02"
 
 rd_aspen_trusted_firmware_m_doc_version = "tf-mv2.2.0"
 rd_aspen_trusted_firmware_a_doc_version = "v2.13.0"
-rd_aspen_uboot_version = "v2025.10"
+rd_aspen_uboot_version = "v2026.01"
 rd_aspen_optee_version = "4.7.0"
 rd_aspen_trusted_services_doc_version = "v1.3.0"
 rd_aspen_psa_arch_tests_version = "v24.03_API1.6_CRYPTO_1.1.0"
