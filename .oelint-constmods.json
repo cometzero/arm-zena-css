@@ -1,0 +1,49 @@
+{
+  "functions": {
+    "known": [
+      "do_genimage",
+      "do_image_uefi_capsule",
+      "generate_auth_vars:fvp_rd_aspen",
+      "sign_systemd_boot_image:fvp_rd_aspen",
+      "sign_kernel_image",
+      "sign_kernel_image:fvp_rd_aspen"
+    ]
+  },
+  "variables": {
+    "known": [
+      "ARM_ZENA_CSS_REPO_DIRECTORY",
+      "ASPEN_FVP_PATH",
+      "BBFILE_PATTERN_meta-zena-css-bsp",
+      "BBFILE_PATTERN_meta-zena-css-safety-island",
+      "CAPSULE_ALL_COMPONENTS",
+      "CAPSULE_CERTIFICATE_PATHS",
+      "CAPSULE_EXTRA_ARGS",
+      "CAPSULE_FW_VERSIONS",
+      "CAPSULE_GUIDS",
+      "CAPSULE_HARDWARE_INSTANCES",
+      "CAPSULE_IMGTYPE",
+      "CAPSULE_INDEXES",
+      "CAPSULE_LOWEST_SUPPORTED_VERSIONS",
+      "CAPSULE_MONOTONIC_COUNTS",
+      "CAPSULE_PRIVATE_KEY_PATHS",
+      "CAPSULE_SELECTED_COMPONENTS",
+      "GENIMAGE_VARIABLES",
+      "LAYERDEPENDS_meta-zena-css-bsp",
+      "LAYERDEPENDS_meta-zena-css-safety-island",
+      "LAYERSERIES_COMPAT_meta-zena-css-bsp",
+      "LAYERSERIES_COMPAT_meta-zena-css-safety-island",
+      "MODEL",
+      "NR_PAYLOAD",
+      "RE_WRAPPER_SECURITY_COUNTER",
+      "TFA_FIP_IMAGE_LOAD_ADDRESS",
+      "TFA_FIP_SIGN_BIN_SIZE",
+      "TFM_IMAGE_SIGN_ARGS",
+      "UEFI_FIRMWARE_BINARIES",
+      "UEFI_FIRMWARE_BINARY",
+      "UEFI_SECURE_BOOT",
+      "ZEPHYR_BOARD",
+      "ZEPHYR_MODULES",
+      "ZEPHYR_SRC_DIR"
+    ]
+  }
+}

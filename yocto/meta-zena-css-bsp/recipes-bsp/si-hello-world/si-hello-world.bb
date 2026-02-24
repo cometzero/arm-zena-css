@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -12,11 +12,11 @@ LICENSE = "MIT"
 # nooelint: oelint.var.licenseremotefile
 LIC_FILES_CHKSUM ?= "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
 SRC_URI = "file://src"
-S = "${WORKDIR}/src"
+S = "${UNPACKDIR}/src"
 COMPATIBLE_MACHINE = "fvp-rd-aspen"
 
 inherit meson deploy
-inherit pv-tracker
+inherit pv_tracker
 
 FILES:${PN} += "/firmware"
 SYSROOT_DIRS += "/firmware"

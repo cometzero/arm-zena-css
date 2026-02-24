@@ -1,10 +1,10 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
 
-PV_TRACKER_SUBDIR ?= "pv-tracker"
+PV_TRACKER_SUBDIR ?= "pv_tracker"
 
 pv_record() {
     install -d "${SYSROOT_DESTDIR}/${PV_TRACKER_SUBDIR}"
@@ -20,19 +20,19 @@ pv_record[doc] = "Auto-record the caller recipe's PV value"
 pv_read() {
     pn="$1"
 
-    [ -n "$pn" ] || bbfatal "pv-tracker: missing package name argument"
+    [ -n "$pn" ] || bbfatal "pv_tracker: missing package name argument"
 
     local path="${RECIPE_SYSROOT}/${PV_TRACKER_SUBDIR}/${pn}.pv"
-    [ -f "$path" ] || bbfatal "pv-tracker: No PV recorded for ${pn} at ${path}"
+    [ -f "$path" ] || bbfatal "pv_tracker: No PV recorded for ${pn} at ${path}"
 
     # Read first line only
     IFS= read -r line < "$path" || line=""
 
     # Reject empty line early (gives a clearer error than a regex miss)
-    [ -n "$line" ] || bbfatal "pv-tracker: empty PV in ${path}"
+    [ -n "$line" ] || bbfatal "pv_tracker: empty PV in ${path}"
 
     printf '%s' "$line" | grep -Eq '^([0-9]+)(\.([0-9]+)(\.([0-9]+))?)?(\+git[0-9]*)?$' \
-        || bbfatal "pv-track: Invalid PV pattern ${line}"
+        || bbfatal "pv_track: Invalid PV pattern ${line}"
 
     local base="$line"
     local build=""

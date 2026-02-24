@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -26,8 +26,8 @@ IMAGE_FEATURES:remove = "cloud-service"
 EXTRA_IMAGE_FEATURES = ""
 
 INHIBIT_DEFAULT_DEPS = "1"
-RDEPENDS_${PN} = ""
-RRECOMMENDS_${PN} = ""
+RDEPENDS:${PN} = ""
+RRECOMMENDS:${PN} = ""
 
 deltask do_prepare_recipe_sysroot
 deltask do_flush_pseudodb

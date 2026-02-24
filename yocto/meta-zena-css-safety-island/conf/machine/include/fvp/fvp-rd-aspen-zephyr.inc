@@ -10,7 +10,7 @@
 # i.e. sw-ref-stack baremetal + virtualization builds.
 
 PREFERRED_VERSION_zephyr-kernel = "4.1.0"
-ZEPHYR_INHERIT_CLASSES:append = " zephyr-arm-safety-island"
+ZEPHYR_INHERIT_CLASSES:append = " zephyr_arm_safety_island"
 ZEPHYR_TOOLCHAIN_VARIANT = "zephyr"
 
 SAFETY_ISLAND_CL1_RECIPE ??= "zephyr-demos-cl1"

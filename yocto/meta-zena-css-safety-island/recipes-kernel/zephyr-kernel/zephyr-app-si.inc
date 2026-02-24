@@ -4,7 +4,7 @@
 #
 # SPDX-License-Identifier: MIT
 
-inherit pv-tracker
+inherit pv_tracker
 
 require recipes-kernel/zephyr-kernel/zephyr-sample.inc
 ZEPHYR_SRC_DIR = "${ZEPHYR_SAFETY_ISLAND_MODULE}/apps/sample"

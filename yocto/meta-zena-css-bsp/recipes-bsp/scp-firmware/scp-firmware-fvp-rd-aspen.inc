@@ -4,7 +4,7 @@
 #
 # SPDX-License-Identifier: MIT
 
-inherit pv-tracker
+inherit pv_tracker
 
 PV = "2.16.0+git${SRCPV}"
 # renovate: name=fvp-rd-aspen/scp-firmware url=https://git.gitlab.arm.com/firmware/SCP-firmware.git branch=main

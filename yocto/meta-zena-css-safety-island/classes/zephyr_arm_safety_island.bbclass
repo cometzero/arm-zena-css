@@ -4,4 +4,4 @@
 #
 # SPDX-License-Identifier: MIT
 
-require recipes-kernel/zephyr-kernel/zephyr-arm-safety-island.inc
+require recipes-kernel/zephyr-kernel/zephyr_arm_safety_island.inc

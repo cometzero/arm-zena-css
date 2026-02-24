@@ -4,7 +4,7 @@
 #
 # SPDX-License-Identifier: MIT
 
-inherit pv-tracker
+inherit pv_tracker
 
 # cSpell:disable-next-line
 # renovate: name=fvp-rd-aspen/trusted-firmware-a url=https://review.trustedfirmware.org/TF-A/trusted-firmware-a branch=master

@@ -4,6 +4,7 @@
 #
 # SPDX-License-Identifier: MIT
 
+# nooelint: oelint.vars.outofcontext oelint.vars.fileextrapaths
 FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 
 # /* cSpell:disable */
@@ -18,11 +19,12 @@ SRC_URI_ZEPHYR_EXTRA_PATCHES ?= "\
     "
 # /* cSpell:enable */
 
-SRC_URI += "${SRC_URI_ZEPHYR_EXTRA_PATCHES}"
-
 LIC_FILES_CHKSUM = "file://zephyr/LICENSE;md5=fa818a259cbed7ce8bc2a22d35a464fc"
+
+SRC_URI += "${SRC_URI_ZEPHYR_EXTRA_PATCHES}"
 
 ZEPHYR_SAFETY_ISLAND_MODULE = "${ARM_ZENA_CSS_REPO_DIRECTORY}/components/safety_island/zephyr/src"
 
+# nooelint: oelint.vars.inconspaces
 ZEPHYR_MODULES:append = "${ZEPHYR_SAFETY_ISLAND_MODULE}\;"
 do_configure[file-checksums] += "${ZEPHYR_SAFETY_ISLAND_MODULE}:True"

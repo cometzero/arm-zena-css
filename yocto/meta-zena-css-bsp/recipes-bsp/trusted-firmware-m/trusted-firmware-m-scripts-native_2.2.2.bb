@@ -12,7 +12,8 @@ MACHINE_SRC_REQUIRE ?= ""
 MACHINE_SRC_REQUIRE:native-fvp-rd-aspen = "trusted-firmware-m-fvp-rd-aspen-src.inc"
 require ${MACHINE_SRC_REQUIRE}
 
-inherit python_setuptools_build_meta native
+inherit python_setuptools_build_meta
+inherit_defer native
 
 RDEPENDS:${PN} = "\
     clang-native \
@@ -39,3 +40,4 @@ do_install_image_sign() {
     install -d "${D}${libdir}/tfm-scripts/wrapper"
     ln -sr "${D}${bindir}/mcuboot_imagesign_wrapper" "${D}${libdir}/tfm-scripts/wrapper/wrapper.py"
 }
+do_install_image_sign[doc] = "Install the default signing assets and helper wrapper for TF-M"

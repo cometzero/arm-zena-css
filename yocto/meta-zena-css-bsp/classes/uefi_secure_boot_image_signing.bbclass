@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2024-2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2024-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -14,3 +14,5 @@ sign_image() {
     sbsign --key "${UEFI_SB_KEYS_DIR}/DB.key" --cert "${UEFI_SB_KEYS_DIR}/DB.crt" \
         --output ${IMAGE_PATH} ${IMAGE_PATH}
 }
+
+sign_image[doc] = "Sign a UEFI image with the DB key and certificate."

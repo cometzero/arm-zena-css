@@ -1,16 +1,17 @@
-# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
 ---
 repos:
   - repo: https://github.com/priv-kweihmann/oelint-adv/
-    rev: 6aab44abbe689fde96b32112f41a176a7959606d  # v3.25.0
+    rev: 1c05857c4a2acaeae1fe9c8e253c565cab3c4a82  # v9.4.2
     hooks:
       - id: oelint-adv
         log_file: oelint-adv.log
+        args:
+          - "--constantmods=+.oelint-constmods.json"
         verbose: true
-        stages: [manual]
         exclude: ^/public$
   - repo: https://github.com/koalaman/shellcheck-precommit
     rev: 99470f5e12208ff0fb17ab81c3c494f7620a1d8d  # v0.11.0

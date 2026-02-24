@@ -35,7 +35,6 @@ X86_64_FVP_CHECKSUM:native-cfg1 = "10be3812ddfedd2f408288f34558bdf229573ccf7d795
 X86_64_FVP_CHECKSUM:native-cfg2 = "319a07f55a17ef08f0b0e0d3bc62a72f4e78a4dcf737a3991a732b0ab0461dc0"
 
 # Download URL contains ${PV_URL}, not ${PV}
-# nooelint: oelint.vars.downloadfilename
 SRC_URI = "${ARTIFACTORY_URL}/${MODEL_CODE}_${PV_URL}_${FVP_ARCH}.tar.gz;user=${ARTIFACTORY_USER};striplevel=1;pswd=${ARTIFACTORY_KEY};name=${BUILD_ARCH}"
 SRC_URI[aarch64.sha256sum] = "${AARCH64_FVP_CHECKSUM}"
 SRC_URI[x86_64.sha256sum] = "${X86_64_FVP_CHECKSUM}"

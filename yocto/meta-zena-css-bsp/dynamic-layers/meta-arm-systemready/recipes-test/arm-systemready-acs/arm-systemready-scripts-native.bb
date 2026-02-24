@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -22,7 +22,7 @@ SRCREV = "41d96ceb693b22f6226b22e2e9f610e8c3d5098e"
 
 S = "${UNPACKDIR}/git"
 
-inherit native
+inherit_defer native
 
 # cSpell:disable
 RDEPENDS:${PN} = "dtc-native python3-chardet-native python3-construct-native \

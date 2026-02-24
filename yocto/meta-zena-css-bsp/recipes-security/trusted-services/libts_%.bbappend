@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2023-2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2023-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -13,4 +13,4 @@ EXTRA_OECMAKE:append:fvp-rd-aspen = " \
 
 EXTRA_OECMAKE:append:fvp-rd-aspen = " -D CMAKE_BUILD_TYPE=Release"
 
-SRC_URI:remove:fvp-rd-aspen = " file://0001-Remove-TEE-driver-external-component.patch"
+SRC_URI:remove:fvp-rd-aspen = "file://0001-Remove-TEE-driver-external-component.patch"

@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2024-2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2024-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -59,6 +59,7 @@ python generate_auth_vars() {
 }
 
 do_configure[postfuncs] += "generate_auth_vars"
+generate_auth_vars[doc] = "Generate authenticated UEFI variable blobs for secure boot keys"
 
 do_deploy:append() {
     cp -r ${UEFI_SB_AUTH_VARS_DIR} ${DEPLOYDIR}

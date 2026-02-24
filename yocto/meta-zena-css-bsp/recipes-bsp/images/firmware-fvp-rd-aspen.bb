@@ -27,7 +27,7 @@ SRC_URI = "\
 "
 
 inherit genimage tfm_sign_image
-inherit pv-tracker
+inherit pv_tracker
 
 # Append image encryption parameters
 TFM_IMAGE_SIGN_ARGS += "\
