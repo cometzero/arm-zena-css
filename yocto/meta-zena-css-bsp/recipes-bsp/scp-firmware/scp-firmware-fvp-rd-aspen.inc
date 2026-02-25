@@ -108,6 +108,7 @@ SRC_URI:append = " \
     file://0090-prod-rdaspen-Update-warm-reset-syndrome-on-AP-standa.patch \
     file://0091-prod-rdaspen-Add-PC-SI-CL1-MHUv3-interrupts-to-GIC-m.patch \
     file://0092-prod-rdaspen-Move-SCMI-Non-Secure-memory.patch \
+    file://0093-prod-rdaspen-Configure-PFDI-Monitor-for-SICL1.patch \
 "
 # cSpell:enable
 
@@ -129,5 +130,7 @@ EXTRA_OECMAKE += " \
     -D SCP_ENABLE_SCMI_PFDI_MONITOR="${PFDI_MONITOR_SUPPORT}" \
     -D SCP_PC_CONFIGURED_CORES_COUNT=${PC_CPUS_COUNT} \
     -D SCP_PFDI_ONLINE_TIMEOUT_US=100000UL \
+    -D SCP_SICL1_PFDI_ONLINE_TIMEOUT_US=60000UL \
     -D SCP_PLATFORM_VARIANT="${@oe.utils.conditional('RD_ASPEN_VARIANT', 'rtl', 'rtl', 'fvp', d)}" \
+    -D SCP_RD_ASPEN_VARIANT_CFG1=${@bb.utils.contains('RD_ASPEN_VARIANT', 'cfg1', '1', '0', d)} \
 "

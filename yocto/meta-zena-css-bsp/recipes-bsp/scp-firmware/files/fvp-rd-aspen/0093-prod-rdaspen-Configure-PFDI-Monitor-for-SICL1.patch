@@ -1,0 +1,772 @@
+From c2ec7c30007649be37eadfe75b700cfa7a49624f Mon Sep 17 00:00:00 2001
+From: Akshay Godase <Akshay.Godase@arm.com>
+Date: Thu, 19 Feb 2026 10:54:02 +0530
+Subject: [PATCH] prod/rdaspen: Configure PFDI Monitor for SICL1
+
+Adds configuration for PFDI Monitor to monitor STLs running on SICL1.
+Configuration includes:
+1. Configuring shared memory and interrupt,
+2. Configuring MHUv3, transport, scmi, pfdi_monitor
+3. Configuring power domain notifications
+4. Adding conditional compilation for SICL1
+
+Upstream-Status: Pending
+
+Signed-off-by: Akshay Godase <Akshay.Godase@arm.com>
+---
+ .../pfdi_monitor/include/mod_pfdi_monitor.h   |   4 +-
+ .../pfdi_monitor/src/mod_pfdi_monitor.c       |  19 ++-
+ .../pfdi_monitor/test/config_pfdi_monitor.h   |   5 +-
+ .../test/mod_pfdi_monitor_unit_test.c         |  11 +-
+ .../rdaspen/si0_ramfw/CMakeLists.txt          |   6 +-
+ .../rdaspen/si0_ramfw/Firmware.cmake          |   8 ++
+ .../rdaspen/si0_ramfw/config_armv8r_mpu.c     |  14 ++-
+ .../si0_ramfw/config_gicx00_multiview.c       |   2 +
+ .../rdaspen/si0_ramfw/config_mhu3.c           |  32 +++++
+ .../rdaspen/si0_ramfw/config_pfdi_monitor.c   | 110 ++++++++++++++++--
+ .../rdaspen/si0_ramfw/config_scmi.c           |  28 ++++-
+ .../si0_ramfw/config_scmi_pfdi_monitor.c      |  23 +++-
+ .../rdaspen/si0_ramfw/config_transport.c      |  28 +++++
+ .../rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h |  13 +++
+ .../si0_ramfw/include/si0_cfgd_pfdi_monitor.h |   8 +-
+ .../rdaspen/si0_ramfw/include/si0_cfgd_scmi.h |   6 +
+ .../si0_ramfw/include/si0_cfgd_timer.h        |   6 +
+ .../si0_ramfw/include/si0_cfgd_transport.h    |   8 +-
+ .../rdaspen/si0_ramfw/include/si0_irq.h       |   2 +
+ .../rdaspen/si0_ramfw/include/si0_mmap.h      |  13 +++
+ 20 files changed, 311 insertions(+), 35 deletions(-)
+
+diff --git a/product/automotive-rd/rdaspen/module/pfdi_monitor/include/mod_pfdi_monitor.h b/product/automotive-rd/rdaspen/module/pfdi_monitor/include/mod_pfdi_monitor.h
+index c925e8a99..c07785dc9 100644
+--- a/product/automotive-rd/rdaspen/module/pfdi_monitor/include/mod_pfdi_monitor.h
++++ b/product/automotive-rd/rdaspen/module/pfdi_monitor/include/mod_pfdi_monitor.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -63,6 +63,8 @@ struct mod_pfdi_monitor_api {
+ struct mod_pfdi_monitor_core_config {
+     /*! Alarm identifier */
+     fwk_id_t alarm_id;
++    /*! Power domain id to subscribe to for power state change notifications */
++    fwk_id_t pd_source_id;
+     /*! The out-of-reset PFDI alarm interval in microseconds */
+     unsigned int oor_pfdi_period_us;
+     /*! The timeout for the first online PFDI in microseconds */
+diff --git a/product/automotive-rd/rdaspen/module/pfdi_monitor/src/mod_pfdi_monitor.c b/product/automotive-rd/rdaspen/module/pfdi_monitor/src/mod_pfdi_monitor.c
+index 01484dafc..98808e67c 100644
+--- a/product/automotive-rd/rdaspen/module/pfdi_monitor/src/mod_pfdi_monitor.c
++++ b/product/automotive-rd/rdaspen/module/pfdi_monitor/src/mod_pfdi_monitor.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -205,7 +205,6 @@ static int pfdi_monitor_start(fwk_id_t id)
+     struct pfdi_monitor_core_context *core_ctx;
+     const struct mod_pfdi_monitor_core_config *core_cfg;
+     unsigned int element_idx;
+-    fwk_id_t pd_transition_source_id;
+ 
+     if (fwk_id_is_type(id, FWK_ID_TYPE_MODULE)) {
+         return FWK_SUCCESS;
+@@ -213,11 +212,15 @@ static int pfdi_monitor_start(fwk_id_t id)
+ 
+     element_idx = fwk_id_get_element_idx(id);
+ 
+-    pd_transition_source_id =
+-        fwk_id_build_element_id(fwk_module_id_power_domain, element_idx);
++    if (element_idx >= ctx.core_count) {
++        return FWK_E_PARAM;
++    }
++
++    core_ctx = &ctx.core_ctx_table[element_idx];
++    core_cfg = core_ctx->core_cfg;
+ 
+     status = fwk_notification_subscribe(
+-        pd_transition_notification_id, pd_transition_source_id, id);
++        pd_transition_notification_id, core_cfg->pd_source_id, id);
+     if (status != FWK_SUCCESS) {
+         FWK_LOG_ERR(
+             MOD_NAME "Failed to subscribe to Power Domain notification for %s",
+@@ -228,12 +231,6 @@ static int pfdi_monitor_start(fwk_id_t id)
+             fwk_module_get_element_name(id));
+     }
+ 
+-    if (element_idx >= ctx.core_count) {
+-        return FWK_E_PARAM;
+-    }
+-
+-    core_ctx = &ctx.core_ctx_table[element_idx];
+-    core_cfg = core_ctx->core_cfg;
+     status = core_ctx->alarm_api->start(
+         core_cfg->alarm_id,
+         core_cfg->oor_pfdi_period_us,
+diff --git a/product/automotive-rd/rdaspen/module/pfdi_monitor/test/config_pfdi_monitor.h b/product/automotive-rd/rdaspen/module/pfdi_monitor/test/config_pfdi_monitor.h
+index 0604cd264..ceeef76ca 100644
+--- a/product/automotive-rd/rdaspen/module/pfdi_monitor/test/config_pfdi_monitor.h
++++ b/product/automotive-rd/rdaspen/module/pfdi_monitor/test/config_pfdi_monitor.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -36,6 +36,9 @@ enum si0_mod_pfdi_monitor_element_idx {
+                 FWK_MODULE_IDX_TIMER, \
+                 SI0_SI0_TIMER_ALARM_ELEMENT_IDX, \
+                 SI0_PFDI_MONITOR_ALARM_IDX_CORE##core), \
++            .pd_source_id = FWK_ID_ELEMENT_INIT( \
++                FWK_MODULE_IDX_POWER_DOMAIN, \
++                SI0_MOD_PFDI_MONITOR_EIDX_CORE_##core), \
+             .oor_pfdi_period_us = PFDI_OOR_PERIOD_US, \
+             .onl_pfdi_period_us = PFDI_ONL_PERIOD_US, \
+             .boot_timeout_us = PFDI_BOOT_PERIOD_US, \
+diff --git a/product/automotive-rd/rdaspen/module/pfdi_monitor/test/mod_pfdi_monitor_unit_test.c b/product/automotive-rd/rdaspen/module/pfdi_monitor/test/mod_pfdi_monitor_unit_test.c
+index 2da16ec75..3d9eeb308 100644
+--- a/product/automotive-rd/rdaspen/module/pfdi_monitor/test/mod_pfdi_monitor_unit_test.c
++++ b/product/automotive-rd/rdaspen/module/pfdi_monitor/test/mod_pfdi_monitor_unit_test.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -92,7 +92,11 @@ void pfdi_monitor_state_machine(void)
+     TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
+ 
+     for (uint32_t idx = 0; idx < SI0_MOD_PFDI_MONITOR_EIDX_COUNT; idx++) {
++        const struct mod_pfdi_monitor_core_config *core_cfg =
++            (const struct mod_pfdi_monitor_core_config *)element_table[idx]
++                .data;
+         fwk_id_t element_id = FWK_ID_ELEMENT(FWK_MODULE_IDX_PFDI_MONITOR, idx);
++        fwk_id_t pd_transition_source_id = core_cfg->pd_source_id;
+ 
+         fwk_id_get_element_idx_ExpectAndReturn(element_id, idx);
+ 
+@@ -125,11 +129,6 @@ void pfdi_monitor_state_machine(void)
+         fwk_id_get_element_idx_IgnoreAndReturn(idx);
+         fwk_module_get_element_name_IgnoreAndReturn("Test");
+ 
+-        fwk_id_t pd_transition_source_id =
+-            FWK_ID_ELEMENT(FWK_MODULE_IDX_POWER_DOMAIN, idx);
+-        fwk_id_build_element_id_ExpectAndReturn(
+-            fwk_module_id_power_domain, idx, pd_transition_source_id);
+-
+         fwk_id_t pd_transition_notification_id = FWK_ID_NOTIFICATION_INIT(
+             FWK_MODULE_IDX_POWER_DOMAIN,
+             MOD_PD_NOTIFICATION_IDX_POWER_STATE_TRANSITION);
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt b/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
+index 9a4a379b2..930e18b3a 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
++++ b/product/automotive-rd/rdaspen/si0_ramfw/CMakeLists.txt
+@@ -72,9 +72,13 @@ endif()
+ target_compile_definitions(rdaspen-si0-bl2 PUBLIC
+         -DPC_CONFIGURED_CORES_COUNT=${SCP_PC_CONFIGURED_CORES_COUNT})
+ 
++target_compile_definitions(rdaspen-si0-bl2 PUBLIC
++    -DRD_ASPEN_VARIANT_CFG1=${SCP_RD_ASPEN_VARIANT_CFG1})
++
+ if(SCP_ENABLE_SCMI_PFDI_MONITOR)
+     target_compile_definitions(rdaspen-si0-bl2 PUBLIC
+-        -DPFDI_ONLINE_TIMEOUT_US=${SCP_PFDI_ONLINE_TIMEOUT_US})
++        -DPFDI_ONLINE_TIMEOUT_US=${SCP_PFDI_ONLINE_TIMEOUT_US}
++        -DSICL1_PFDI_ONLINE_TIMEOUT_US=${SCP_SICL1_PFDI_ONLINE_TIMEOUT_US})
+     target_sources(rdaspen-si0-bl2 PRIVATE
+         "${CMAKE_CURRENT_SOURCE_DIR}/config_scmi_pfdi_monitor.c"
+         "${CMAKE_CURRENT_SOURCE_DIR}/config_pfdi_monitor.c"
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+index 1218fcd15..0c33247d8 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
++++ b/product/automotive-rd/rdaspen/si0_ramfw/Firmware.cmake
+@@ -41,10 +41,18 @@ if (NOT DEFINED SCP_PC_CONFIGURED_CORES_COUNT)
+     set(SCP_PC_CONFIGURED_CORES_COUNT 4)
+ endif()
+ 
++if (NOT DEFINED SCP_RD_ASPEN_VARIANT_CFG1)
++    set(SCP_RD_ASPEN_VARIANT_CFG1 0)
++endif()
++
+ if (NOT DEFINED SCP_PFDI_ONLINE_TIMEOUT_US)
+     set(SCP_PFDI_ONLINE_TIMEOUT_US 100000UL)
+ endif()
+ 
++if (NOT DEFINED SCP_SICL1_PFDI_ONLINE_TIMEOUT_US)
++    set(SCP_SICL1_PFDI_ONLINE_TIMEOUT_US 100000UL)
++endif()
++
+ list(PREPEND SCP_MODULE_PATHS
+      "${CMAKE_CURRENT_LIST_DIR}/../module/si0_platform"
+      "${CMAKE_CURRENT_LIST_DIR}/../module/ros_clock"
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_armv8r_mpu.c b/product/automotive-rd/rdaspen/si0_ramfw/config_armv8r_mpu.c
+index 49ce81cca..7620832a2 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_armv8r_mpu.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_armv8r_mpu.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -112,6 +112,18 @@ static struct mod_armv8r_mpu_region mem_regions[] = {
+           PRLAR_NS_SECURE,
+           MPU_ATTR_2,
+           PRLAR_EN_ENABLED) },
++#if !RD_ASPEN_VARIANT_CFG1
++    { .prbar = PRBAR_VALUE(
++          SI0_SHARED_SRAM_BANK1_BASE,
++          PRBAR_SH_OUTER_SHAREABLE,
++          PRBAR_AP_RW_EL2,
++          PRBAR_XN_NOT_PERMITTED),
++      .prlar = PRLAR_VALUE(
++          SI0_SHARED_SRAM_BANK1_BASE + SI0_SHARED_SRAM_BANK1_SIZE - 1,
++          PRLAR_NS_SECURE,
++          MPU_ATTR_2,
++          PRLAR_EN_ENABLED) },
++#endif /* RD_ASPEN_VARIANT_CFG1 */
+     { .prbar = PRBAR_VALUE(
+           SI1_CLUSTER_UTILITY_BUS_BASE,
+           PRBAR_SH_NON_SHAREABLE,
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+index 4e1d46bc0..6ad4d6b92 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+@@ -51,6 +51,7 @@ static const struct mod_gicx00_multiview_spi_map si_spi_map[] = {
+     { CL0_MHU3_AP2SI0_NS_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { CL0_MHU3_AP2SI0_DOMAIN1_S_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { CL0_MHU3_AP2SI0_DOMAIN3_S_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
++    { CL0_MHU3_CL12CL0_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { CL0_MHU3_RSE2SI0_IRQ, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { CL0_FMU_CRITICAL, MOD_GICX00_MULTIVIEW_VIEW_1 },
+     { CL0_FMU_NON_CRITICAL, MOD_GICX00_MULTIVIEW_VIEW_1 },
+@@ -70,6 +71,7 @@ static const struct mod_gicx00_multiview_spi_map si_spi_map[] = {
+     { CL1_UART_IRQ, MOD_GICX00_MULTIVIEW_VIEW_2 },
+     { CL1_MHU3_CL1_PC_TX_IRQ, MOD_GICX00_MULTIVIEW_VIEW_2 },
+     { CL1_MHU3_PC_CL1_RX_IRQ, MOD_GICX00_MULTIVIEW_VIEW_2 },
++    { CL1_MHU3_CL1_CL0_TX_IRQ, MOD_GICX00_MULTIVIEW_VIEW_2 },
+ };
+ 
+ /* Application Processor redistributor to view mapping table */
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c b/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
+index 297b3b703..f74f290b8 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
+@@ -111,6 +111,24 @@ struct mod_mhu3_channel_config si02ap_ns_dbch_config[] = {
+ #endif
+ };
+ 
++#if !RD_ASPEN_VARIANT_CFG1
++struct mod_mhu3_channel_config
++    si0_cl12cl0_dbch_config[SI0_CFGD_MOD_MHU3_SI0_CL1_EIDX_COUNT] = {
++        /* PBX CH 2, FLAG 0, MBX CH 2, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_CL1_EIDX_PFDI_MONITOR_SI_CL1_CORE0] =
++            MOD_MHU3_INIT_DBCH(2, 0, 2, 0),
++        /* PBX CH 3, FLAG 0, MBX CH 3, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_CL1_EIDX_PFDI_MONITOR_SI_CL1_CORE1] =
++            MOD_MHU3_INIT_DBCH(3, 0, 3, 0),
++        /* PBX CH 4, FLAG 0, MBX CH 4, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_CL1_EIDX_PFDI_MONITOR_SI_CL1_CORE2] =
++            MOD_MHU3_INIT_DBCH(4, 0, 4, 0),
++        /* PBX CH 5, FLAG 0, MBX CH 5, FLAG 0 */
++        [SI0_CFGD_MOD_MHU3_SI0_CL1_EIDX_PFDI_MONITOR_SI_CL1_CORE3] =
++            MOD_MHU3_INIT_DBCH(5, 0, 5, 0),
++    };
++#endif /* RD_ASPEN_VARIANT_CFG1 */
++
+ /* Module element table */
+ static const struct fwk_element mhu_element_table[]  = {
+     [SI0_CFGD_MOD_MHU3_EIDX_SI0_RSE] = {
+@@ -161,6 +179,20 @@ static const struct fwk_element mhu_element_table[]  = {
+             .resp_wait_timeout_us = RESP_WAIT_TIMEOUT_US,
+         },
+     },
++#if !RD_ASPEN_VARIANT_CFG1
++    [SI0_CFGD_MOD_MHU3_EIDX_CL1_CL0] = {
++        .name = "SI0_CL1_CL0_MHU_DBCH",
++        .sub_element_count = FWK_ARRAY_SIZE(si0_cl12cl0_dbch_config),
++        .data = &(struct mod_mhu3_device_config) {
++            .irq = (unsigned int) CL0_MHU3_CL12CL0_IRQ,
++            .in = SI0_CL12CL0_MHUV3_RCV_BASE,
++            .out = SI0_CL02CL1_MHUV3_SEND_BASE,
++            .channels = si0_cl12cl0_dbch_config,
++            .timer_id = FWK_ID_ELEMENT_INIT(FWK_MODULE_IDX_TIMER, 0),
++            .resp_wait_timeout_us = RESP_WAIT_TIMEOUT_US,
++        },
++    },
++#endif /* RD_ASPEN_VARIANT_CFG1 */
+     [SI0_CFGD_MOD_MHU3_EIDX_COUNT] = { 0 },
+ };
+ 
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_pfdi_monitor.c b/product/automotive-rd/rdaspen/si0_ramfw/config_pfdi_monitor.c
+index ebe0bd055..c23750750 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_pfdi_monitor.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_pfdi_monitor.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -8,9 +8,11 @@
+  *     Configuration data for module 'pfdi_monitor'.
+  */
+ 
++#include "platform_core.h"
+ #include "si0_cfgd_pfdi_monitor.h"
+ #include "si0_cfgd_timer.h"
+ #include "si0_cfgd_transport.h"
++#include "si_scr_info.h"
+ 
+ #include <mod_pfdi_monitor.h>
+ 
+@@ -18,24 +20,49 @@
+ #include <fwk_module.h>
+ #include <fwk_module_idx.h>
+ 
++/* Constant values for AP */
+ #define OOR_PFDI_PERIOD_US 5000000UL /* 5 seconds */
+ #define BOOT_TIMEOUT_US    50000000UL /* 50 seconds */
+ 
++/* Constant values for SICL1 */
++#define SICL1_OOR_PFDI_PERIOD_US 1000000UL /* 1 second */
++#define SICL1_BOOT_TIMEOUT_US    2000000UL /* 2 seconds */
++
++/* Power domain table has a single static element (SYSTOP) for this product. */
++#define PD_STATIC_ELEMENT_COUNT (1U)
++
++static struct mod_pfdi_monitor_core_config
++    core_cfg_table[SI0_CFGD_MOD_PFDI_MONITOR_EIDX_COUNT];
++
+ #define PFDI_MONITOR_AP_CORE(cluster, core) \
+     { \
+         .name = "AP cluster " #cluster " core " #core, \
+-        .data = &((const struct mod_pfdi_monitor_core_config){ \
+-            .alarm_id = FWK_ID_SUB_ELEMENT_INIT( \
+-                FWK_MODULE_IDX_TIMER, \
+-                SI0_SI0_TIMER_ALARM_ELEMENT_IDX, \
+-                SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER##cluster##_CORE##core), \
+-            .oor_pfdi_period_us = OOR_PFDI_PERIOD_US, \
+-            .onl_pfdi_period_us = PFDI_ONLINE_TIMEOUT_US, \
+-            .boot_timeout_us = BOOT_TIMEOUT_US, \
+-        }), \
++        .data = \
++            &core_cfg_table \
++                [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_##cluster##_CORE_##core], \
+     }
+ 
++#if !RD_ASPEN_VARIANT_CFG1
++#    define PFDI_MONITOR_SICL1_CORE(core) \
++        { \
++            .name = "SI cluster 1 core " #core, \
++            .data = \
++                &core_cfg_table \
++                    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_SI_CLUSTER1_CORE_##core], \
++        }
++#endif /* RD_ASPEN_VARIANT_CFG1 */
++
+ static struct fwk_element element_table[] = {
++#if !RD_ASPEN_VARIANT_CFG1
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_SI_CLUSTER1_CORE_0] =
++        PFDI_MONITOR_SICL1_CORE(0),
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_SI_CLUSTER1_CORE_1] =
++        PFDI_MONITOR_SICL1_CORE(1),
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_SI_CLUSTER1_CORE_2] =
++        PFDI_MONITOR_SICL1_CORE(2),
++    [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_SI_CLUSTER1_CORE_3] =
++        PFDI_MONITOR_SICL1_CORE(3),
++#endif /* RD_ASPEN_VARIANT_CFG1 */
+     [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_0_CORE_0] =
+         PFDI_MONITOR_AP_CORE(0, 0),
+     [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_0_CORE_1] =
+@@ -73,7 +100,70 @@ static struct fwk_element element_table[] = {
+ 
+ static const struct fwk_element *get_pfdi_monitor_element_table(fwk_id_t unused)
+ {
++    unsigned int core;
++    unsigned int cluster;
++    unsigned int ap_core_idx;
++    unsigned int element_idx;
++#if !RD_ASPEN_VARIANT_CFG1
++    unsigned int si_pd_base_idx;
++
++    /*
++     * Power domain table ordering is:
++     * - AP core elements [0..platform_get_core_count()-1]
++     * - AP cluster elements
++     * [platform_get_core_count()..+platform_get_cluster_count()-1]
++     * - Static elements (SYSTOP) appended last
++     * - SI CL1 elements (when present) appended after that
++     */
++    si_pd_base_idx = platform_get_core_count() + platform_get_cluster_count() +
++        PD_STATIC_ELEMENT_COUNT;
++
++    /* Safety Island CL1 cores */
++    for (core = 0; core < SI1_CORE_COUNT; core++) {
++        core_cfg_table[core] = (struct mod_pfdi_monitor_core_config){
++            .alarm_id = FWK_ID_SUB_ELEMENT_INIT(
++                FWK_MODULE_IDX_TIMER,
++                SI0_SI0_TIMER_ALARM_ELEMENT_IDX,
++                (unsigned int)
++                        SI0_CFGD_PFDI_MONITOR_ALARM_IDX_SI_CLUSTER1_CORE0 +
++                    core),
++            .pd_source_id = FWK_ID_ELEMENT(
++                FWK_MODULE_IDX_POWER_DOMAIN, si_pd_base_idx + core),
++            .oor_pfdi_period_us = SICL1_OOR_PFDI_PERIOD_US,
++            .onl_pfdi_period_us = SICL1_PFDI_ONLINE_TIMEOUT_US,
++            .boot_timeout_us = SICL1_BOOT_TIMEOUT_US,
++        };
++    }
++#endif /* RD_ASPEN_VARIANT_CFG1 */
++
++    /* AP cores */
++    for (cluster = 0; cluster < platform_get_cluster_count(); cluster++) {
++        for (core = 0; core < CORES_PER_CLUSTER; core++) {
++            ap_core_idx = (cluster * CORES_PER_CLUSTER) + core;
++            element_idx = SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_0_CORE_0 +
++                ap_core_idx;
++
++            core_cfg_table[element_idx] = (struct mod_pfdi_monitor_core_config){
++                .alarm_id = FWK_ID_SUB_ELEMENT_INIT(
++                    FWK_MODULE_IDX_TIMER,
++                    SI0_SI0_TIMER_ALARM_ELEMENT_IDX,
++                    (unsigned int)
++                            SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER0_CORE0 +
++                        ap_core_idx),
++                .pd_source_id = FWK_ID_ELEMENT_INIT(
++                    FWK_MODULE_IDX_POWER_DOMAIN, ap_core_idx),
++                .oor_pfdi_period_us = OOR_PFDI_PERIOD_US,
++                .onl_pfdi_period_us = PFDI_ONLINE_TIMEOUT_US,
++                .boot_timeout_us = BOOT_TIMEOUT_US,
++            };
++        }
++    }
++
++#if !RD_ASPEN_VARIANT_CFG1
++    element_table[PC_CONFIGURED_CORES_COUNT + SI1_CORE_COUNT].name = NULL;
++#else
+     element_table[PC_CONFIGURED_CORES_COUNT].name = NULL;
++#endif /* RD_ASPEN_VARIANT_CFG1 */
+     return element_table;
+ }
+ 
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi.c b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi.c
+index a9fda0ea3..b25ece2e6 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -38,6 +38,26 @@
+         }), \
+     }
+ 
++#if !RD_ASPEN_VARIANT_CFG1
++#    define SCMI_PFDI_MONITOR_SI_CL1(core) \
++        { \
++            .name = "SCMI_PFDI_MONITOR_SI_CLUSTER1_CORE_" #core, \
++            .data = &((struct mod_scmi_service_config){ \
++                .transport_id = FWK_ID_ELEMENT_INIT( \
++                    FWK_MODULE_IDX_TRANSPORT, \
++                    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_##core), \
++                .transport_api_id = FWK_ID_API_INIT( \
++                    FWK_MODULE_IDX_TRANSPORT, \
++                    MOD_TRANSPORT_API_IDX_SCMI_TO_TRANSPORT), \
++                .transport_notification_init_id = FWK_ID_NOTIFICATION_INIT( \
++                    FWK_MODULE_IDX_TRANSPORT, \
++                    MOD_TRANSPORT_NOTIFICATION_IDX_INITIALIZED), \
++                .scmi_agent_id = SI0_SCMI_AGENT_IDX_PFDI_MONITOR, \
++                .scmi_p2a_id = FWK_ID_NONE_INIT, \
++            }), \
++        }
++#endif /* RD_ASPEN_VARIANT_CFG1 */
++
+ static const struct fwk_element service_table[SI0_CFGD_MOD_SCMI_EIDX_COUNT + 1] = {
+     [SI0_CFGD_MOD_SCMI_EIDX_RSE] = {
+         .name = "SCMI_SERVICE_TO_RSE",
+@@ -94,6 +114,12 @@ static const struct fwk_element service_table[SI0_CFGD_MOD_SCMI_EIDX_COUNT + 1]
+         }),
+     },
+ #endif
++#if !RD_ASPEN_VARIANT_CFG1
++    [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_0] = SCMI_PFDI_MONITOR_SI_CL1(0),
++    [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_1] = SCMI_PFDI_MONITOR_SI_CL1(1),
++    [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_2] = SCMI_PFDI_MONITOR_SI_CL1(2),
++    [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_3] = SCMI_PFDI_MONITOR_SI_CL1(3),
++#endif /* RD_ASPEN_VARIANT_CFG1 */
+     [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_0] = SCMI_PFDI_MONITOR_AP(0, 0),
+     [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_1] = SCMI_PFDI_MONITOR_AP(0, 1),
+     [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_2] = SCMI_PFDI_MONITOR_AP(0, 2),
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_pfdi_monitor.c b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_pfdi_monitor.c
+index ba7964b8d..524dc6ae4 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_pfdi_monitor.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_pfdi_monitor.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -30,7 +30,28 @@
+         }), \
+     }
+ 
++#if !RD_ASPEN_VARIANT_CFG1
++#    define SCMI_PFDI_MONITOR_SI_CL1(core) \
++        { \
++            .name = "SI cluster 1 core " #core, \
++            .data = &((const struct mod_scmi_pfdi_monitor_core_config){ \
++                .scmi_service_id = FWK_ID_ELEMENT_INIT( \
++                    FWK_MODULE_IDX_SCMI, \
++                    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_##core), \
++                .pfdi_monitor_id = FWK_ID_ELEMENT_INIT( \
++                    FWK_MODULE_IDX_PFDI_MONITOR, \
++                    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_SI_CLUSTER1_CORE_##core), \
++            }), \
++        }
++#endif /* RD_ASPEN_VARIANT_CFG1 */
++
+ static const struct fwk_element element_table[] = {
++#if !RD_ASPEN_VARIANT_CFG1
++    SCMI_PFDI_MONITOR_SI_CL1(0),
++    SCMI_PFDI_MONITOR_SI_CL1(1),
++    SCMI_PFDI_MONITOR_SI_CL1(2),
++    SCMI_PFDI_MONITOR_SI_CL1(3),
++#endif /* RD_ASPEN_VARIANT_CFG1 */
+     SCMI_PFDI_MONITOR_AP(0, 0),
+     SCMI_PFDI_MONITOR_AP(0, 1),
+     SCMI_PFDI_MONITOR_AP(0, 2),
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c b/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
+index 6c57b5107..881f1314d 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
+@@ -56,6 +56,28 @@
+                 FWK_MODULE_IDX_MHU3, MOD_MHU3_API_IDX_TRANSPORT_DRIVER), \
+         }), \
+     }
++#if !RD_ASPEN_VARIANT_CFG1
++#    define TRANSPORT_PFDI_MONITOR_SI_CL1(core) \
++        { \
++            .name = "TRANSPORT_PFDI_MONITOR_SI_CLUSTER1_CORE_" #core, \
++            .data = &((struct mod_transport_channel_config){ \
++                .transport_type = \
++                    MOD_TRANSPORT_CHANNEL_TRANSPORT_TYPE_OUT_BAND, \
++                .policies = TRANSPORT_CH_SEC_MBX_INIT, \
++                .channel_type = MOD_TRANSPORT_CHANNEL_TYPE_COMPLETER, \
++                .out_band_mailbox_address = \
++                    (uintptr_t)SI0_SCMI_PFDI_MONITOR_CL1_2_CL0_BASE + \
++                    ((core)*SI0_SCMI_PFDI_MONITOR_SIZE_CORE), \
++                .out_band_mailbox_size = SI0_SCMI_PFDI_MONITOR_SIZE_CORE, \
++                .driver_id = FWK_ID_SUB_ELEMENT_INIT( \
++                    FWK_MODULE_IDX_MHU3, \
++                    SI0_CFGD_MOD_MHU3_EIDX_CL1_CL0, \
++                    SI0_CFGD_MOD_MHU3_SI0_CL1_EIDX_PFDI_MONITOR_SI_CL1_CORE##core), \
++                .driver_api_id = FWK_ID_API_INIT( \
++                    FWK_MODULE_IDX_MHU3, MOD_MHU3_API_IDX_TRANSPORT_DRIVER), \
++            }), \
++        }
++#endif /* RD_ASPEN_VARIANT_CFG1 */
+ 
+ /* Module 'transport' element configuration table */
+ static const struct fwk_element element_table[]  = {
+@@ -133,6 +155,12 @@ static const struct fwk_element element_table[]  = {
+         }),
+     },
+ #endif
++#if !RD_ASPEN_VARIANT_CFG1
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_0] = TRANSPORT_PFDI_MONITOR_SI_CL1(0),
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_1] = TRANSPORT_PFDI_MONITOR_SI_CL1(1),
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_2] = TRANSPORT_PFDI_MONITOR_SI_CL1(2),
++    [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_3] = TRANSPORT_PFDI_MONITOR_SI_CL1(3),
++#endif /* RD_ASPEN_VARIANT_CFG1 */
+     [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_0] = TRANSPORT_PFDI_MONITOR_AP(0, 0),
+     [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_1] = TRANSPORT_PFDI_MONITOR_AP(0, 1),
+     [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_2] = TRANSPORT_PFDI_MONITOR_AP(0, 2),
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h
+index fb7f8dec2..7d84b51c6 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h
+@@ -17,6 +17,9 @@ enum scp_cfgd_mod_mhu3_device_idx {
+     SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_DOMAIN1_S,
+     SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_DOMAIN3_S,
+     SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_NS,
++#if !RD_ASPEN_VARIANT_CFG1
++    SI0_CFGD_MOD_MHU3_EIDX_CL1_CL0,
++#endif /* RD_ASPEN_VARIANT_CFG1 */
+     SI0_CFGD_MOD_MHU3_EIDX_COUNT
+ };
+ 
+@@ -45,4 +48,14 @@ enum scp_cfgd_mod_mhu3_device_ap_si0_domain3_idx {
+     SI0_CFGD_MOD_MHU3_SI0_AP_DOMAIN3_S_EIDX_COUNT,
+ };
+ 
++#if !RD_ASPEN_VARIANT_CFG1
++enum scp_cfgd_mod_mhu3_device_cl1_cl0_idx {
++    SI0_CFGD_MOD_MHU3_SI0_CL1_EIDX_PFDI_MONITOR_SI_CL1_CORE0,
++    SI0_CFGD_MOD_MHU3_SI0_CL1_EIDX_PFDI_MONITOR_SI_CL1_CORE1,
++    SI0_CFGD_MOD_MHU3_SI0_CL1_EIDX_PFDI_MONITOR_SI_CL1_CORE2,
++    SI0_CFGD_MOD_MHU3_SI0_CL1_EIDX_PFDI_MONITOR_SI_CL1_CORE3,
++    SI0_CFGD_MOD_MHU3_SI0_CL1_EIDX_COUNT
++};
++#endif /* RD_ASPEN_VARIANT_CFG1 */
++
+ #endif /* SI0_CFGD_MHU3_H */
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_pfdi_monitor.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_pfdi_monitor.h
+index 8f11ad533..bf00f84b4 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_pfdi_monitor.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_pfdi_monitor.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -12,6 +12,12 @@
+ #define SI0_CFGD_PFDI_MONITOR_H
+ 
+ enum si0_cfgd_mod_pfdi_monitor_element_idx {
++#if !RD_ASPEN_VARIANT_CFG1
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_SI_CLUSTER1_CORE_0,
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_SI_CLUSTER1_CORE_1,
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_SI_CLUSTER1_CORE_2,
++    SI0_CFGD_MOD_PFDI_MONITOR_EIDX_SI_CLUSTER1_CORE_3,
++#endif /* RD_ASPEN_VARIANT_CFG1 */
+     SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_0_CORE_0,
+     SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_0_CORE_1,
+     SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_0_CORE_2,
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h
+index fc920383e..e52ebb084 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h
+@@ -43,6 +43,12 @@ enum si0_cfgd_mod_scmi_element_idx {
+ #ifdef BUILD_HAS_SCMI_NOTIFICATIONS
+     SI0_CFGD_MOD_SCMI_EIDX_RSE_P2A, /* SCP to RSE notification */
+ #endif
++#if !RD_ASPEN_VARIANT_CFG1
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_0,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_1,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_2,
++    SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_3,
++#endif /* RD_ASPEN_VARIANT_CFG1 */
+     SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_0,
+     SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_1,
+     SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_2,
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_timer.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_timer.h
+index f72d6f32a..98ceba1c1 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_timer.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_timer.h
+@@ -19,6 +19,12 @@ enum si0_cfgd_mod_timer_si0_timer_alarm_idx {
+     SI0_CFGD_SCMI_NOTIFICATION_ALARM_IDX,
+ #endif
+     SI0_CFGD_DEBUGGER_CLI_IDX,
++#if !RD_ASPEN_VARIANT_CFG1
++    SI0_CFGD_PFDI_MONITOR_ALARM_IDX_SI_CLUSTER1_CORE0,
++    SI0_CFGD_PFDI_MONITOR_ALARM_IDX_SI_CLUSTER1_CORE1,
++    SI0_CFGD_PFDI_MONITOR_ALARM_IDX_SI_CLUSTER1_CORE2,
++    SI0_CFGD_PFDI_MONITOR_ALARM_IDX_SI_CLUSTER1_CORE3,
++#endif /* RD_ASPEN_VARIANT_CFG1 */
+     SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER0_CORE0,
+     SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER0_CORE1,
+     SI0_CFGD_PFDI_MONITOR_ALARM_IDX_AP_CLUSTER0_CORE2,
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h
+index c8f4da533..08feeb16d 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  *
+@@ -19,6 +19,12 @@ enum scp_cfgd_mod_transport_element_idx {
+ #ifdef BUILD_HAS_SCMI_NOTIFICATIONS
+     SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_RSE_P2A, /* SCP to RSE notification */
+ #endif
++#if !RD_ASPEN_VARIANT_CFG1
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_0,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_1,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_2,
++    SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_3,
++#endif /* RD_ASPEN_VARIANT_CFG1 */
+     SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_0,
+     SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_1,
+     SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_AP_CLUSTER_0_CORE_2,
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
+index 3bffdb55f..b1117bb90 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
+@@ -19,6 +19,7 @@ typedef enum IRQn {
+     CL0_MHU3_AP2SI0_DOMAIN1_S_IRQ = 99,
+     CL0_MHU3_AP2SI0_DOMAIN3_S_IRQ = 103,
+     CL0_MHU3_RSE2SI0_IRQ = 105,
++    CL0_MHU3_CL12CL0_IRQ = 107,
+     CL0_FMU_CRITICAL = 128,
+     CL0_FMU_NON_CRITICAL = 129,
+     CL0_SMCF_SMD_MGI_IRQ_OUT = 288,
+@@ -42,6 +43,7 @@ typedef enum IRQn {
+     CL1_UART_IRQ = 39,
+     CL1_MHU3_CL1_PC_TX_IRQ = 72,
+     CL1_MHU3_PC_CL1_RX_IRQ = 73,
++    CL1_MHU3_CL1_CL0_TX_IRQ = 82,
+ 
+     IRQn_MAX = INT16_MAX,
+ } IRQn_Type;
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+index 20cc4c6ec..6d0c2745f 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+@@ -61,6 +61,10 @@
+ #define SI0_SI02AP_DOMAIN1_S_MHUV3_SEND_BASE 0x38080000
+ #define SI0_AP2SI0_NS_MHUV3_RCV_BASE         0x38040000
+ #define SI0_SI02AP_NS_MHUV3_SEND_BASE        0x38000000
++#if !RD_ASPEN_VARIANT_CFG1
++#    define SI0_CL02CL1_MHUV3_SEND_BASE 0x38200000
++#    define SI0_CL12CL0_MHUV3_RCV_BASE  0x38240000
++#endif /* RD_ASPEN_VARIANT_CFG1 */
+ 
+ #define SI0_RSE_CL0_MHU_FMU_BASE 0x321D0000
+ #define SI0_CL0_RSE_MHU_FMU_BASE 0x321C0000
+@@ -272,6 +276,15 @@ static_assert(
+ #define SI0_RSE_SHARED_SRAM_BASE (0x40000000UL)
+ #define SI0_RSE_SHARED_SRAM_SIZE (8 * FWK_MIB)
+ 
++/* Shared SRAM bank group 1 */
++#define SI0_SHARED_SRAM_BANK1_BASE (0x48000000UL)
++#define SI0_SHARED_SRAM_BANK1_SIZE (8 * FWK_MIB)
++
++#if !RD_ASPEN_VARIANT_CFG1
++/* SCMI PFDI Monitor Payload Area for CL1 to CL0 payloads */
++#    define SI0_SCMI_PFDI_MONITOR_CL1_2_CL0_BASE (SI0_SHARED_SRAM_BANK1_BASE)
++#endif /* RD_ASPEN_VARIANT_CFG1 */
++
+ /*
+  * In RD-Aspen SCP firmware is running on SI CL0 whereas RSE is the commponent
+  * running TF-M firmware.
+-- 
+2.43.0
+
