@@ -2991,6 +2991,11 @@ The Software Reference Stack enables builds for the Arm Zena CSS Cfg0 RTL.
 Currently, the Board Support Package (BSP) use case is the only one available.
 It provides the minimal functionality required to boot into a Linux shell.
 
+.. note::
+
+   RTL builds are intended for execution on real hardware. Do not attempt to
+   run RTL builds on FVP.
+
 Build
 -----
 
