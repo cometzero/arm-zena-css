@@ -86,6 +86,8 @@ Bsp-Image-Build-base:
   variables:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     RECIPEINFO_DIR: $DEPLOY_DIR/tmp/deploy/licenses/native
     PC_CPUS_COUNT: "16"
@@ -101,6 +103,8 @@ TFTF-Image-Build-base:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
       yocto/kas/tftf-fvp-rd-aspen.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     RECIPEINFO_DIR: $DEPLOY_DIR/tmp/deploy/licenses/native
   rules:
@@ -119,6 +123,8 @@ TBB-Image-Build-base:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
       yocto/kas/fvp-rd-aspen-tbb-test.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     RECIPEINFO_DIR: $DEPLOY_DIR/tmp/deploy/licenses/native
   rules:
@@ -136,6 +142,8 @@ RTL-Bsp-Image-Build-base:
   variables:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     RECIPEINFO_DIR: $DEPLOY_DIR/tmp/deploy/licenses/native
     RD_ASPEN_PC_CPUS_COUNT: "16"
@@ -151,6 +159,8 @@ Bsp-Image-Build-systemready-linux-distros-debian:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
       yocto/kas/arm-systemready-linux-distros-debian.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
   rules:
     - !reference [".skip-build-jobs:rules", rules]
@@ -163,6 +173,8 @@ Bsp-Image-Build-systemready-linux-distros-rocky:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
       yocto/kas/arm-systemready-linux-distros-rocky.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     # Rocky requires more memory
     KUBERNETES_MEMORY_LIMIT: 40Gi
@@ -178,6 +190,8 @@ Bsp-Image-Build-systemready-linux-distros-opensuse:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
       yocto/kas/arm-systemready-linux-distros-opensuse.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     # OpenSUSE requires more memory
     KUBERNETES_MEMORY_LIMIT: 40Gi
@@ -199,8 +213,9 @@ Bsp-Image-Build-systemready-devicetree-acs:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
       yocto/kas/arm-systemready-devicetree-acs.yml
-      yocto/kas/repos.pinned.yml
       ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
+      yocto/kas/repos.pinned.yml
     BUILD_UEFI_CAPSULE: "1"
   needs:
     - job: "Bsp-Image-Test-systemready-linux-distros-debian-\
@@ -288,6 +303,8 @@ Fetch-Only-SystemReady-Distros:
       yocto/kas/arm-systemready-linux-distros-debian.yml
       yocto/kas/arm-systemready-linux-distros-rocky.yml
       yocto/kas/arm-systemready-linux-distros-opensuse.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     KAS_BITBAKE_TARGET: "arm-systemready-linux-distros-debian \
       arm-systemready-linux-distros-rocky \
@@ -302,6 +319,8 @@ Fetch-Only-SystemReady-ACS-RD-Aspen:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
       yocto/kas/arm-systemready-devicetree-acs.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     KAS_BITBAKE_TARGET: "arm-systemready-devicetree-acs"
   rules:

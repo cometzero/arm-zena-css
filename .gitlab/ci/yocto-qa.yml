@@ -12,6 +12,8 @@ check-layers:
   variables:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
   script:
     - !reference [".kas_checkout_repos_ci", script]

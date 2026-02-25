@@ -79,6 +79,8 @@ Bsp-Image-Test-systemready-linux-distros-debian-arm64-fvp-rd-aspen-cfg1:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
       yocto/kas/arm-systemready-linux-distros-debian.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     OPTIONAL_EXISTING_IMAGE_FILENAME: "bsp-image-build-systemready-\
       linux-distros-debian---arm64--fvp-rd-aspen--cfg1-*-images.tgz"
@@ -97,6 +99,8 @@ Bsp-Image-Test-systemready-linux-distros-rocky-arm64-fvp-rd-aspen-cfg1:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
       yocto/kas/arm-systemready-linux-distros-rocky.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     OPTIONAL_EXISTING_IMAGE_FILENAME: "bsp-image-build-systemready-\
       linux-distros-rocky---arm64--fvp-rd-aspen--cfg1-*-images.tgz"
@@ -118,6 +122,8 @@ Bsp-Image-Test-systemready-linux-distros-opensuse-arm64-fvp-rd-aspen-cfg1:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
       yocto/kas/arm-systemready-linux-distros-opensuse.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     OPTIONAL_EXISTING_IMAGE_FILENAME: "bsp-image-build-systemready-\
       linux-distros-opensuse---arm64--fvp-rd-aspen--cfg1-*-images.tgz"
@@ -138,6 +144,8 @@ Bsp-Image-Test-base-arm64-fvp-rd-aspen-cfg1:
   variables:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     BUILD_HOST_ARCH: arm64
     KAS_MACHINE: fvp-rd-aspen
@@ -158,6 +166,8 @@ Bsp-Image-Test-base-arm64-fvp-rd-aspen-cfg2:
   variables:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     BUILD_HOST_ARCH: arm64
     KAS_MACHINE: fvp-rd-aspen
@@ -178,6 +188,8 @@ Bsp-Image-Test-base-x86-64-fvp-rd-aspen-cfg1:
   variables:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     BUILD_HOST_ARCH: x86_64
     KAS_MACHINE: fvp-rd-aspen
@@ -198,6 +210,8 @@ Bsp-Image-Test-base-x86-64-fvp-rd-aspen-cfg2:
   variables:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     BUILD_HOST_ARCH: x86_64
     KAS_MACHINE: fvp-rd-aspen
@@ -219,6 +233,8 @@ TFTF-Image-Test-base-arm64-fvp-rd-aspen-cfg1:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
       yocto/kas/tftf-fvp-rd-aspen.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     BUILD_HOST_ARCH: arm64
     KAS_MACHINE: fvp-rd-aspen
@@ -239,6 +255,8 @@ TFTF-Image-Test-base-arm64-fvp-rd-aspen-cfg2:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
       yocto/kas/tftf-fvp-rd-aspen.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     BUILD_HOST_ARCH: arm64
     KAS_MACHINE: fvp-rd-aspen
@@ -259,6 +277,8 @@ TFTF-Image-Test-base-x86-64-fvp-rd-aspen-cfg1:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
       yocto/kas/tftf-fvp-rd-aspen.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     BUILD_HOST_ARCH: x86_64
     KAS_MACHINE: fvp-rd-aspen
@@ -279,6 +299,8 @@ TFTF-Image-Test-base-x86-64-fvp-rd-aspen-cfg2:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
       yocto/kas/tftf-fvp-rd-aspen.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     BUILD_HOST_ARCH: x86_64
     KAS_MACHINE: fvp-rd-aspen
@@ -299,6 +321,8 @@ TBB-Image-Test-base-x86-64-fvp-rd-aspen-cfg1:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
       yocto/kas/fvp-rd-aspen-tbb-test.yml
+      ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     BUILD_HOST_ARCH: x86_64
     KAS_MACHINE: fvp-rd-aspen
@@ -334,8 +358,9 @@ TBB-Image-Test-base-x86-64-fvp-rd-aspen-cfg1:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
       yocto/kas/arm-systemready-devicetree-acs.yml
-      yocto/kas/repos.pinned.yml
       ../kas-config/common/internal.yml
+      ../kas-config/common/ci.yml
+      yocto/kas/repos.pinned.yml
     ENABLE_ACS_ANALYSIS: "1"
     TEST_OVERALL_TIMEOUT: "${@ 24*60*60}"
   before_script:
