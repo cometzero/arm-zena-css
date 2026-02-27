@@ -87,6 +87,7 @@ dbch
 dbcw
 DBOARD
 DCLS
+ddtc
 DEADLCK
 defconfig
 deltask
@@ -102,6 +103,7 @@ DISTROOVERRIDES
 distros
 domu
 dosfstools
+doverlay
 downloadfilename
 Dside
 dtschema
