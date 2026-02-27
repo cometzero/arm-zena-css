@@ -1,0 +1,30 @@
+From 0cda08c3c26dec84d4b1c01213864123b6d322c5 Mon Sep 17 00:00:00 2001
+From: Jukka Rissanen <jukka.rissanen@nordicsemi.no>
+Date: Tue, 22 Apr 2025 17:46:37 +0300
+Subject: [PATCH] net: vlan: Avoid printf modifier issue with size_t variable
+
+Change the printf modifier to %zd for size_t variable printout
+to avoid compiler warning.
+
+Upstream-Status: Backport [main:0e5df7a67be71a02af74da812e1d22327e99ede3]
+Signed-off-by: Jukka Rissanen <jukka.rissanen@nordicsemi.no>
+---
+ subsys/net/l2/ethernet/vlan.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/subsys/net/l2/ethernet/vlan.c b/subsys/net/l2/ethernet/vlan.c
+index 98b95ec2b19..23c73b40deb 100644
+--- a/subsys/net/l2/ethernet/vlan.c
++++ b/subsys/net/l2/ethernet/vlan.c
+@@ -448,7 +448,7 @@ int net_eth_vlan_enable(struct net_if *iface, uint16_t tag)
+ 			continue;
+ 		}
+ 
+-		NET_DBG("[%d] Adding vlan tag %d to iface %d (%p) attached to %d (%p)",
++		NET_DBG("[%zd] Adding vlan tag %d to iface %d (%p) attached to %d (%p)",
+ 			i, vlan->tag, net_if_get_by_iface(vlan->iface), vlan->iface,
+ 			net_if_get_by_iface(iface), iface);
+ 
+-- 
+2.34.1
+
