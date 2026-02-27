@@ -52,6 +52,7 @@ bootloader
 BOOTSTD
 buildpaths
 Buildroot
+busaddr
 capflag
 cassini
 cbor
@@ -265,6 +266,7 @@ MBPP
 mcuboot
 MDATA
 mdbcw
+menuconfig
 MHUv3
 MIDR
 mkboth
@@ -276,17 +278,21 @@ multicore
 multilineident
 multiview
 naccept
+nameservice
 nanbield
 Neoverse
+netdev
 networkx
 newkey
 noanonpython
 nocopy
+nodelabel
 nodistro
 noexec
 nonarch
 nooelint
 nostdlib
+notifyid
 nouppercase
 nproc
 numfig
@@ -319,6 +325,7 @@ PCSA
 pdbcw
 periph
 PFDI
+physmap
 pipefail
 pkcs
 PLTFM
@@ -370,6 +377,8 @@ rightmark
 rootfs
 rotpk
 rotprivk
+rpdev
+rpmsg
 rproc
 RRECOMMENDS
 rseil
@@ -377,6 +386,7 @@ rsource
 rubocop
 runall
 runfvp
+rvdev
 safetydiagnostics
 SAST
 SBIST
@@ -396,6 +406,7 @@ servername
 setenv
 setuptools
 shellcheck
+shpool
 shutil
 SIDR
 SMCCC
@@ -424,6 +435,7 @@ striplevel
 struct
 Styhead
 subdir
+subsys
 suggestedvar
 synthesizable
 sysconfdir
@@ -447,6 +459,7 @@ TOPDIR
 toupper
 tracefs
 trustzone
+trysend
 TSTEE
 ttygif
 typehints
@@ -465,6 +478,8 @@ userspace
 vardeps
 vartrue
 VCPUs
+vdev
+veth
 vexpress
 vfat
 viewcode
@@ -473,6 +488,9 @@ virtiorng
 visualisation
 VMADDRWIDTH
 VMPIDR
+vqid
+vring
+vrings
 wakeup
 walnascar
 Widgits

@@ -6,4 +6,5 @@
 
 menu "Drivers"
 rsource "mbox/Kconfig.mhuv3"
+rsource "ethernet/Kconfig.veth_rpmsg"
 endmenu
