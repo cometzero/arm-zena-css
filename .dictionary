@@ -443,6 +443,7 @@ STOPTASKS
 striplevel
 struct
 Styhead
+SUBALIGN
 subdir
 subsys
 suggestedvar
