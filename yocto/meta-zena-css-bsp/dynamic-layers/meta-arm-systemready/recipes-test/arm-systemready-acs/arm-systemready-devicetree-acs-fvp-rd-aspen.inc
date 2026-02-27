@@ -6,10 +6,21 @@
 
 FILESEXTRAPATHS:prepend := "${THISDIR}/files/${MACHINE}:"
 
+ACS_RESULTS_BASELINE_FILE = "${@oe.utils.conditional('RD_ASPEN_VARIANT', 'cfg1', 'merged_results_cfg1.json', 'merged_results_cfg2.json', d)}"
+
 SRC_URI:append = " \
     file://waiver.json \
-    ${@bb.utils.contains('RD_ASPEN_VARIANT', 'cfg1', 'file://merged_results_cfg1.json', 'file://merged_results_cfg2.json', d)} \
+    file://${ACS_RESULTS_BASELINE_FILE} \
 "
+
+python do_unpack:append() {
+    import os, shutil
+
+    src = os.path.join(d.getVar("UNPACKDIR"), d.getVar("ACS_RESULTS_BASELINE_FILE"))
+    dst = os.path.join(d.getVar("UNPACKDIR"), "merged_results.json")
+
+    shutil.move(src, dst)
+}
 
 # Ensure the EFI System Partition disk image is deployed
 do_image_complete[depends] += "efi-system-partition-disk-image-${MACHINE}:do_deploy"
