@@ -1,0 +1,45 @@
+From 0e0d5490d43f30e669b93b4d8b5ce3b10f161e28 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Fri, 27 Feb 2026 17:01:30 +0000
+Subject: [PATCH] prod/rdaspen: Add PC<->SI CL1 MHUv3 interrupts to GIC
+ multiview
+
+Map the PC<->SI CL1 MHUv3 devices interrupts into the SI GIC
+view 2, so the the SI CL1 would be able to use it.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ .../automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c   | 2 ++
+ product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h       | 2 ++
+ 2 files changed, 4 insertions(+)
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+index 9e4628095..4e1d46bc0 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_gicx00_multiview.c
+@@ -68,6 +68,8 @@ static const struct mod_gicx00_multiview_spi_map si_spi_map[] = {
+     { CL1_SYSTEM_TIMER_IRQ, MOD_GICX00_MULTIVIEW_VIEW_2 },
+     { CL1_SYSTEM_WDT_IRQ, MOD_GICX00_MULTIVIEW_VIEW_2 },
+     { CL1_UART_IRQ, MOD_GICX00_MULTIVIEW_VIEW_2 },
++    { CL1_MHU3_CL1_PC_TX_IRQ, MOD_GICX00_MULTIVIEW_VIEW_2 },
++    { CL1_MHU3_PC_CL1_RX_IRQ, MOD_GICX00_MULTIVIEW_VIEW_2 },
+ };
+ 
+ /* Application Processor redistributor to view mapping table */
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
+index 27230e049..3bffdb55f 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_irq.h
+@@ -40,6 +40,8 @@ typedef enum IRQn {
+     CL1_SYSTEM_TIMER_IRQ = 33,
+     CL1_SYSTEM_WDT_IRQ = 36,
+     CL1_UART_IRQ = 39,
++    CL1_MHU3_CL1_PC_TX_IRQ = 72,
++    CL1_MHU3_PC_CL1_RX_IRQ = 73,
+ 
+     IRQn_MAX = INT16_MAX,
+ } IRQn_Type;
+-- 
+2.34.1
+
