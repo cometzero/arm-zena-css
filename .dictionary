@@ -9,6 +9,7 @@ addtask
 aemv
 ahci
 aidr
+alloc
 AMBA
 APDSU
 apitest
@@ -132,6 +133,7 @@ ERXMISC
 ERXSTATUS
 esac
 ESRT
+ethsi
 ewaol
 expanduser
 extlinks
@@ -267,6 +269,7 @@ mcuboot
 MDATA
 mdbcw
 menuconfig
+mgmt
 MHUv3
 MIDR
 mkboth
@@ -285,6 +288,7 @@ netdev
 networkx
 newkey
 noanonpython
+NOCACHE
 nocopy
 nodelabel
 nodistro
@@ -305,6 +309,7 @@ oelint
 OEMAKE
 oeqa
 ONDEMAND
+OPENAMP
 opendb
 openembedded
 openSUSE
@@ -325,6 +330,7 @@ PCSA
 pdbcw
 periph
 PFDI
+phandle
 physmap
 pipefail
 pkcs
@@ -340,6 +346,7 @@ pregen
 prehook
 PREPROCESS
 preseed
+printk
 procps
 psatest
 PSCI
@@ -406,7 +413,9 @@ servername
 setenv
 setuptools
 shellcheck
+SHMEM
 shpool
+SHRAM
 shutil
 SIDR
 SMCCC
@@ -494,6 +503,8 @@ vrings
 wakeup
 walnascar
 Widgits
+WORKQ
+workqueues
 XAUTHORITY
 xbcw
 xendomains
@@ -503,3 +514,4 @@ yoctoqa
 Zena
 zephyrcore
 zperf
+zvfs
