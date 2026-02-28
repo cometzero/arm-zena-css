@@ -15,10 +15,11 @@ LIC_FILES_CHKSUM = "file://license.rst;md5=e805dc5353977631b7881c7705a6c04a"
 
 require recipes-kernel/zephyr-kernel/zephyr-helloworld-app.inc
 require recipes-kernel/zephyr-kernel/zephyr-hipc.inc
+require recipes-kernel/zephyr-kernel/zephyr-zperf.inc
 
 ZEPHYR_BOARD = "${MACHINE}_safety_island_c1"
 
 EXTRA_OECMAKE:append = "\
     -DDTC_OVERLAY_FILE='${OVERLAY_HIPC}.overlay' \
-    -DOVERLAY_CONFIG='${OVERLAY_HIPC}.conf' \
+    -DOVERLAY_CONFIG='${OVERLAY_HIPC}.conf;${OVERLAY_ZPERF}.conf' \
 "
