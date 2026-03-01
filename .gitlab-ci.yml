@@ -75,6 +75,7 @@ include:
       - .gitlab/ci/yocto-kas-template.yml
       - .gitlab/ci/kas-build-template.yml
       - .gitlab/ci/kas-test-template.yml
+      - .gitlab/ci/test-automation.yml
   # Local CI fragments for this repo
   - local: '.gitlab/ci/rules.yml'
   - local: '.gitlab/ci/arm-zena-css-build.yml'

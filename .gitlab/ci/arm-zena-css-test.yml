@@ -4,12 +4,6 @@
 # SPDX-License-Identifier: MIT
 ---
 
-variables:
-  PY_IMAGE_HASH: >-
-    2a8c7d9efdae9b636de80a187a4ce31374ffb3883a7be06232d25a96e8538bf4
-  PY_IMAGE: >-
-    ${MIRROR_DOCKER}/python:3.10-slim@sha256:${PY_IMAGE_HASH}
-
 .kas_test_arm_zena_css:
   extends: .kas_test
   variables:
@@ -416,143 +410,16 @@ Bsp-Image-Test-systemready-devicetree-acs-arm64-fvp-rd-aspen-cfg2:
       description: Filename of the DUT image. Can be a pattern.
 
 .test-automation-bsp-tests-base:
+  extends:
+    - .test-automation-tests-base
   timeout: 2h15mins
-  tags:
-    - ${BUILD_HOST_ARCH}
-  stage: Test
-  image: "$PY_IMAGE"
+  variables:
+    TESTS_PATH: "test_sample.py test_bsp_demos/"
   rules:
     # We depend on bsp build, must reuse its rules
     - !reference [".mr-bsp-variant:rules", rules]
     - !reference [".common:rules", rules]
     - !reference [".frequency-jobs:rules", rules]
-  variables:
-    BUILD_DIR: "$CI_PROJECT_DIR/build_dir"
-    ARTIFACTORY_WEEKLY_PATH: "$FVP_SERVER_ARTIFACT_PATH/weekly/main-*"
-    FVP_BINARY_DIR: "$CI_PROJECT_DIR/fvp_binary"
-    PYTEST_JUNIT: "pytest-report.xml"
-    FVP_VERSION: 0.0_10205
-    FETCH_SCRIPTS: jf_setup.sh
-  before_script:
-    # Install dependencies
-    - !reference [".fetch_common_scripts", script]
-    - |
-      set -eu
-      apt-get update
-      apt-get install -y --no-install-recommends \
-        curl ca-certificates tar gzip less telnet procps jq file libatomic1 \
-        git
-      pip install --upgrade pip
-      git clone --branch "${REPOS_SW_REF_STACK_BRANCH:-main}" \
-        --single-branch "${REPOS_SW_REF_STACK_URL}" \
-        --depth 1 \
-        sw-ref-stack-repo
-      git -C sw-ref-stack-repo rev-parse HEAD
-      pip install -e sw-ref-stack-repo/test_automation
-      mkdir -p "$BUILD_DIR"
-      echo "BUILD_DIR resolved to: $BUILD_DIR"
-      mkdir -p "$FVP_BINARY_DIR"
-      echo "FVP_BINARY_DIR resolved to: $FVP_BINARY_DIR"
-    # Configure variables - normalize naming required
-    - |
-      NORMALIZED_ARCH="$(printf '%s' "$BUILD_HOST_ARCH" | tr '_' '-')"
-      NORMALIZED_VARIANT="$(printf '%s' "$RD_ASPEN_VARIANT" | \
-        awk '{print toupper(substr($0,1,1)) substr($0,2)}')"
-
-      # Suffix for arm builds
-      case "$BUILD_HOST_ARCH" in
-        arm64|aarch64) SUFFIX_ARCH="_armv8" ;;
-        *)             SUFFIX_ARCH="_x86"   ;;
-      esac
-
-    - !reference [".optionally_inject_existing_artifacts", before_script]
-    - .gitlab/scripts/jf_setup.sh
-    - |
-      jf rt dl ${BUILD_ARTIFACTS_PATH}/${BUILD_ARTIFACTS_FILENAME} --flat=true
-      tar -xvf ${BUILD_ARTIFACTS_FILENAME} -C "$BUILD_DIR"
-
-      # Find the path to images
-      IMAGE_ROOT=$(
-        find "$BUILD_DIR" \
-          -type f \
-          -name "rse-rom-image.img" \
-          -printf "%h" \
-          -quit
-      )
-      if [ ! -d "$IMAGE_ROOT" ]; then
-        echo "WARNING: $IMAGE_ROOT not found after extract."
-        echo "Listing BUILD_DIR for debugging:"
-        find "$BUILD_DIR" -maxdepth 3 -type d -print
-        exit 1
-      fi
-    # Fetch fvp version
-    - |
-      # Ignore non zero codes as we provide default value later
-      FVP_VERSION_RAW=$(
-        awk -F': *' \
-          '/^[[:space:]]*FVP_VERSION:/{gsub(/"/,"",$2); print $2; exit}' \
-          "$BUILD_DIR/build-info.yml" || true
-      )
-
-      if [ -n "${FVP_VERSION_RAW}" ]; then
-        FVP_VERSION="${FVP_VERSION_RAW%.*}_${FVP_VERSION_RAW##*.}"
-        echo "Using FVP_VERSION from build-info.yml: ${FVP_VERSION}"
-      else
-        echo "FVP_VERSION not found in build-info.yml."
-        echo "FVP_VERSION defaults now to: ${FVP_VERSION}"
-      fi
-      export FVP_VERSION
-    # Download FVP model
-    - |
-      FVP_TARBALL="FVP_Zena_CSS_${NORMALIZED_VARIANT}_${FVP_VERSION}_Linux"
-      FVP_TARBALL="${FVP_TARBALL}${SUFFIX_ARCH}.tar.gz"
-      echo "Downloading FVP model: $FVP_TEST_AUTOMATION_URL/$FVP_TARBALL"
-      curl -fSL -u "${ARTIFACTORY_USER}:${ARTIFACTORY_KEY}" \
-        "$FVP_TEST_AUTOMATION_URL/$FVP_TARBALL" \
-        -o "$FVP_BINARY_DIR/FVP_model.tgz"
-      tar -xvf "$FVP_BINARY_DIR/FVP_model.tgz" -C "$FVP_BINARY_DIR"
-      if FVP_BIN="$(find "$FVP_BINARY_DIR" -type f -name 'FVP_*' \
-        -perm -111 | head -n1)"; then
-        export PATH="$(dirname "$FVP_BIN"):$PATH"
-      else
-        FVP_BIN="${FVP_BINARY_DIR}/bin/FVP_Zena_CSS_${NORMALIZED_VARIANT}"
-        FVP_BIN="${FVP_BIN}_${FVP_VERSION}"
-        if [[ -x "$FVP_BIN" ]]; then
-          export PATH="$(dirname "$FVP_BIN"):$PATH"
-        else
-          echo "Error: No FVP binary found."
-          exit 1
-        fi
-      fi
-      export FVP_BIN
-      echo "FVP on PATH: $FVP_BIN"
-  script:
-    # Some tests need to be skipped in CI env
-    - |
-      SKIPPED_TESTS="not test_networking"
-      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        SKIPPED_TESTS="$SKIPPED_TESTS and not test_dsu_cluster"
-      fi
-    - export TESTS_DIR=$CI_PROJECT_DIR/sw-ref-stack-repo/test_automation/tests
-    - |
-      pytest -s \
-        $TESTS_DIR/test_sample.py \
-        $TESTS_DIR/test_bsp_demos/ \
-        -rA \
-        --durations=0 \
-        --debug-logs \
-        --junitxml="$PYTEST_JUNIT" \
-        --platform fvp_rd_aspen \
-        --build-dir "$IMAGE_ROOT" \
-        --fvp-binary "$FVP_BIN"
-  artifacts:
-    when: always
-    expire_in: 7 days
-    reports:
-      junit: "$PYTEST_JUNIT"
-    paths:
-      - "$PYTEST_JUNIT"
-      - "$CI_PROJECT_DIR/logs"
 
 test-automation-bsp-tests-x86-64-fvp-rd-aspen-cfg1:
   extends: .test-automation-bsp-tests-base
