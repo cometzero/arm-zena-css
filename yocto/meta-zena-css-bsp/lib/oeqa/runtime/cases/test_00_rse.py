@@ -60,6 +60,8 @@ class RseTest(OERuntimeTestCase):
     # Read the slot and sw_type from the boot logs
     @OETestDepends(['test_00_rse.RseTest.test_normal_boot'])
     def test_measured_boot(self):
+        self.target.transition('off')
+        self.target.transition('on')
         self.target.expect(self.rse_console,
                            r'MeasuredBoot: Extending measurement '
                            r'for sw_type: BL1_2',
