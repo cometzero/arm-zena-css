@@ -478,3 +478,9 @@ test-automation-bsp-tests-arm64-fvp-rd-aspen-cfg2:
     - job: "Bsp-Image-Build-base: [arm64, fvp-rd-aspen, cfg2]"
       artifacts: true
       optional: true
+
+stable-weekly-upload:
+  extends: .stable-weekly-upload
+  rules:
+    - !reference [".skip-build-jobs:rules", rules]
+    - !reference [".stable-weekly-upload", rules]
