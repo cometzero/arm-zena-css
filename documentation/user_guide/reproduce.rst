@@ -163,6 +163,9 @@ List of Demos
    * - Automated validation
      - Yes
      - Yes
+   * - Secure Firmware Update
+     - Yes
+     - Yes
 
 .. _rd_aspen_kas_build:
 

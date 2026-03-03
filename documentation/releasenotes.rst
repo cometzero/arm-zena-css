@@ -35,7 +35,7 @@ New features
 
     * Disabled Fault Management Unit interrupts in the RTL build.
       These interrupts are currently not enabled due to limitations in the RTL implementation.
-
+ * Introduced Secure Firmware Update using capsule-on-disk mechanism.
 
 Changed
 -------
