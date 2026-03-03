@@ -1,0 +1,72 @@
+From 23c65548d7b0aa624568b785468dd314fe68ba11 Mon Sep 17 00:00:00 2001
+From: Jordan Yates <jordan@embeint.com>
+Date: Thu, 17 Apr 2025 14:29:18 +1000
+Subject: [PATCH] net: lib: zperf: fix internal UDP header definition
+
+Fix the zperf UDP datagram header definition, as iperf introduced a
+backwards incompatible format change in version 2.0.10 (August 2017).
+```
+struct UDP_datagram {
+// used to reference the 4 byte ID number we place in UDP datagrams
+// Support 64 bit seqno on machines that support them
+    uint32_t id;
+    uint32_t tv_sec;
+    uint32_t tv_usec;
+    uint32_t id2;
+};
+```
+
+Update the header to the new format, with a Kconfig option to fall back
+to the previous header definition.
+
+The response decoding was testd with a nRF7002 client and
+`iperf-2.2.1-win64.exe` server, with the output statistics struct now
+containing the same information as reported on the PC server.
+
+Upstream-Status: Backport [main:5c8b7cdd8983468b057295cbebc005e6838432bd]
+Signed-off-by: Jordan Yates <jordan@embeint.com>
+---
+ subsys/net/lib/zperf/Kconfig          | 8 ++++++++
+ subsys/net/lib/zperf/zperf_internal.h | 5 ++++-
+ 2 files changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/subsys/net/lib/zperf/Kconfig b/subsys/net/lib/zperf/Kconfig
+index 44ef4815c3c..ea146b4ecdd 100644
+--- a/subsys/net/lib/zperf/Kconfig
++++ b/subsys/net/lib/zperf/Kconfig
+@@ -13,6 +13,14 @@ menuconfig NET_ZPERF
+ 
+ if NET_ZPERF
+ 
++config NET_ZPERF_LEGACY_HEADER_COMPAT
++	bool "Legacy iperf UDP header format"
++	help
++	  iperf 2.0.10 (2017) updated the UDP header format in a
++	  backwards incompatible manner that cannot be automatically
++	  detected. This option reverts the header format for use with
++	  iperf version 2.0.9 and earlier.
++
+ config ZPERF_WORK_Q_THREAD_PRIORITY
+ 	int "zperf work queue thread priority"
+ 	default NUM_PREEMPT_PRIORITIES
+diff --git a/subsys/net/lib/zperf/zperf_internal.h b/subsys/net/lib/zperf/zperf_internal.h
+index a798edd8537..b8489b57b87 100644
+--- a/subsys/net/lib/zperf/zperf_internal.h
++++ b/subsys/net/lib/zperf/zperf_internal.h
+@@ -54,9 +54,12 @@
+ #define ZPERF_VERSION "1.1"
+ 
+ struct zperf_udp_datagram {
+-	int32_t id;
++	uint32_t id;
+ 	uint32_t tv_sec;
+ 	uint32_t tv_usec;
++#ifndef CONFIG_NET_ZPERF_LEGACY_HEADER_COMPAT
++	uint32_t id2;
++#endif
+ } __packed;
+ 
+ BUILD_ASSERT(sizeof(struct zperf_udp_datagram) <= PACKET_SIZE_MAX, "Invalid PACKET_SIZE_MAX");
+-- 
+2.34.1
+
