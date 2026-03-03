@@ -1,0 +1,47 @@
+From 3b819db7b72c525fb29f93ac73d9d713f8d6ada8 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Sun, 1 Mar 2026 23:04:55 +0000
+Subject: [PATCH] fix(rdaspen): fix SI CL1 RemoteProc ranges property
+
+Simplify the si_remoteproc DT node by removing unused
+bus-style properties (ranges, #address-cells, #size-cells)
+that implied standard address translation semantics but
+were not used by the driver.
+
+The si_remoteproc node now acts purely as a logical
+container for SI channel child nodes.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ fdts/rdaspen.dts | 10 ++++------
+ 1 file changed, 4 insertions(+), 6 deletions(-)
+
+diff --git a/fdts/rdaspen.dts b/fdts/rdaspen.dts
+index a08878a51..e4d4bd820 100644
+--- a/fdts/rdaspen.dts
++++ b/fdts/rdaspen.dts
+@@ -290,16 +290,14 @@
+ 			interrupts = <GIC_SPI 121 IRQ_TYPE_LEVEL_HIGH>;
+ 		};
+ 
+-		si_remoteproc: si_remoteproc@100000 {
++		si_remoteproc: si_remoteproc {
+ 			status = "disabled";
+ 			compatible = "arm,si-rproc";
+-			ranges = <0x0 0x0 0x00100000 0x4000>;
+-			#address-cells = <1>;
+-			#size-cells = <1>;
+-			si_cl1: si-cl1@1 {
++			ranges;
++			si_cl1: si-cl1 {
+ 				status = "disabled";
+ 				compatible = "arm,si-channel";
+-				reg = <0x1 0x2000>;
++				ranges = <0x0 0x0 0x0 0x100000>;
+ 				memory-region = <&si_cl1_rproc_rsctbl>,
+ 						<&si_cl1_vdev0vring0>,
+ 						<&si_cl1_vdev0vring1>,
+-- 
+2.34.1
+
