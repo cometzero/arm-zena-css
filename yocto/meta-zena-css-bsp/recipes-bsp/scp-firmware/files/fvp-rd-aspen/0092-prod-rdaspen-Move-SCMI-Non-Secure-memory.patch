@@ -1,0 +1,31 @@
+From 3c6f335c3fed2f26c88ce82ef082f65f104db029 Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Tue, 3 Mar 2026 18:33:41 +0000
+Subject: [PATCH] prod/rdaspen: Move SCMI Non-Secure memory
+
+Move the SCMI Non-Secure memory from 0x104000 to 0x180000, this
+is the result of increasing the memory used for HIPC from 16KB
+to 512KB.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+index 59559d788..20cc4c6ec 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+@@ -226,7 +226,7 @@ static_assert(
+ #define SI0_AP_PERIPHERAL_SRAM_SHARED_SECURE_SIZE (8 * FWK_KIB)
+ 
+ /* Non-secure Shared memory offset between AP and SI0 for SCMI */
+-#define SI0_AP_PERIPHERAL_SRAM_SHARED_NONSECURE_OFFSET (0x104000UL)
++#define SI0_AP_PERIPHERAL_SRAM_SHARED_NONSECURE_OFFSET (0x180000UL)
+ 
+ /* Non secure shared memory between AP and SI0 */
+ #define SI0_AP_PERIPHERAL_SRAM_SHARED_NONSECURE_BASE \
+-- 
+2.34.1
+

@@ -90,6 +90,7 @@ SRC_URI:append = " \
     file://0057-fix-rdaspen-Clean-up-platform-definitions.patch \
     file://0058-fix-rdaspen-Adjust-logical-addresses-to-reflect-chan.patch \
     file://0059-fix-rdaspen-fix-SI-CL1-RemoteProc-ranges-property.patch \
+    file://0060-fix-rdaspen-Increase-the-size-of-HIPC-memory.patch \
 "
 # cSpell:enable
 

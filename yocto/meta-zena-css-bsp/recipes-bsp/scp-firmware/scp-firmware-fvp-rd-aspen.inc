@@ -107,6 +107,7 @@ SRC_URI:append = " \
     file://0089-prod-rdaspen-Use-Arm-RTL-memory-map.patch \
     file://0090-prod-rdaspen-Update-warm-reset-syndrome-on-AP-standa.patch \
     file://0091-prod-rdaspen-Add-PC-SI-CL1-MHUv3-interrupts-to-GIC-m.patch \
+    file://0092-prod-rdaspen-Move-SCMI-Non-Secure-memory.patch \
 "
 # cSpell:enable
 
