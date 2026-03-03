@@ -12,6 +12,7 @@ SRC_URI_ZEPHYR_EXTRA_PATCHES ?= "\
     file://zephyr/0002-soc-fvp_aemv8r-Support-CRC-patcher-for-image.patch;patchdir=zephyr \
     file://zephyr/0003-net-vlan-Avoid-printf-modifier-issue-with-size_t-var.patch;patchdir=zephyr \
     file://zephyr/0004-net-ethernet-Guard-against-NULL-main-interface.patch;patchdir=zephyr \
+    file://zephyr/0005-net-core-Do-IPv4-6-packet-checks-only-for-those-pack.patch;patchdir=zephyr \
     "
 # /* cSpell:enable */
 

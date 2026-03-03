@@ -1,0 +1,47 @@
+From 56b9780fcf6ddab3ac14beb832648890ec8b5cd2 Mon Sep 17 00:00:00 2001
+From: Jukka Rissanen <jukka.rissanen@nordicsemi.no>
+Date: Tue, 18 Mar 2025 16:46:28 +0200
+Subject: [PATCH] net: core: Do IPv4/6 packet checks only for those packet
+ types
+
+The check_ip() in net_core.c did not check that the packet
+Ethernet type is either IPv4 or IPv6. This meant that we for
+example checked TTL also for ARP packets which is pointless as
+those are not IPv4 packets.
+
+Fix this by checking the link layer protocol type of the packet
+to be either IPv4 or IPv6 before doing L3 checks.
+
+Upstream-Status: Backport [main:fc16c42bf77006213c156865037fc90157da12fa]
+Signed-off-by: Jukka Rissanen <jukka.rissanen@nordicsemi.no>
+---
+ subsys/net/ip/net_core.c | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/subsys/net/ip/net_core.c b/subsys/net/ip/net_core.c
+index 4c22e10f35a..6b2fe5f464a 100644
+--- a/subsys/net/ip/net_core.c
++++ b/subsys/net/ip/net_core.c
+@@ -215,7 +215,8 @@ static inline int check_ip(struct net_pkt *pkt)
+ 	family = net_pkt_family(pkt);
+ 	ret = 0;
+ 
+-	if (IS_ENABLED(CONFIG_NET_IPV6) && family == AF_INET6) {
++	if (IS_ENABLED(CONFIG_NET_IPV6) && family == AF_INET6 &&
++	    net_pkt_ll_proto_type(pkt) == NET_ETH_PTYPE_IPV6) {
+ 		/* Drop IPv6 packet if hop limit is 0 */
+ 		if (NET_IPV6_HDR(pkt)->hop_limit == 0) {
+ 			NET_DBG("DROP: IPv6 hop limit");
+@@ -288,7 +289,8 @@ static inline int check_ip(struct net_pkt *pkt)
+ 			goto drop;
+ 		}
+ 
+-	} else if (IS_ENABLED(CONFIG_NET_IPV4) && family == AF_INET) {
++	} else if (IS_ENABLED(CONFIG_NET_IPV4) && family == AF_INET &&
++		   net_pkt_ll_proto_type(pkt) == NET_ETH_PTYPE_IP) {
+ 		/* Drop IPv4 packet if ttl is 0 */
+ 		if (NET_IPV4_HDR(pkt)->ttl == 0) {
+ 			NET_DBG("DROP: IPv4 ttl");
+-- 
+2.34.1
+
