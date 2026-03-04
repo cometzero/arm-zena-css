@@ -1,0 +1,60 @@
+From 8a8d8e0b1e8df982d7366f1701f85113e33a2f94 Mon Sep 17 00:00:00 2001
+From: Suraj Kakade <suraj.hanumantkakade@amd.com>
+Date: Mon, 12 Jan 2026 16:48:21 +0530
+Subject: [PATCH] fix(psci): fix operand type inconsistency
+
+MISRA violation C2012-10.4:
+Both operands of an operator in which the usual arithmetic
+conversions are performed shall have the same essential type
+category.
+
+Upstream-Status: Backport [master:8a8d8e0b1e8df982d7366f1701f85113e33a2f94]
+
+Change-Id: I193b49035f3870f823370a70d5cc5aef87756467
+Signed-off-by: Suraj Kakade <suraj.hanumantkakade@amd.com>
+---
+ include/lib/psci/psci_lib.h | 2 +-
+ lib/psci/psci_system_off.c  | 6 +++---
+ 2 files changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/include/lib/psci/psci_lib.h b/include/lib/psci/psci_lib.h
+index 25b50a6b61..0d82cd75dc 100644
+--- a/include/lib/psci/psci_lib.h
++++ b/include/lib/psci/psci_lib.h
+@@ -69,7 +69,7 @@ typedef struct psci_lib_args {
+ 		&& ((_p)->h.type == PARAM_PSCI_LIB_ARGS)	\
+ 		&& ((_p)->h.version == VERSION_1)		\
+ 		&& ((_p)->h.size == sizeof(*(_p)))		\
+-		&& ((_p)->h.attr == 0)				\
++		&& ((_p)->h.attr == 0U)				\
+ 		&& ((_p)->mailbox_ep != NULL))
+ 
+ /******************************************************************************
+diff --git a/lib/psci/psci_system_off.c b/lib/psci/psci_system_off.c
+index 19f24765d0..256f72827a 100644
+--- a/lib/psci/psci_system_off.c
++++ b/lib/psci/psci_system_off.c
+@@ -66,6 +66,7 @@ void __dead2 psci_system_reset(void)
+ u_register_t psci_system_reset2(uint32_t reset_type, u_register_t cookie)
+ {
+ 	unsigned int is_vendor;
++	int ret;
+ 
+ 	psci_print_power_domain_map();
+ 
+@@ -96,10 +97,9 @@ u_register_t psci_system_reset2(uint32_t reset_type, u_register_t cookie)
+ 	gic_cpuif_disable(plat_my_core_pos());
+ #endif /* USE_GIC_DRIVER */
+ 
+-	u_register_t ret =
+-		(u_register_t) psci_plat_pm_ops->system_reset2((int) is_vendor, reset_type, cookie);
++	ret = psci_plat_pm_ops->system_reset2((int) is_vendor, reset_type, cookie);
+ 	if (ret != PSCI_E_SUCCESS)
+-		return ret;
++		return (u_register_t) ret;
+ 
+ 	psci_pwrdown_cpu_end_terminal();
+ }
+-- 
+GitLab
+

@@ -1,0 +1,139 @@
+From 1a81b34481afa299da2a6596f0402fc9e15f07f7 Mon Sep 17 00:00:00 2001
+From: Boyan Karatotev <boyan.karatotev@arm.com>
+Date: Tue, 3 Mar 2026 15:48:34 +0000
+Subject: [PATCH] fix(psci): have generic code call psci_pwrdown_cpu_start() on
+ system off/reset
+
+This is a generic PSCI operation and should not be called in platform
+code. Mainly, it is needed for the ordering of the GIC driver - the
+platform hook is likely to raise SGIs to other cores so turning the GIC
+off must happen after. But turning the GIC off is a non-trivial
+operation with many data accesses so it must be called before the D
+cache is turned off (from psci_pwrdown_cpu_start());
+
+Upstream-Status: Backport [integration:a21d2edc787799c45aa8c7154edb321811dd9ba0]
+
+Change-Id: Ia7fdc3a93956edfd1b374597866998b743fbaa32
+Signed-off-by: Boyan Karatotev <boyan.karatotev@arm.com>
+---
+ drivers/arm/css/scp/css_pm_scmi.c | 12 +--------
+ lib/psci/psci_system_off.c        | 42 +++++++++++++++++++------------
+ 2 files changed, 27 insertions(+), 27 deletions(-)
+
+diff --git a/drivers/arm/css/scp/css_pm_scmi.c b/drivers/arm/css/scp/css_pm_scmi.c
+index e33d930eb..50011403b 100644
+--- a/drivers/arm/css/scp/css_pm_scmi.c
++++ b/drivers/arm/css/scp/css_pm_scmi.c
+@@ -1,5 +1,5 @@
+ /*
+- * Copyright (c) 2017-2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2017-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -337,13 +337,6 @@ void css_scp_system_off(int state)
+ 		ERROR("Failed to powerdown secondary core(s)\n");
+ 	}
+ 
+-	/*
+-	 * Disable GIC CPU interface to prevent pending interrupt from waking
+-	 * up the AP from WFI.
+-	 */
+-	gic_cpuif_disable(core_pos);
+-	gic_pcpu_off(core_pos);
+-
+ 	/*
+ 	 * Issue SCMI command.
+ 	 */
+@@ -355,9 +348,6 @@ void css_scp_system_off(int state)
+ 			state, ret);
+ 		panic();
+ 	}
+-
+-	/* Powerdown of primary core */
+-	psci_pwrdown_cpu_start(PLAT_MAX_PWR_LVL);
+ }
+ 
+ /*
+diff --git a/lib/psci/psci_system_off.c b/lib/psci/psci_system_off.c
+index bf99f1583..9bce57eed 100644
+--- a/lib/psci/psci_system_off.c
++++ b/lib/psci/psci_system_off.c
+@@ -1,5 +1,5 @@
+ /*
+- * Copyright (c) 2014-2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2014-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -28,14 +28,20 @@ void __dead2 psci_system_off(void)
+ 
+ 	console_flush();
+ 
+-#if USE_GIC_DRIVER
+-	/* turn the GIC off before we hand off to the platform */
+-	gic_cpuif_disable(plat_my_core_pos());
+-#endif /* USE_GIC_DRIVER */
+-
+ 	/* Call the platform specific hook */
+ 	psci_plat_pm_ops->system_off();
+ 
++	/*
++	 * Turn the GIC off after the platform has had powered other cores off
++	 * but before caching has been disabled.
++	 */
++#if USE_GIC_DRIVER
++	unsigned int core_pos = plat_my_core_pos();
++	gic_cpuif_disable(core_pos);
++	gic_pcpu_off(core_pos);
++#endif /* USE_GIC_DRIVER */
++
++	psci_pwrdown_cpu_start((unsigned int)PLAT_MAX_PWR_LVL);
+ 	psci_pwrdown_cpu_end_terminal();
+ }
+ 
+@@ -52,14 +58,16 @@ void __dead2 psci_system_reset(void)
+ 
+ 	console_flush();
+ 
+-#if USE_GIC_DRIVER
+-	/* turn the GIC off before we hand off to the platform */
+-	gic_cpuif_disable(plat_my_core_pos());
+-#endif /* USE_GIC_DRIVER */
+-
+ 	/* Call the platform specific hook */
+ 	psci_plat_pm_ops->system_reset();
+ 
++#if USE_GIC_DRIVER
++	unsigned int core_pos = plat_my_core_pos();
++	gic_cpuif_disable(core_pos);
++	gic_pcpu_off(core_pos);
++#endif /* USE_GIC_DRIVER */
++
++	psci_pwrdown_cpu_start((unsigned int)PLAT_MAX_PWR_LVL);
+ 	psci_pwrdown_cpu_end_terminal();
+ }
+ 
+@@ -92,15 +100,17 @@ u_register_t psci_system_reset2(uint32_t reset_type, u_register_t cookie)
+ 	}
+ 	console_flush();
+ 
+-#if USE_GIC_DRIVER
+-	/* turn the GIC off before we hand off to the platform */
+-	gic_cpuif_disable(plat_my_core_pos());
+-#endif /* USE_GIC_DRIVER */
+-
+ 	ret = psci_plat_pm_ops->system_reset2((int) is_vendor, reset_type, cookie);
+ 	if (ret != PSCI_E_SUCCESS) {
+ 		return (u_register_t) ret;
+ 	}
+ 
++#if USE_GIC_DRIVER
++	unsigned int core_pos = plat_my_core_pos();
++	gic_cpuif_disable(core_pos);
++	gic_pcpu_off(core_pos);
++#endif /* USE_GIC_DRIVER */
++
++	psci_pwrdown_cpu_start((unsigned int)PLAT_MAX_PWR_LVL);
+ 	psci_pwrdown_cpu_end_terminal();
+ }

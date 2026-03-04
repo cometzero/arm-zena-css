@@ -94,6 +94,9 @@ SRC_URI:append = " \
     file://0061-style-tfa-checkpatch-cleanup.patch \
     file://0062-feat-rdaspen-split-DT-by-platform-and-gate-RTL-FPGA-UART-config.patch \
     file://0063-fix-rdaspen-remove-guardrail-mapping-DRAM-bank-2.patch \
+    file://0064-fix-operand-type-inconsistency.patch \
+    file://0065-fix-adding-missing-curly-braces.patch \
+    file://0066-fix-psci-system-off-ordering.patch \
 "
 # cSpell:enable
 

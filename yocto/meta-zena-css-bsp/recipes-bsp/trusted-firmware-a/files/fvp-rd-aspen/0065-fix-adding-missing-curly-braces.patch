@@ -1,0 +1,52 @@
+From 0dce7ad101236e25934bb62a13e8bd5f9d28559c Mon Sep 17 00:00:00 2001
+From: Suraj Kakade <suraj.hanumantkakade@amd.com>
+Date: Tue, 13 Jan 2026 09:32:04 +0530
+Subject: [PATCH] fix(psci): adding missing curly braces
+
+This corrects MISRA violation C2012-15.6:
+The body of an iteration-statement or a selection-statement
+shall be a compound-statement.
+Enclosed statement body within the curly braces.
+
+Upstream-Status: Backport [master:0dce7ad101236e25934bb62a13e8bd5f9d28559c]
+
+Change-Id: I8fe73e4f04cfe921f0dbfae5cab523460babce92
+Signed-off-by: Suraj Kakade <suraj.hanumantkakade@amd.com>
+---
+ lib/psci/psci_common.c     | 3 ++-
+ lib/psci/psci_system_off.c | 3 ++-
+ 2 files changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/lib/psci/psci_common.c b/lib/psci/psci_common.c
+index 85827d283b..6520c960d4 100644
+--- a/lib/psci/psci_common.c
++++ b/lib/psci/psci_common.c
+@@ -1312,8 +1312,9 @@ void __dead2 psci_pwrdown_cpu_end_terminal(void)
+ 	 * be denied. Hopefully this is transient, retrying a few times should
+ 	 * power down.
+ 	 */
+-	for (int i = 0; i < 32; i++)
++	for (int i = 0; i < 32; i++) {
+ 		wfi();
++	}
+ 
+ 	/* Wake up wasn't transient. System is probably in a bad state. */
+ 	ERROR("Could not power off CPU.\n");
+diff --git a/lib/psci/psci_system_off.c b/lib/psci/psci_system_off.c
+index 256f72827a..bf99f15832 100644
+--- a/lib/psci/psci_system_off.c
++++ b/lib/psci/psci_system_off.c
+@@ -98,8 +98,9 @@ u_register_t psci_system_reset2(uint32_t reset_type, u_register_t cookie)
+ #endif /* USE_GIC_DRIVER */
+ 
+ 	ret = psci_plat_pm_ops->system_reset2((int) is_vendor, reset_type, cookie);
+-	if (ret != PSCI_E_SUCCESS)
++	if (ret != PSCI_E_SUCCESS) {
+ 		return (u_register_t) ret;
++	}
+ 
+ 	psci_pwrdown_cpu_end_terminal();
+ }
+-- 
+GitLab
+
