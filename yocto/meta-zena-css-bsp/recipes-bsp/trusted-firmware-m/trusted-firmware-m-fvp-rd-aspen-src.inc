@@ -136,6 +136,7 @@ SRC_URI:append = " \
     file://0075-rse-Add-mbedtls-repo-patch-for-psa_unwrap_key.patch \
     file://0076-rse-Add-image-encryption-key-as-built-in-key.patch\
     file://0077-rse-Enable-image-decryption-for-runtime-image-reload.patch\
+    file://0078-rse-css-aspen-Erase-flash-before-writes-and-update-n.patch \
 "
 
 # cSpell:enable
