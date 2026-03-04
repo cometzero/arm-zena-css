@@ -1,0 +1,45 @@
+From b4946f17f78aac402de220f91577c4a849110e9e Mon Sep 17 00:00:00 2001
+From: Ziad Elhanafy <ziad.elhanafy@arm.com>
+Date: Wed, 4 Mar 2026 11:12:44 +0000
+Subject: [PATCH] net: zperf: count first UDP packet on session start
+
+When a UDP download session transitions from
+STATE_NULL/COMPLETED to STATE_ONGOING, the first data
+packet (id 1) was not accounted. The next packet (id 2)
+was then treated as a gap, producing a spurious “lost 1”
+in server statistics.
+
+Use an explicit __fallthrough into the ongoing state to
+account the first packet, matching the TCP receiver pattern
+and avoiding the false loss.
+
+Upstream-Status: Pending
+Signed-off-by: Ziad Elhanafy <ziad.elhanafy@arm.com>
+---
+ subsys/net/lib/zperf/zperf_udp_receiver.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/subsys/net/lib/zperf/zperf_udp_receiver.c b/subsys/net/lib/zperf/zperf_udp_receiver.c
+index c29fb022f25..38bd87b20fd 100644
+--- a/subsys/net/lib/zperf/zperf_udp_receiver.c
++++ b/subsys/net/lib/zperf/zperf_udp_receiver.c
+@@ -136,6 +136,7 @@ static void udp_received(int sock, const struct sockaddr *addr, uint8_t *data,
+ 						     &session->stat) < 0) {
+ 				NET_ERR("Failed to send the packet");
+ 			}
++			break;
+ 		} else {
+ 			zperf_reset_session_stats(session);
+ 			session->state = STATE_ONGOING;
+@@ -147,7 +148,7 @@ static void udp_received(int sock, const struct sockaddr *addr, uint8_t *data,
+ 					       udp_user_data);
+ 			}
+ 		}
+-		break;
++		__fallthrough;
+ 	case STATE_ONGOING:
+ 		if (id < 0) { /* Negative id means session end. */
+ 			struct zperf_results results = { 0 };
+-- 
+2.34.1
+
