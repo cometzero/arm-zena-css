@@ -335,6 +335,7 @@ TBB-Image-Test-base-x86-64-fvp-rd-aspen-cfg1:
       yocto/kas/zena-css-bsp.yml
       yocto/kas/arm-systemready-devicetree-acs.yml
       yocto/kas/repos.pinned.yml
+      ../kas-config/common/internal.yml
     ENABLE_ACS_ANALYSIS: "1"
     TEST_OVERALL_TIMEOUT: "${@ 24*60*60}"
   before_script:

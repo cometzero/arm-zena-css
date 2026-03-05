@@ -200,6 +200,7 @@ Bsp-Image-Build-systemready-devicetree-acs:
       yocto/kas/zena-css-bsp.yml
       yocto/kas/arm-systemready-devicetree-acs.yml
       yocto/kas/repos.pinned.yml
+      ../kas-config/common/internal.yml
     BUILD_UEFI_CAPSULE: "1"
   needs:
     - job: "Bsp-Image-Test-systemready-linux-distros-debian-\
