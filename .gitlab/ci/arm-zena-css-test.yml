@@ -415,6 +415,11 @@ Bsp-Image-Test-systemready-devicetree-acs-arm64-fvp-rd-aspen-cfg2:
   timeout: 2h15mins
   variables:
     TESTS_PATH: "test_sample.py test_bsp_demos/"
+  before_script:
+    # A test must have default timeout
+    - TEST_AUTOMATION_EXTRA_ARGS="--timeout=1200"
+    - export TEST_AUTOMATION_EXTRA_ARGS
+    - !reference [".test-automation-tests-base", before_script]
   rules:
     # We depend on bsp build, must reuse its rules
     - !reference [".mr-bsp-variant:rules", rules]
