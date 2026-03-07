@@ -125,6 +125,9 @@ EXTRA_OEMAKE:append = " \
     NR_OF_IMAGES_IN_FW_BANK=${NR_IMAGES_PER_FWU_BANK} \
     PSA_FWU_SUPPORT=1 \
     TFA_PLATFORM_VARIANT="${@oe.utils.conditional('RD_ASPEN_VARIANT', 'rtl', 1, 0, d)}" \
+    RD_ASPEN_VARIANT="${@oe.utils.conditional('RD_ASPEN_VARIANT', 'cfg1', 'cfg1', \
+                                              bb.utils.contains('RD_ASPEN_VARIANT', 'rtl',  'rtl', \
+                                              'cfg2', d), d)}" \
 "
 
 # If GENERATE_COT is set, then tf-a will try to use local poetry install
