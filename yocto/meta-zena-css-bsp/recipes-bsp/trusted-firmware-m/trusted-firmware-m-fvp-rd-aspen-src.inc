@@ -137,6 +137,7 @@ SRC_URI:append = " \
     file://0076-rse-Add-image-encryption-key-as-built-in-key.patch\
     file://0077-rse-Enable-image-decryption-for-runtime-image-reload.patch\
     file://0078-rse-css-aspen-Erase-flash-before-writes-and-update-n.patch \
+    file://0079-rse-Enable-image-validation-after-runtime-image-relo.patch \
 "
 
 # cSpell:enable
