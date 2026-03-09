@@ -1,4 +1,4 @@
-From 3b716ab84bb65ffa77c170d6a7e61315f42a3712 Mon Sep 17 00:00:00 2001
+From aa017d239045e58301f5c410975cdc2a1bff17e2 Mon Sep 17 00:00:00 2001
 From: Peter Hoyes <peter.hoyes@arm.com>
 Date: Thu, 29 Jan 2026 17:17:11 +0000
 Subject: [PATCH] feat(rdaspen): Extend DRAM to 32Gb
@@ -10,12 +10,12 @@ platform variant.
 Upstream-Status: Pending
 Signed-off-by: Peter Hoyes <peter.hoyes@arm.com>
 ---
- fdts/rdaspen.dts                                             | 5 ++++-
- .../automotive_rd/platform/rdaspen/include/platform_def.h    | 5 ++---
- 2 files changed, 6 insertions(+), 4 deletions(-)
+ fdts/rdaspen.dts                                           | 5 ++++-
+ .../automotive_rd/platform/rdaspen/include/platform_def.h  | 7 +++----
+ 2 files changed, 7 insertions(+), 5 deletions(-)
 
 diff --git a/fdts/rdaspen.dts b/fdts/rdaspen.dts
-index a4d8b9cec..3f8893365 100644
+index c13d65a31..2aa7b34c6 100644
 --- a/fdts/rdaspen.dts
 +++ b/fdts/rdaspen.dts
 @@ -63,11 +63,14 @@
@@ -35,9 +35,16 @@ index a4d8b9cec..3f8893365 100644
  		>;
  	};
 diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
-index dd2da3c9b..2346969a5 100644
+index dd2da3c9b..21a13d266 100644
 --- a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
 +++ b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+@@ -1,5 +1,5 @@
+ /*
+- * Copyright (c) 2025, Arm Limited. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
 @@ -107,13 +107,12 @@
  
  #undef ARM_DRAM2_BASE
@@ -55,5 +62,5 @@ index dd2da3c9b..2346969a5 100644
  
  /*
 -- 
-2.43.0
+2.34.1
 

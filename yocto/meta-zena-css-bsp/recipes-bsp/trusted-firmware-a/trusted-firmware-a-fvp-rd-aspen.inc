@@ -85,6 +85,7 @@ SRC_URI:append = " \
     file://0052-fix-rdaspen-Fix-interrupt-name-of-mbox-in-device-tree.patch \
     file://0053-feat-rdaspen-Extend-DRAM-to-32Gb.patch \
     file://0054-fix-pfdi-force-error-handling-multiple-cpu.patch \
+    file://0055-fix-rdaspen-unify-rd-aspen-variant-build-options.patch \
 "
 # cSpell:enable
 
@@ -124,7 +125,6 @@ EXTRA_OEMAKE:append = " \
     NR_OF_FW_BANKS=2 \
     NR_OF_IMAGES_IN_FW_BANK=${NR_IMAGES_PER_FWU_BANK} \
     PSA_FWU_SUPPORT=1 \
-    TFA_PLATFORM_VARIANT="${@oe.utils.conditional('RD_ASPEN_VARIANT', 'rtl', 1, 0, d)}" \
     RD_ASPEN_VARIANT="${@oe.utils.conditional('RD_ASPEN_VARIANT', 'cfg1', 'cfg1', \
                                               bb.utils.contains('RD_ASPEN_VARIANT', 'rtl',  'rtl', \
                                               'cfg2', d), d)}" \

@@ -1,4 +1,4 @@
-From 59c2681089eeea60ef65471f66c9ef3e1f7e5057 Mon Sep 17 00:00:00 2001
+From fde96844edf84e4635ee3b6cec289730d047ee56 Mon Sep 17 00:00:00 2001
 From: Divin Raj <divin.raj@arm.com>
 Date: Mon, 19 Jan 2026 10:13:54 +0000
 Subject: [PATCH] fix(pfdi): Fix PFDI force error handling for multiple CPUs
@@ -12,7 +12,7 @@ correct behavior when handling force error scenarios across
 multiple CPUs.
 
 Building TF-A with PFDI enabled triggers printf-style format
-warnings. Update the afected format specifiers to match argument
+warnings. Update the affected format specifiers to match argument
 types and remove warning
 
 Upstream-Status: Pending
@@ -24,7 +24,7 @@ Signed-off-by: Victor Oloniyo <victor.oloniyo@arm.com>
  2 files changed, 69 insertions(+), 25 deletions(-)
 
 diff --git a/drivers/arm/pfdi/pfdi_mod.c b/drivers/arm/pfdi/pfdi_mod.c
-index 27002beed..b83302f53 100644
+index 27002beed..323913cc7 100644
 --- a/drivers/arm/pfdi/pfdi_mod.c
 +++ b/drivers/arm/pfdi/pfdi_mod.c
 @@ -1,10 +1,11 @@
@@ -124,7 +124,7 @@ index 27002beed..b83302f53 100644
  	ret = check_force_error(PFDI_PE_TEST_RUN);
 -	if (ret != RESERVED_ERROR_ID)
 +	if (ret != RESERVED_ERROR_ID) {
-+		if (ret == PFDI_FAULT_FOUND && ft_id != NULL)
++		if (ret == PFDI_FAULT_FOUND)
 +			*ft_id = 0;
 +
  		goto exit;
@@ -207,5 +207,5 @@ index bc77ec88a..f5ad54747 100644
  		uint64_t version = 0;
  		if ((x1 != 0ULL) || (x2 != 0ULL) || (x3 != 0ULL) || (x4 != 0ULL)) {
 -- 
-2.43.0
+2.34.1
 
