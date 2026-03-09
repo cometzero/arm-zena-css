@@ -86,6 +86,7 @@ SRC_URI:append = " \
     file://0053-feat-rdaspen-Extend-DRAM-to-32Gb.patch \
     file://0054-fix-pfdi-force-error-handling-multiple-cpu.patch \
     file://0055-fix-rdaspen-unify-rd-aspen-variant-build-options.patch \
+    file://0056-feat-rdaspen-Add-reset-syndrome-value-check-to-bypas.patch \
 "
 # cSpell:enable
 

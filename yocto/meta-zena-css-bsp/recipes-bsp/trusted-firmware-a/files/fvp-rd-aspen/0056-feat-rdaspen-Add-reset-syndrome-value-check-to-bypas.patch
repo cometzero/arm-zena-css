@@ -1,0 +1,190 @@
+From 7e217c4ac221213229f30481ddc01cac4f3df94d Mon Sep 17 00:00:00 2001
+From: Athul P Satheesan <athul.ps@arm.com>
+Date: Mon, 9 Mar 2026 12:44:25 +0530
+Subject: [PATCH] feat(rdaspen): Add reset syndrome value check to bypass
+ measured boot
+
+Read SDS reset syndrome in BL2 and skip measured boot when
+SYS_RESET_REQ warm-reset bit is set. keep lock_measurement enabled
+for all measured-boot metadata entries.
+
+Upstream-Status: Pending
+Signed-off-by: Athul P Satheesan <athul.ps@arm.com>
+---
+ .../platform/rdaspen/platform.mk              |  1 +
+ .../platform/rdaspen/rdaspen_measured_boot.c  | 59 +++++++++++++++++--
+ .../platform/rdaspen/rdaspen_plat.c           | 11 ++++
+ 3 files changed, 66 insertions(+), 5 deletions(-)
+
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+index c4e4984a4..6d18705ec 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+@@ -166,6 +166,7 @@ ifeq (${MEASURED_BOOT},1)
+ 	ENABLE_RSE_COMMS_BL2	:= 1
+ 	BL2_SOURCES		+= ${MEASURED_BOOT_SOURCES}
+ 	PLAT_BL_COMMON_SOURCES	+= ${RDASPEN_BASE}/rdaspen_measured_boot.c
++	BL2_SOURCES		+= drivers/arm/css/sds/sds.c
+ endif
+ 
+ ifeq ($(ENABLE_RSE_COMMS_BL2),1)
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_measured_boot.c b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_measured_boot.c
+index e2c683a88..0fde05197 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_measured_boot.c
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_measured_boot.c
+@@ -4,6 +4,8 @@
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+ 
++#include <common/debug.h>
++#include <drivers/arm/css/sds.h>
+ #include <drivers/measured_boot/metadata.h>
+ #include <drivers/measured_boot/rse/rse_measured_boot.h>
+ #include <plat/arm/common/plat_arm.h>
+@@ -12,6 +14,12 @@
+ 
+ #include "rdaspen_rse_comms.h"
+ 
++#ifndef SDS_SCP_AP_REGION_ID
++#define SDS_SCP_AP_REGION_ID U(0)
++#endif
++
++static bool rdaspen_skip_mboot;
++
+ /*
+  * Platform specific table with image IDs and metadata. Intentionally not a
+  * const struct, some members might set by bootloaders during trusted boot.
+@@ -22,7 +30,7 @@ struct rse_mboot_metadata rdaspen_rse_mboot_metadata[] = {
+ 		.slot = U(8),
+ 		.signer_id_size = SIGNER_ID_MIN_SIZE,
+ 		.sw_type = MBOOT_FW_CONFIG_STRING,
+-		.lock_measurement = false,
++		.lock_measurement = true,
+ 		.pk_oid = ZERO_OID
+ 	},
+ 	{
+@@ -30,7 +38,7 @@ struct rse_mboot_metadata rdaspen_rse_mboot_metadata[] = {
+ 		.slot = U(9),
+ 		.signer_id_size = SIGNER_ID_MIN_SIZE,
+ 		.sw_type = MBOOT_HW_CONFIG_STRING,
+-		.lock_measurement = false,
++		.lock_measurement = true,
+ 		.pk_oid = HW_CONFIG_KEY_OID
+ 	},
+ 	{
+@@ -38,7 +46,7 @@ struct rse_mboot_metadata rdaspen_rse_mboot_metadata[] = {
+ 		.slot = U(10),
+ 		.signer_id_size = SIGNER_ID_MIN_SIZE,
+ 		.sw_type = MBOOT_BL31_IMAGE_STRING,
+-		.lock_measurement = false,
++		.lock_measurement = true,
+ 		.pk_oid = BL31_IMAGE_KEY_OID
+ 	},
+ 	{
+@@ -46,7 +54,7 @@ struct rse_mboot_metadata rdaspen_rse_mboot_metadata[] = {
+ 		.slot = U(11),
+ 		.signer_id_size = SIGNER_ID_MIN_SIZE,
+ 		.sw_type = MBOOT_BL32_IMAGE_STRING,
+-		.lock_measurement = false,
++		.lock_measurement = true,
+ 		.pk_oid = BL32_IMAGE_KEY_OID
+ 	},
+ 	{
+@@ -54,7 +62,7 @@ struct rse_mboot_metadata rdaspen_rse_mboot_metadata[] = {
+ 		.slot = U(12),
+ 		.signer_id_size = SIGNER_ID_MIN_SIZE,
+ 		.sw_type = MBOOT_BL33_IMAGE_STRING,
+-		.lock_measurement = false,
++		.lock_measurement = true,
+ 		.pk_oid = BL33_IMAGE_KEY_OID
+ 	},
+ 	{
+@@ -62,11 +70,47 @@ struct rse_mboot_metadata rdaspen_rse_mboot_metadata[] = {
+ 	}
+ };
+ 
++static bool rdaspen_is_measured_boot_skippable(void)
++{
++	int ret;
++	uint32_t reset_syndrome = 0;
++
++	ret = sds_init(SDS_SCP_AP_REGION_ID);
++	if (ret != SDS_OK) {
++		WARN("SDS init failed (%d), continuing measured boot\n", ret);
++		return false;
++	}
++
++	ret = sds_struct_read(SDS_SCP_AP_REGION_ID,
++			      SDS_RESET_SYNDROME_STRUCT_ID,
++			      SDS_RESET_SYNDROME_OFFSET,
++			      &reset_syndrome,
++			      SDS_RESET_SYNDROME_SIZE,
++			      SDS_ACCESS_MODE_NON_CACHED);
++	if (ret != SDS_OK) {
++		WARN("SDS reset syndrome read failed (%d), continuing measured boot\n",
++		     ret);
++		return false;
++	}
++
++	INFO("SDS reset syndrome = 0x%x\n", reset_syndrome);
++
++	if ((reset_syndrome & SDS_RESET_SYNDROME_SYS_RESET_REQ_BIT) != 0U) {
++		INFO("Warm reset syndrome detected, measured boot will be skipped\n");
++		return true;
++	}
++
++	return false;
++}
++
+ void bl2_plat_mboot_init(void)
+ {
+ 	/* Initialize the communication channel between AP and RSE */
+ 	(void)plat_rse_comms_init();
+ 
++	/* Evaluate skip condition according to reset syndrome value */
++	rdaspen_skip_mboot = rdaspen_is_measured_boot_skippable();
++
+ 	rse_measured_boot_init(rdaspen_rse_mboot_metadata);
+ }
+ 
+@@ -79,6 +123,11 @@ int plat_mboot_measure_image(unsigned int image_id, image_info_t *image_data)
+ {
+ 	int err;
+ 
++	/* Skipping image measurement in case of warm reset */
++	if (rdaspen_skip_mboot) {
++		return 0;
++	}
++
+ 	/* Calculate image hash and record data in RSE */
+ 	err = rse_mboot_measure_and_record(rdaspen_rse_mboot_metadata,
+ 					   image_data->image_base,
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_plat.c b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_plat.c
+index 9be6fb738..b0814959b 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_plat.c
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_plat.c
+@@ -5,6 +5,7 @@
+  */
+ 
+ #include <common/debug.h>
++#include <drivers/arm/css/sds.h>
+ #include <drivers/arm/sbsa.h>
+ #include <lib/fconf/fconf.h>
+ #include <lib/fconf/fconf_dyn_cfg_getter.h>
+@@ -69,3 +70,13 @@ int plat_get_mbedtls_heap(void **heap_addr, size_t *heap_size)
+ 
+ 	return arm_get_mbedtls_heap(heap_addr, heap_size);
+ }
++
++static sds_region_desc_t rdaspen_sds_regions[] = {
++	{ .base = PLAT_ARM_SDS_MEM_BASE },
++};
++
++sds_region_desc_t* plat_sds_get_regions(unsigned int *region_count)
++{
++	*region_count = ARRAY_SIZE(rdaspen_sds_regions);
++	return rdaspen_sds_regions;
++}
+-- 
+2.34.1
+
