@@ -105,6 +105,7 @@ SRC_URI:append = " \
     file://0087-tools-Disable-ArmClang-builds.patch \
     file://0088-mod-cmn_cyprus-Introduce-hash-address-mask-configura.patch \
     file://0089-prod-rdaspen-Use-Arm-RTL-memory-map.patch \
+    file://0090-prod-rdaspen-Update-warm-reset-syndrome-on-AP-standa.patch \
 "
 # cSpell:enable
 

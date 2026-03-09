@@ -1,0 +1,649 @@
+From e032dc97d64a5a872667bbb90b5b724b44bfeb32 Mon Sep 17 00:00:00 2001
+From: Athul P Satheesan <athul.ps@arm.com>
+Date: Mon, 9 Mar 2026 12:33:37 +0530
+Subject: [PATCH] prod/rdaspen: Update warm reset syndrome on AP standalone
+ reset
+
+Add changes to update the warm reset syndrome in SDS during AP
+standalone reset.
+
+Upstream-Status: Pending
+Signed-off-by: Athul P Satheesan <athul.ps@arm.com>
+---
+ .../module/si0_platform/CMakeLists.txt        |   4 +-
+ .../si0_platform/src/mod_si0_platform.c       |  52 ++++
+ .../module/si0_platform/test/fwk_module_idx.h |   6 +-
+ .../module/si0_platform/test/mod_sds.h        | 265 ++++++++++++++++++
+ .../test/mod_si0_platform_unit_test.c         | 107 ++++++-
+ .../module/si0_platform/test/si0_cfgd_sds.h   |  63 +++++
+ 6 files changed, 493 insertions(+), 4 deletions(-)
+ create mode 100644 product/automotive-rd/rdaspen/module/si0_platform/test/mod_sds.h
+ create mode 100644 product/automotive-rd/rdaspen/module/si0_platform/test/si0_cfgd_sds.h
+
+diff --git a/product/automotive-rd/rdaspen/module/si0_platform/CMakeLists.txt b/product/automotive-rd/rdaspen/module/si0_platform/CMakeLists.txt
+index 7e7838fb1..de4181304 100644
+--- a/product/automotive-rd/rdaspen/module/si0_platform/CMakeLists.txt
++++ b/product/automotive-rd/rdaspen/module/si0_platform/CMakeLists.txt
+@@ -1,6 +1,6 @@
+ #
+ # Arm SCP/MCP Software
+-# Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++# Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+ #
+ # SPDX-License-Identifier: BSD-3-Clause
+ #
+@@ -18,4 +18,4 @@ target_sources(
+ target_link_libraries(
+     ${SCP_MODULE_TARGET}
+     PRIVATE module-transport module-timer module-power-domain
+-    module-scmi module-system-power module-ppu-v1)
++    module-scmi module-system-power module-ppu-v1 module-sds)
+diff --git a/product/automotive-rd/rdaspen/module/si0_platform/src/mod_si0_platform.c b/product/automotive-rd/rdaspen/module/si0_platform/src/mod_si0_platform.c
+index 638684cc3..59936f7d5 100644
+--- a/product/automotive-rd/rdaspen/module/si0_platform/src/mod_si0_platform.c
++++ b/product/automotive-rd/rdaspen/module/si0_platform/src/mod_si0_platform.c
+@@ -12,10 +12,12 @@
+ #include "platform_core.h"
+ #include "si0_cfgd_power_domain.h"
+ #include "si0_cfgd_scmi.h"
++#include "si0_cfgd_sds.h"
+ 
+ #include <mod_power_domain.h>
+ #include <mod_ppu_v1.h>
+ #include <mod_scmi.h>
++#include <mod_sds.h>
+ #include <mod_si0_platform.h>
+ #include <mod_transport.h>
+ 
+@@ -38,6 +40,12 @@ static fwk_id_t pd_transition_notification_id = FWK_ID_NOTIFICATION_INIT(
+     MOD_PD_NOTIFICATION_IDX_POWER_STATE_TRANSITION);
+ #endif /* BUILD_HAS_NOTIFICATION */
+ 
++#define SI0_WARM_RESET_SYNDROME_VALUE (0x8U)
++
++static const fwk_id_t sds_reset_syndrome_id = FWK_ID_ELEMENT_INIT(
++    FWK_MODULE_IDX_SDS,
++    SI0_CFGD_MOD_SDS_EIDX_RESET_SYNDROME);
++
+ /* Module context */
+ struct si0_platform_ctx {
+     /* Pointer to the Interrupt Service Routine API of the PPU_V1 module */
+@@ -46,6 +54,9 @@ struct si0_platform_ctx {
+     /* Power domain module restricted API pointer */
+     struct mod_pd_restricted_api *mod_pd_restricted_api;
+ 
++    /* SDS API pointer */
++    const struct mod_sds_api *sds_api;
++
+     /* Config containig data required for platform initialization */
+     const struct mod_si0_platform_config *config;
+ 
+@@ -125,6 +136,30 @@ static int si0_platform_mod_init(
+     return FWK_SUCCESS;
+ }
+ 
++static int update_sds_reset_syndrome(uint32_t reset_syndrome)
++{
++    int status;
++    const struct mod_sds_structure_desc *sds_structure_desc =
++        fwk_module_get_data(sds_reset_syndrome_id);
++
++    if (sds_structure_desc == NULL) {
++        return FWK_E_DATA;
++    }
++
++    status = si0_platform_ctx.sds_api->struct_write(
++        sds_structure_desc->id, 0, &reset_syndrome, sizeof(reset_syndrome));
++    if (status != FWK_SUCCESS) {
++        FWK_LOG_ERR(
++            "[SI0 PLATFORM] SDS reset syndrome write failed, status=%d",
++            status);
++        return status;
++    }
++
++    FWK_LOG_INFO("[SI0 PLATFORM] SDS reset syndrome updated successfully");
++
++    return FWK_SUCCESS;
++}
++
+ static int si0_platform_bind(fwk_id_t id, unsigned int round)
+ {
+     int status;
+@@ -160,6 +195,14 @@ static int si0_platform_bind(fwk_id_t id, unsigned int round)
+         return status;
+     }
+ 
++    status = fwk_module_bind(
++        FWK_ID_MODULE(FWK_MODULE_IDX_SDS),
++        FWK_ID_API(FWK_MODULE_IDX_SDS, 0),
++        &si0_platform_ctx.sds_api);
++    if (status != FWK_SUCCESS) {
++        return status;
++    }
++
+     return status;
+ }
+ 
+@@ -459,6 +502,15 @@ static int si0_platform_process_event(
+ 
+             reset_scmi_mailboxes();
+ 
++            status = update_sds_reset_syndrome(SI0_WARM_RESET_SYNDROME_VALUE);
++            if (status != FWK_SUCCESS) {
++                FWK_LOG_ERR(
++                    "[SI0 PLATFORM] Failed to update SDS reset syndrome, "
++                    "returned %d",
++                    status);
++                return status;
++            }
++
+             /*
+              * All the CPU power domain are powered off. Start the process to
+              * power on the first application core to complete the AP reboot
+diff --git a/product/automotive-rd/rdaspen/module/si0_platform/test/fwk_module_idx.h b/product/automotive-rd/rdaspen/module/si0_platform/test/fwk_module_idx.h
+index 7fdb81c56..ac9d1f6bf 100644
+--- a/product/automotive-rd/rdaspen/module/si0_platform/test/fwk_module_idx.h
++++ b/product/automotive-rd/rdaspen/module/si0_platform/test/fwk_module_idx.h
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -10,6 +10,7 @@
+ 
+ enum fwk_module_idx {
+     FWK_MODULE_IDX_SI0_PLATFORM,
++    FWK_MODULE_IDX_SDS,
+     FWK_MODULE_IDX_TRANSPORT,
+     FWK_MODULE_IDX_TIMER,
+     FWK_MODULE_IDX_PPU_V1,
+@@ -21,6 +22,9 @@ enum fwk_module_idx {
+ static const fwk_id_t fwk_module_id_si0_platform =
+     FWK_ID_MODULE_INIT(FWK_MODULE_IDX_SI0_PLATFORM);
+ 
++static const fwk_id_t fwk_module_id_sds =
++    FWK_ID_MODULE_INIT(FWK_MODULE_IDX_SDS);
++
+ static const fwk_id_t fwk_module_id_transport =
+     FWK_ID_MODULE_INIT(FWK_MODULE_IDX_TRANSPORT);
+ 
+diff --git a/product/automotive-rd/rdaspen/module/si0_platform/test/mod_sds.h b/product/automotive-rd/rdaspen/module/si0_platform/test/mod_sds.h
+new file mode 100644
+index 000000000..da0fa4e4e
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/si0_platform/test/mod_sds.h
+@@ -0,0 +1,265 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2026, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++#ifndef MOD_SDS_H
++#define MOD_SDS_H
++
++#include <fwk_element.h>
++#include <fwk_id.h>
++#include <fwk_module_idx.h>
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++/*!
++ * \addtogroup GroupModules Modules
++ * \{
++ */
++
++/*!
++ * \defgroup GroupSDS Shared Data Storage
++ *
++ * \details Provides a framework for the structured storage of data that is
++ *      shared between the SCP Firmware and application processor firmware.
++ *
++ * \{
++ */
++
++/*
++ * Bit positions for the fields that make up a structure's unique,
++ * 32-bit identifier. This value consists of the 16-bit ID, an 8-bit major
++ * version number and an 8-bit minor version number.
++ */
++
++/*! Position of the identifier field. */
++#define MOD_SDS_ID_IDENTIFIER_POS 0
++/*! Position of the minor version field. */
++#define MOD_SDS_ID_VERSION_MINOR_POS 16
++/*! Position of the major version field. */
++#define MOD_SDS_ID_VERSION_MAJOR_POS 24
++
++/*
++ * Masks for the structure identifier fields.
++ */
++
++/*! Mask for the identifier field. */
++#define MOD_SDS_ID_IDENTIFIER_MASK 0x0000FFFF
++/*! Mask for the minor version field. */
++#define MOD_SDS_ID_VERSION_MINOR_MASK 0x00FF0000
++/*! Mask for the major version field. */
++#define MOD_SDS_ID_VERSION_MAJOR_MASK 0xFF000000
++
++/*!
++ * \brief Element descriptor that describes an SDS region that will be
++ *      automatically created during module initialization.
++ */
++struct mod_sds_region_desc {
++    /*!
++     * \brief Base address of the SDS region.
++     */
++    void *base;
++
++    /*!
++     * \brief Size in bytes of the SDS Memory Region.
++     *
++     * \note If the SDS module is initialized and a region already exists then
++     *       the region will be resized to match the size given here. The
++     *       existing region may be increased or shrunk, as required. In the
++     *       latter case the new size must be sufficient to hold the existing
++     *       contents and if it is not then the initialization process will
++     *       fail.
++     */
++    size_t size;
++};
++
++/*!
++ * \brief Element descriptor that describes an SDS structure that will be
++ *      automatically created during element initialization.
++ */
++struct mod_sds_structure_desc {
++    /*! Identifier of the structure to be created. */
++    uint32_t id;
++
++    /*! Identifier of the SDS region containing the structure. */
++    uint32_t region_id;
++
++    /*! Size, in bytes, of the structure. */
++    size_t size;
++
++    /*!
++     *  Payload of the structure. If not equal to NULL, as part of the
++     *  initialization of the module's elements, the payload of the structure
++     *  identified by 'id' is initalized/updated to the value pointed to by
++     *  'payload'.
++     */
++    const void *payload;
++
++    /*! Set the valid flag in the structure if true. */
++    bool finalize;
++};
++
++/*!
++ * \brief Platform notification source and notification id
++ *
++ * \details On platforms that require platform configuration (in addition to
++ *      the clock configuration) to access the SDS memory regions, the platform
++ *      notification can be subscribed. This is optional for a platform and if
++ *      provided as module configuration data, the SDS memory region will be
++ *      accessed only after this notification is processed.
++ */
++struct mod_sds_platform_notification {
++    /*! Identifier of the notification id */
++    const fwk_id_t notification_id;
++
++    /*! Identifier of the module sending the notification */
++    const fwk_id_t source_id;
++};
++
++/*!
++ * \brief Module configuration.
++ */
++struct mod_sds_config {
++    /*!
++     * Descriptors of all the SDS regions the module will use.
++     */
++    const struct mod_sds_region_desc *regions;
++
++    /*!
++     * Number of SDS regions managed by the module.
++     */
++    unsigned int region_count;
++
++    /*! Identifier of the clock that this module depends on */
++    fwk_optional_id_t clock_id;
++
++    /*!
++     * Platform notification source and notification id (optional)
++     */
++    struct mod_sds_platform_notification platform_notification;
++};
++
++/*!
++ * \brief SDS notification indices.
++ */
++enum mod_sds_notification_idx {
++    /*! The SDS region has been initialized */
++    MOD_SDS_NOTIFICATION_IDX_INITIALIZED,
++
++    /*! Number of defined notifications */
++    MOD_SDS_NOTIFICATION_IDX_COUNT
++};
++
++/*!
++ * \brief Identifier for the ::MOD_SDS_NOTIFICATION_IDX_INITIALIZED
++ *     notification.
++ */
++static const fwk_id_t mod_sds_notification_id_initialized =
++    FWK_ID_NOTIFICATION_INIT(
++        FWK_MODULE_IDX_SDS,
++        MOD_SDS_NOTIFICATION_IDX_INITIALIZED);
++
++/*!
++ * \brief Module interface.
++ */
++struct mod_sds_api {
++    /*!
++     * \brief Write data within a Shared Data Structure.
++     *
++     * \details Write data to a given offset within a Shared Data Structure. The
++     *      SDS module ensures that the data being written is properly
++     *      contained within the structure but it is the caller's responsibility
++     *      to ensure that the correct field or fields are being updated.
++     *
++     * \note A single write may update a portion of a field, a complete
++     *      field, or multiple fields, depending on the definition of the
++     *      structure and the size of the data being written.
++     *
++     * \param structure_id The identifier of the Shared Data Structure into
++     *      which data will be written.
++     *
++     * \param offset The offset, in bytes, of the field within the Shared Data
++     *      Structure.
++     *
++     * \param data Pointer to the data that will be written into the Shared Data
++     *      Structure's field.
++     *
++     * \param size Size, in bytes, of the data to be written.
++     *
++     * \retval ::FWK_SUCCESS Data was successfully written to the structure.
++     * \retval ::FWK_E_PARAM An invalid parameter was encountered:
++     *      - The `data` parameter was a null pointer value.
++     *      - An invalid structure identifier was provided.
++     * \retval ::FWK_E_RANGE The field extends outside of the structure bounds.
++     */
++    int (*struct_write)(
++        uint32_t structure_id,
++        unsigned int offset,
++        const void *data,
++        size_t size);
++
++    /*!
++     * \brief Read data from within a Shared Data Structure.
++     *
++     * \details Read data from a given offset within a Shared Data Structure.
++     *      The SDS module ensures that the data being read is contained
++     *      completely within the structure but it is the caller's
++     *      responsibility to ensure that the correct field(s) are being read.
++     *
++     *      A single read may return only a portion of a field, a complete
++     *      field, or multiple fields, depending on the definition of the
++     *      structure and the value of the size parameter.
++     *
++     * \note Reading from a structure that has not been finalized is permitted
++     *      but discouraged.
++     *
++     * \param structure_id The identifier of the Shared Data Structure from
++     *      which data will be read.
++     *
++     * \param offset The offset, in bytes, of the field within the Shared Data
++     *      Structure.
++     *
++     * \param[out] data The field data that will be read.
++     *
++     * \param size Size, in bytes, of the storage pointed to by the data
++     *       parameter.
++     *
++     * \retval ::FWK_SUCCESS Data was successfully read from the structure.
++     * \retval ::FWK_E_PARAM An invalid parameter was encountered:
++     *      - The `data` parameter was a null pointer value.
++     *      - An invalid structure identifier was provided.
++     * \retval ::FWK_E_RANGE The field extends outside of the structure bounds.
++     */
++    int (*struct_read)(
++        uint32_t structure_id,
++        unsigned int offset,
++        void *data,
++        size_t size);
++
++    /*!
++     * \brief Mark a Shared Data Structure as valid and ready for use by
++     *      application processor firmware.
++     *
++     * \param structure_id The identifier of the Shared Data Structure to
++     *      finalize.
++     *
++     * \retval ::FWK_SUCCESS The structure was successfully finalized.
++     * \retval ::FWK_E_PARAM An invalid structure identifier was provided.
++     * \retval ::FWK_E_STATE The structure has already been finalized.
++     */
++    int (*struct_finalize)(uint32_t structure_id);
++};
++
++/*!
++ * \}
++ */
++
++/*!
++ * \}
++ */
++
++#endif /* MOD_SDS_H */
+diff --git a/product/automotive-rd/rdaspen/module/si0_platform/test/mod_si0_platform_unit_test.c b/product/automotive-rd/rdaspen/module/si0_platform/test/mod_si0_platform_unit_test.c
+index 7fb24e3f8..47b5877d5 100644
+--- a/product/automotive-rd/rdaspen/module/si0_platform/test/mod_si0_platform_unit_test.c
++++ b/product/automotive-rd/rdaspen/module/si0_platform/test/mod_si0_platform_unit_test.c
+@@ -24,9 +24,33 @@
+ #include "Mocksi0_platform.h"
+ #include "config_si0_platform.h"
+ 
++static int mock_sds_struct_write_status = FWK_SUCCESS;
++static uint32_t mock_sds_struct_write_structure_id;
++static unsigned int mock_sds_struct_write_offset;
++static uint32_t mock_sds_struct_write_data;
++static size_t mock_sds_struct_write_size;
++
++static int mock_sds_struct_write(
++    uint32_t structure_id,
++    unsigned int offset,
++    const void *data,
++    size_t size)
++{
++    mock_sds_struct_write_structure_id = structure_id;
++    mock_sds_struct_write_offset = offset;
++    mock_sds_struct_write_data = *(const uint32_t *)data;
++    mock_sds_struct_write_size = size;
++
++    return mock_sds_struct_write_status;
++}
++
+ void setUp(void)
+ {
+-    /* Do Nothing */
++    mock_sds_struct_write_status = FWK_SUCCESS;
++    mock_sds_struct_write_structure_id = 0U;
++    mock_sds_struct_write_offset = 0U;
++    mock_sds_struct_write_data = 0U;
++    mock_sds_struct_write_size = 0U;
+ }
+ 
+ void tearDown(void)
+@@ -234,6 +258,84 @@ void test_si0_platform_mod_start_pd_trans_fail_notification(void)
+     TEST_ASSERT_EQUAL(status, FWK_E_PANIC);
+ }
+ 
++/*!
++ * \brief SI0 Platform unit test: update_sds_reset_syndrome(),
++ *
++ *  \details Test successful reset syndrome write to SDS
++ */
++void test_update_sds_reset_syndrome_success(void)
++{
++    int status;
++    const uint32_t reset_syndrome = 0x8U;
++    const struct mod_sds_structure_desc sds_structure_desc = {
++        .id = SDS_RESET_SYNDROME_STRUCT_ID,
++        .size = sizeof(reset_syndrome),
++    };
++    static const struct mod_sds_api sds_api = {
++        .struct_write = mock_sds_struct_write,
++    };
++
++    si0_platform_ctx.sds_api = &sds_api;
++    fwk_module_get_data_ExpectAndReturn(
++        sds_reset_syndrome_id, &sds_structure_desc);
++
++    status = update_sds_reset_syndrome(reset_syndrome);
++
++    TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
++    TEST_ASSERT_EQUAL(
++        sds_structure_desc.id, mock_sds_struct_write_structure_id);
++    TEST_ASSERT_EQUAL(0U, mock_sds_struct_write_offset);
++    TEST_ASSERT_EQUAL(reset_syndrome, mock_sds_struct_write_data);
++    TEST_ASSERT_EQUAL(sizeof(reset_syndrome), mock_sds_struct_write_size);
++}
++
++/*!
++ * \brief SI0 Platform unit test: update_sds_reset_syndrome(),
++ *
++ *  \details Test failure when SDS structure descriptor is unavailable
++ */
++void test_update_sds_reset_syndrome_fail_null_sds_desc(void)
++{
++    int status;
++    static const struct mod_sds_api sds_api = {
++        .struct_write = mock_sds_struct_write,
++    };
++
++    si0_platform_ctx.sds_api = &sds_api;
++    fwk_module_get_data_ExpectAndReturn(sds_reset_syndrome_id, NULL);
++
++    status = update_sds_reset_syndrome(0x8U);
++
++    TEST_ASSERT_EQUAL(FWK_E_DATA, status);
++}
++
++/*!
++ * \brief SI0 Platform unit test: update_sds_reset_syndrome(),
++ *
++ *  \details Test failure when SDS write operation fails
++ */
++void test_update_sds_reset_syndrome_fail_struct_write(void)
++{
++    int status;
++    const uint32_t reset_syndrome = 0x8U;
++    const struct mod_sds_structure_desc sds_structure_desc = {
++        .id = SDS_RESET_SYNDROME_STRUCT_ID,
++        .size = sizeof(reset_syndrome),
++    };
++    static const struct mod_sds_api sds_api = {
++        .struct_write = mock_sds_struct_write,
++    };
++
++    mock_sds_struct_write_status = FWK_E_DEVICE;
++    si0_platform_ctx.sds_api = &sds_api;
++    fwk_module_get_data_ExpectAndReturn(
++        sds_reset_syndrome_id, &sds_structure_desc);
++
++    status = update_sds_reset_syndrome(reset_syndrome);
++
++    TEST_ASSERT_EQUAL(FWK_E_DEVICE, status);
++}
++
+ int si0_platform_test_main(void)
+ {
+     UNITY_BEGIN();
+@@ -244,6 +346,9 @@ int si0_platform_test_main(void)
+     RUN_TEST(test_si0_platform_mod_start_success);
+     RUN_TEST(test_si0_platform_mod_start_pre_warmreset_fail_notification);
+     RUN_TEST(test_si0_platform_mod_start_pd_trans_fail_notification);
++    RUN_TEST(test_update_sds_reset_syndrome_success);
++    RUN_TEST(test_update_sds_reset_syndrome_fail_null_sds_desc);
++    RUN_TEST(test_update_sds_reset_syndrome_fail_struct_write);
+ 
+     return UNITY_END();
+ }
+diff --git a/product/automotive-rd/rdaspen/module/si0_platform/test/si0_cfgd_sds.h b/product/automotive-rd/rdaspen/module/si0_platform/test/si0_cfgd_sds.h
+new file mode 100644
+index 000000000..e5d3384ef
+--- /dev/null
++++ b/product/automotive-rd/rdaspen/module/si0_platform/test/si0_cfgd_sds.h
+@@ -0,0 +1,63 @@
++/*
++ * Arm SCP/MCP Software
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ * Description:
++ *     Definitions for SDS module configuration data in SCP firmware.
++ */
++
++#ifndef SI0_CFGD_SDS_H
++#define SI0_CFGD_SDS_H
++
++#include <platform_core.h>
++
++#include <mod_sds.h>
++
++#include <stdint.h>
++
++#define SDS_STRUCT_ID(idx) (idx | 1 << MOD_SDS_ID_VERSION_MAJOR_POS)
++
++/* SDS structure identifiers. */
++enum scp_cfgd_mod_sds_struct_id {
++    SDS_AP_CPU_INFO_STRUCT_ID = SDS_STRUCT_ID(1),
++    SDS_ROM_VERSION_STRUCT_ID = SDS_STRUCT_ID(2),
++    SDS_RAM_VERSION_STRUCT_ID = SDS_STRUCT_ID(3),
++    SDS_RESET_SYNDROME_STRUCT_ID = SDS_STRUCT_ID(5),
++    SDS_FEATURE_AVAIL_STRUCT_ID = SDS_STRUCT_ID(6),
++    SDS_ISOLATED_CPU_MPID_STRUCT_ID = SDS_STRUCT_ID(128),
++};
++
++/* Memory region identifiers that hold the SDS structures. */
++enum scp_cfgd_mod_sds_region_idx {
++    SI0_CFGD_MOD_SDS_REGION_IDX_SECURE,
++    SI0_CFGD_MOD_SDS_REGION_IDX_COUNT,
++};
++
++/* Module 'sds' element indexes (SDS region descriptors) */
++enum scp_cfgd_mod_sds_element_idx {
++    SI0_CFGD_MOD_SDS_EIDX_CPU_INFO,
++    SI0_CFGD_MOD_SDS_EIDX_ROM_VERSION,
++    SI0_CFGD_MOD_SDS_EIDX_RAM_VERSION,
++    SI0_CFGD_MOD_SDS_EIDX_RESET_SYNDROME,
++    SI0_CFGD_MOD_SDS_EIDX_FEATURE_AVAILABILITY,
++    SI0_CFGD_MOD_SDS_ISOLATED_CPU_MPID,
++    SI0_CFGD_MOD_SDS_EIDX_COUNT
++};
++
++/* SDS region descriptor structure sizes. */
++#define SI0_CFGD_MOD_SDS_CPU_INFO_SIZE             4
++#define SI0_CFGD_MOD_SDS_ROM_VERSION_SIZE          4
++#define SI0_CFGD_MOD_SDS_RAM_VERSION_SIZE          4
++#define SI0_CFGD_MOD_SDS_RESET_SYNDROME_SIZE       4
++#define SI0_CFGD_MOD_SDS_FEATURE_AVAILABILITY_SIZE 4
++
++/*
++ * Max size of structure listing the MPID of the isolated CPUs.
++ * size = (Number of CPUs * sizeof MPID register) + sizeof CPU count variable
++ */
++#define SI0_CFGD_MOD_SDS_ISOLATED_CPU_MPID_SIZE \
++    ((NUMBER_OF_CLUSTERS * sizeof(uint64_t)) + sizeof(uint64_t))
++
++#endif /* SI0_CFGD_SDS_H */
+-- 
+2.34.1
+
