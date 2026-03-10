@@ -33,7 +33,7 @@ The testing scripts can be found in
 :meta-arm-repo:`meta-arm/lib/oeqa/runtime/cases/`.
 
  * ``test_00_aspen_boot``
-    * ``test_safety_island_c0``
+    * ``test_scp``
        This validates that the CMN has been configured, the handshake from the
        RSE has been received and that the SCP-firmware module initialization
        has completed successfully.
@@ -42,6 +42,11 @@ The testing scripts can be found in
        This method monitors the console output for the expected
        U-Boot message within a defined timeout period,
        ensuring the uboot bootloader has successfully initialized.
+
+    * ``test_safety_island_cl1``
+       This validates that the Safety Island CL1 processing element is
+       operational by checking for the expected console output from the
+       ``safety_island_c1`` console.
 
  * ``test_00_rse``
     * ``test_normal_boot``
@@ -64,6 +69,22 @@ The testing scripts can be found in
        :meta-arm-repo:`meta-arm/lib/oeqa/runtime/cases/fvp_boot.py`. The test
        waits for Linux to boot on the Primary Compute then checks for common
        error patterns on all consoles.
+
+    * Ping
+       The script that implements the test is
+       :meta-poky-repo:`meta/lib/oeqa/runtime/cases/ping.py`. The test
+       verifies network connectivity to the target by sending ICMP echo
+       requests to the target IP address and expects five consecutive
+       successful ping responses. If the target uses localhost-based
+       networking, the test is skipped.
+
+    * SSH
+       The script that implements the test is
+       :meta-poky-repo:`meta/lib/oeqa/runtime/cases/ssh.py`. The test
+       depends on the ping test and verifies remote shell access to the
+       target by executing ``uname -a`` over SSH. It retries connection
+       attempts for transient SSH failures and passes when the command
+       executes successfully.
 
     * ``test_20_aspen_ap_dsu``
        * ``test_dsu_cluster``

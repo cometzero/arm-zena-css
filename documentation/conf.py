@@ -319,11 +319,14 @@ sw_ref_stack_url_repo_pattern = 'https://gitlab.arm.com/automotive-and-industria
 
 meta_arm_url_repo_pattern = 'https://git.yoctoproject.org/meta-arm/tree/{path}?h={ref}'  # noqa
 
+meta_poky_url_repo_pattern = 'https://git.yoctoproject.org/poky/tree/{path}?h={ref}'  # noqa
+
 pfdi_url_repo_pattern = 'https://gitlab.arm.com/automotive-and-industrial/pfdi-platform-fault-detection-interface-reference-implementation/-/tree/{ref}/{path}'  # noqa
 pfdi_version = "v1.0"
 
 extlinks = {
             'meta-arm-repo': (meta_arm_url_repo_pattern.format(path='%s', ref=yocto_version), '%s'),  # noqa
+            'meta-poky-repo': (meta_poky_url_repo_pattern.format(path='%s', ref=yocto_version), '%s'),  # noqa
             'pfdi-repo': (pfdi_url_repo_pattern.format(path='%s', ref=pfdi_version), '%s'),  # noqa
             'repo': (repo_url_pattern.format(path='%s', ref=arm_zena_css_version), '%s'),  # noqa
             'sw-ref-stack-repo': (sw_ref_stack_url_repo_pattern.format(path='%s', ref=sw_ref_stack_version), '%s'),  # noqa
