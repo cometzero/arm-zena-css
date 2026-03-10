@@ -6,9 +6,13 @@
 
 require recipes-devtools/fvp/fvp-deliverable.inc
 
-LIC_FILES_CHKSUM = "file://license_terms/license_agreement.txt;md5=1a33828e132ba71861c11688dbb0bd16 \
-                    file://license_terms/third_party_licenses/third_party_licenses.txt;md5=5e3a194978d88188b5a0eebd263f2ca8 \
-                    file://license_terms/third_party_licenses/arm_license_management_utilities/third_party_licenses.txt;md5=4f61d2f0d834d5c29d53d828572fb6fc"
+LICENSE_AGREEMENT_MD5 ?= "1a33828e132ba71861c11688dbb0bd16"
+THIRD_PARTY_LICENSE_MD5 ?= "5e3a194978d88188b5a0eebd263f2ca8"
+ARM_LICENSE_MANAGEMENT_MD5 ?= "4f61d2f0d834d5c29d53d828572fb6fc"
+
+LIC_FILES_CHKSUM = "file://license_terms/license_agreement.txt;md5=${LICENSE_AGREEMENT_MD5} \
+                    file://license_terms/third_party_licenses/third_party_licenses.txt;md5=${THIRD_PARTY_LICENSE_MD5} \
+                    file://license_terms/third_party_licenses/arm_license_management_utilities/third_party_licenses.txt;md5=${ARM_LICENSE_MANAGEMENT_MD5}"
 
 FVP_BUILD_NUMBER ?= "0.0.10259"
 PV = "${FVP_BUILD_NUMBER}"
