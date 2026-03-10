@@ -140,6 +140,7 @@ SRC_URI:append = " \
     file://0079-rse-Enable-image-validation-after-runtime-image-relo.patch \
     file://0080-rse-css-aspen-Split-AP-ATU-regions-for-MHU-into-S-an.patch \
     file://0081-rse-css-aspen-Load-runtime-KEK-from-KMU-for-builtin-.patch \
+    file://0082-rse-automotive_rd-css-aspen-Enable-startup-delay-for.patch \
 "
 
 # cSpell:enable
