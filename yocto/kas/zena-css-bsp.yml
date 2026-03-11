@@ -160,22 +160,18 @@ repos:
         repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
           0034-arm-systemready-Update-SystemReady-Devicetree-ACS-ve.patch"
-      0035-arm-systemready-Increase-timeout-for-OpenSUSE.patch:
+      0035-arm-systemready-Replace-Fedora-with-Rocky-Linux.patch:
         repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
-          0035-arm-systemready-Increase-timeout-for-OpenSUSE.patch"
-      0036-arm-systemready-Increase-timeout-for-Fedora.patch:
+          0035-arm-systemready-Replace-Fedora-with-Rocky-Linux.patch"
+      0036-arm-systemready-Enable-sniff-tests-for-Rocky-Linux.patch:
         repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
-          0036-arm-systemready-Increase-timeout-for-Fedora.patch"
-      0037-arm-systemready-Replace-Fedora-with-Rocky-Linux.patch:
+          0036-arm-systemready-Enable-sniff-tests-for-Rocky-Linux.patch"
+      0037-arm-systemready-Increase-timeout-for-openSUSE.patch:
         repo: arm-zena-css
         path: "yocto/kas/patches/meta-arm/\
-          0037-arm-systemready-Replace-Fedora-with-Rocky-Linux.patch"
-      0038-arm-systemready-Enable-sniff-tests-for-Rocky-Linux.patch:
-        repo: arm-zena-css
-        path: "yocto/kas/patches/meta-arm/\
-          0038-arm-systemready-Enable-sniff-tests-for-Rocky-Linux.patch"
+          0037-arm-systemready-Increase-timeout-for-openSUSE.patch"
 
   meta-openembedded:
     layers:

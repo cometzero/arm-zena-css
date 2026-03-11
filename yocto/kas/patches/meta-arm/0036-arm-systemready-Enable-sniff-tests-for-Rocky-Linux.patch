@@ -1,6 +1,6 @@
-From 5f3be32bcb3f7f0e47cd9aba22e8ce0519dfaa7d Mon Sep 17 00:00:00 2001
-From: Kavin Gunasekara <kavin.gunasekara@arm.com>
-Date: Thu, 22 Jan 2026 23:13:39 +0000
+From 40b79067456d15cc298de534f34c465aeebd8ba6 Mon Sep 17 00:00:00 2001
+From: Shivani Mundra <shivani.mundra@arm.com>
+Date: Thu, 12 Mar 2026 22:21:58 +0530
 Subject: [PATCH] arm-systemready: Enable sniff tests for Rocky Linux
 
 Add the dhcpd client into distro images, to allow Rocky Linux to
@@ -17,6 +17,8 @@ defaults to LVM and a file system unsupported by wic.
 Upstream-Status: Pending
 
 Signed-off-by: Kavin Gunasekara <kavin.gunasekara@arm.com>
+
+Signed-off-by: Shivani Mundra <shivani.mundra@arm.com>
 ---
  .../cases/arm_systemready_rocky_unattended.py | 16 ++++++++++++++
  .../lib/oeqa/utils/linux_sniff_utils.py       | 15 +++++++++----
@@ -25,7 +27,7 @@ Signed-off-by: Kavin Gunasekara <kavin.gunasekara@arm.com>
  4 files changed, 52 insertions(+), 5 deletions(-)
 
 diff --git a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_rocky_unattended.py b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_rocky_unattended.py
-index 7f3112ea..39c49e99 100644
+index 04994af0..0a49ac13 100644
 --- a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_rocky_unattended.py
 +++ b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_rocky_unattended.py
 @@ -1,4 +1,6 @@
@@ -37,11 +39,11 @@ index 7f3112ea..39c49e99 100644
  class SystemReadyRockyUnattendedTest(OERuntimeTestCase):
 @@ -37,6 +39,20 @@ class SystemReadyRockyUnattendedTest(OERuntimeTestCase):
                             'Please respond \'yes\' or \'no\': ',
-                            timeout=(20 * 60 * 60 * 2))
+                            timeout=(20 * 60 * 60))
          self.target.sendline(self.console, 'yes')
 +
          # Waiting till the installation is finished.
-         self.target.expect(self.console, r'.*login: ', timeout=(10 * 60 * 60 * 4))
+         self.target.expect(self.console, r'.*login: ', timeout=(10 * 60 * 60))
          bb.plain('Installation status: Rocky installation finished successfully.')
 +
 +    @OETestDepends(['arm_systemready_rocky_unattended.SystemReadyRockyUnattendedTest.test_rocky_unattended'])

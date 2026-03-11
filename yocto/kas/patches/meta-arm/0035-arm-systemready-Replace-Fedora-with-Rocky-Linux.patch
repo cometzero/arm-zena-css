@@ -1,6 +1,6 @@
-From 725876d18d9e02611198c845803f1d5668333f90 Mon Sep 17 00:00:00 2001
-From: Kavin Gunasekara <kavin.gunasekara@arm.com>
-Date: Thu, 22 Jan 2026 23:12:40 +0000
+From b85de9d527458cbf24ebdd3a5dbbd08ba98ce3fb Mon Sep 17 00:00:00 2001
+From: Shivani Mundra <shivani.mundra@arm.com>
+Date: Thu, 12 Mar 2026 22:14:50 +0530
 Subject: [PATCH] arm-systemready: Replace Fedora with Rocky Linux
 
 Rename all Fedora files to Rocky Linux and update internal
@@ -12,6 +12,7 @@ Update the licenses for the packages.
 
 Upstream-Status: Pending
 
+Signed-off-by: Shivani Mundra <shivani.mundra@arm.com>
 Signed-off-by: Kavin Gunasekara <kavin.gunasekara@arm.com>
 ---
  ci/arm-systemready-ir-acs.yml                 |   2 +-
@@ -22,7 +23,7 @@ Signed-off-by: Kavin Gunasekara <kavin.gunasekara@arm.com>
  .../{Fedora => Rocky}/ks.cfg                  |   0
  6 files changed, 222 insertions(+), 129 deletions(-)
  rename kas/{arm-systemready-linux-distros-fedora.yml => arm-systemready-linux-distros-rocky.yml} (78%)
- rename meta-arm-systemready/lib/oeqa/runtime/cases/{arm_systemready_fedora_unattended.py => arm_systemready_rocky_unattended.py} (78%)
+ rename meta-arm-systemready/lib/oeqa/runtime/cases/{arm_systemready_fedora_unattended.py => arm_systemready_rocky_unattended.py} (77%)
  delete mode 100644 meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-fedora.bb
  create mode 100644 meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-rocky.bb
  rename meta-arm-systemready/recipes-test/arm-systemready-linux-distros/files/unattended-boot-conf/{Fedora => Rocky}/ks.cfg (100%)
@@ -51,10 +52,10 @@ index 2faa19cb..b0c4b7e2 100644
 -  - arm-systemready-linux-distros-fedora
 +  - arm-systemready-linux-distros-rocky
 diff --git a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_fedora_unattended.py b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_rocky_unattended.py
-similarity index 78%
+similarity index 77%
 rename from meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_fedora_unattended.py
 rename to meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_rocky_unattended.py
-index cab17d32..7f3112ea 100644
+index c283a2ce..04994af0 100644
 --- a/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_fedora_unattended.py
 +++ b/meta-arm-systemready/lib/oeqa/runtime/cases/arm_systemready_rocky_unattended.py
 @@ -1,12 +1,16 @@
@@ -82,16 +83,16 @@ index cab17d32..7f3112ea 100644
          self.target.expect(self.console,
 -                           '  Booting `Install Fedora 39\'',
 +                          f"  Booting `Install Rocky Linux {rocky_pv}'",
-                            timeout=(2 * 10 * 60 * 60))
+                            timeout=(2 * 60))
          bb.plain('Installation status: Loading the installer, kernel and initrd...')
  
 @@ -33,7 +37,6 @@ class SystemReadyFedoraUnattendedTest(OERuntimeTestCase):
                             'Please respond \'yes\' or \'no\': ',
-                            timeout=(20 * 60 * 60 * 2))
+                            timeout=(20 * 60 * 60))
          self.target.sendline(self.console, 'yes')
 -
          # Waiting till the installation is finished.
-         self.target.expect(self.console, r'.*login: ', timeout=(10 * 60 * 60 * 4))
+         self.target.expect(self.console, r'.*login: ', timeout=(10 * 60 * 60))
 -        bb.plain('Installation status: Fedora installation finished successfully.')
 +        bb.plain('Installation status: Rocky installation finished successfully.')
 diff --git a/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-fedora.bb b/meta-arm-systemready/recipes-test/arm-systemready-linux-distros/arm-systemready-linux-distros-fedora.bb
