@@ -39,6 +39,7 @@ New features
  * Introduced a Platform Fault Detection Interface for Safety Island Cluster 1.
  * Introduced PFDI monitoring support for Safety Island (SI) cluster 1.
  * SystemReady Devicetree v3.1.1 compliance.
+ * Added HIPC support for Baremetal Architecture.
 
 Changed
 -------
@@ -49,6 +50,8 @@ Changed
  * Upgraded Trusted Services version to 1.3.0.
  * Upgraded U-Boot version to 2026.01.
  * Replaced Fedora Server with Rocky Linux 10.1.
+
+ .. _RD-Aspen_limitations:
 
 Limitations
 -----------
@@ -89,6 +92,10 @@ Limitations
      E/SMMGW: sp_init:162 Logging service discovery failed, falling back to console log
 
    .. cspell:enable
+
+ * In the HIPC, the ``iperf`` parameter ``-l/–length`` should be less than 1473
+   (IP and UDP overhead) in the case of Zephyr running as a UDP server since it
+   does not support IP fragmentation.
 
 Known issues
 ------------

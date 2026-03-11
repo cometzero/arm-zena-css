@@ -53,6 +53,7 @@ booti
 bootimg
 bootloader
 BOOTSTD
+brsi1
 buildpaths
 Buildroot
 busaddr
@@ -340,6 +341,7 @@ orsource
 OSINDICATIONS
 OSPM
 outofcontext
+ovsbr0
 PACKAGECONFIG
 pagenumbering
 parindent
@@ -411,6 +413,7 @@ rpdev
 rpmsg
 rproc
 RRECOMMENDS
+rsctbl
 rseil
 rsource
 rubocop

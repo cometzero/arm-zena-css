@@ -21,6 +21,7 @@ Solution design
    platform_fault_detection_interface
    ssu
    fmu
+   hipc
    sbistc
    tfp
    ras

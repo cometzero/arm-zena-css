@@ -3408,3 +3408,319 @@ Run the configuration menu:
    :alt: Arm Auto Solutions Build Configuration Menu - RTL Emulation Build
 
    Arm Auto Solutions Build Configuration Menu - RTL Emulation Build
+
+Heterogeneous Inter-Processor Communication (HIPC) Demo
+=======================================================
+
+The HIPC demo validates the networking implementation between the Primary
+Compute and Safety Island Cluster 1 (CL1), following the design described in
+:ref:`design_hipc`.
+
+Build
+-----
+
+To run the configuration menu:
+
+.. code-block:: text
+
+  kas menu arm-zena-css/Kconfig
+
+To build a Baremetal Architecture image:
+
+1. Select ``Arm Automotive Solutions Demo`` from the ``Use-Case`` menu.
+2. Select ``Baremetal`` from the ``Reference Software Stack Architecture``
+   menu.
+3. Select ``RD-Aspen Cfg2`` from the ``Platform Variant`` menu.
+4. Select ``Build``.
+
+Start the FVP
+-------------
+
+After the build is finished, run the following command to start the FVP and run
+the software reference stack:
+
+.. code-block:: text
+
+   kas shell -c "../layers/meta-arm/scripts/runfvp -t tmux --verbose"
+
+Log into the Linux shell with the username ``root`` without password.
+
+Test HIPC
+---------
+
+Verify HIPC connectivity
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+Verify basic network connectivity between the Primary Compute and Safety Island
+CL1 over HIPC.
+
+1. Run the following command on Primary Compute (Linux) to ping Safety Island
+   CL1:
+
+   .. code-block:: console
+
+     ping 192.168.1.1 -c 1
+
+  The output shows that the ping command succeeds with 0% packet loss, confirming
+  connectivity.
+
+  .. code-block:: text
+
+     PING 192.168.1.1 (192.168.1.1): 56 data bytes
+     64 bytes from 192.168.1.1: seq=0 ttl=64 time=0.138 ms
+
+     --- 192.168.1.1 ping statistics ---
+     1 packets transmitted, 1 packets received, 0% packet loss
+     round-trip min/avg/max = 0.138/0.138/0.138 ms
+
+2. Run the following command on Safety Island CL1 (Zephyr) to ping the Primary
+   Compute:
+
+  .. code-block:: console
+
+     net ping 192.168.1.2 -c 1
+
+  The output shows that the ping command succeeds, confirming bidirectional
+  connectivity.
+
+  .. code-block:: text
+
+     PING 192.168.1.2
+     28 bytes from 192.168.1.2 to 192.168.1.1: icmp_seq=1 ttl=64 time=0.11 ms
+
+Verify UDP communication
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+Verify UDP data transfer over HIPC between the Primary Compute and Safety
+Island CL1.
+
+Zephyr as UDP server
+~~~~~~~~~~~~~~~~~~~~
+
+1. Run the following command on Safety Island CL1 (Zephyr) to start the UDP
+   server:
+
+  .. code-block:: console
+
+     zperf udp download
+
+  The output shows that the UDP server starts and listens on port 5001.
+
+  .. code-block:: text
+
+     UDP server started on port 5001
+
+2. Run the following command on Primary Compute (Linux) to send UDP traffic:
+
+  Use the ``iperf`` tool to send UDP traffic. The ``-u`` option enables UDP
+  mode, and the command sends data to ``192.168.1.1`` on port ``5001`` for 3
+  seconds, with a packet size of ``1438 bytes`` and a target bandwidth of
+  ``100 Kbps``.
+
+  .. code-block:: console
+
+   iperf -u -c 192.168.1.1 -t 3 -b 100K -l 1438 -P 1
+
+  The output shows that the UDP packets are transmitted successfully with no
+  packet loss.
+
+  .. code-block:: text
+
+     ------------------------------------------------------------
+     Client connecting to 192.168.1.1, UDP port 5001
+     Sending 1438 byte datagrams, IPG target: 0.00 us (kalman adjust)
+     UDP buffer size:  208 KByte (default)
+     ------------------------------------------------------------
+     [  1] local 192.168.1.2 port 60661 connected with 192.168.1.1 port 5001
+     [ ID] Interval       Transfer     Bandwidth
+     [  1] 0.00-3.15 sec  40.7 KBytes   106 Kbits/sec
+     [  1] Sent 30 datagrams
+     [  1] Server Report:
+     [ ID] Interval       Transfer     Bandwidth        Jitter   Lost/Total Datagrams
+     [  1] 0.00-3.94 sec  39.3 KBytes  81.8 Kbits/sec   0.000 ms 0/28 (0%)
+
+3. Run the following command on Safety Island CL1 (Zephyr) to stop the UDP
+   server:
+
+  .. code-block:: console
+
+     zperf udp download stop
+
+  The output shows that the UDP server stops successfully.
+
+  .. code-block:: text
+
+     UDP server stopped
+
+Linux as UDP server
+~~~~~~~~~~~~~~~~~~~
+
+1. Run the following command on Primary Compute (Linux) to start the UDP server:
+
+  .. code-block:: console
+
+     iperf -u -s -P 1
+
+  The output shows that the server listens on port 5001.
+
+  .. code-block:: text
+  
+     ------------------------------------------------------------
+     Server listening on UDP port 5001
+     UDP buffer size:  208 KByte (default)
+     ------------------------------------------------------------
+     [  1] local 192.168.1.2 port 5001 connected with 192.168.1.1 port 41418
+     [ ID] Interval       Transfer     Bandwidth        Jitter   Lost/Total Datagrams
+     [  1] 0.00-2.43 sec  38.1 KBytes   128 Kbits/sec  10.109 ms 0/39 (0%)
+
+2. Run the following command on Safety Island CL1 (Zephyr) to send UDP traffic:
+
+  Use the ``zperf`` tool to send UDP traffic. The ``udp upload`` command runs
+  in client mode and sends data to ``192.168.1.2`` on port ``5001`` for 3
+  seconds, with a packet size of ``1 KB`` and a target bandwidth of
+  ``100 Kbps``.
+
+  .. code-block:: console
+
+     zperf udp upload 192.168.1.2 5001 3 1k 100K
+
+  The output shows that the UDP data is transmitted successfully with no packet
+  loss.
+
+  .. code-block:: text
+
+     Remote port is 5001
+     Connecting to 192.168.1.2
+     Duration:       3.00 s
+     Packet size:    1000 bytes
+     Rate:           100 kbps
+     Starting...
+     Rate:           100 Kbps
+     Packet duration 78 ms
+     -
+     Upload completed!
+     Statistics:             server  (client)
+     Duration:               2.43 s  (3.13 s)
+     Num packets:            39      (39)
+     Num packets out order:  0
+     Num packets lost:       0
+     Jitter:                 10.10 ms
+     Rate:                   128 Kbps        (99 Kbps)
+
+3. Stop the UDP server on Primary Compute (Linux).
+
+  Press ``Ctrl+C`` in the terminal running ``iperf``.
+
+Verify TCP communication
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+Verify TCP data transfer between Primary Compute and Safety Island CL1 over
+HIPC.
+
+Zephyr as TCP server
+~~~~~~~~~~~~~~~~~~~~
+
+1. Run the following command on Safety Island CL1 (Zephyr) to start the TCP
+   server:
+
+  .. code-block:: console
+
+      zperf tcp download
+
+  The output shows that the TCP server starts and listens on port 5001.
+
+  .. code-block:: text
+
+     TCP server started on port 5001
+
+2. Run the following command on Primary Compute (Linux) to send TCP traffic:
+
+  Use the ``iperf`` tool on Linux to send TCP traffic. In this command,
+  ``-c 192.168.1.1`` specifies the destination IP address (server), ``-t 1``
+  sets the test duration to 1 second, and ``-P 1`` runs a single parallel
+  stream.
+
+  .. code-block:: console
+
+     iperf -c 192.168.1.1 -t 1 -P 1
+
+  The output shows that a TCP connection is established and data is transferred
+  successfully.
+
+  .. code-block:: text
+
+     ------------------------------------------------------------
+     Client connecting to 192.168.1.1, TCP port 5001
+     TCP window size: 16.0 KByte (default)
+     ------------------------------------------------------------
+     [  1] local 192.168.1.2 port 33418 connected with 192.168.1.1 port 5001
+     [ ID] Interval       Transfer     Bandwidth
+     [  1] 0.00-1.00 sec   108 MBytes   906 Mbits/sec
+
+3. Run the following command on Safety Island CL1 (Zephyr) to stop the TCP
+   server:
+
+  .. code-block:: console
+
+     zperf tcp download stop
+
+  The output shows that the TCP server stops successfully.
+
+  .. code-block:: text
+
+     TCP server stopped
+
+Linux as TCP server
+~~~~~~~~~~~~~~~~~~~
+
+1. Run the following command on Primary Compute (Linux) to start the TCP
+   server:
+
+  .. code-block:: console
+
+     iperf -s -P 1
+
+  The output shows that the server listens on port 5001.
+
+  .. code-block:: text
+
+     ------------------------------------------------------------
+     Server listening on TCP port 5001
+     TCP window size:  128 KByte (default)
+     ------------------------------------------------------------
+     [  1] local 192.168.1.2 port 5001 connected with 192.168.1.1 port 35099
+     [ ID] Interval       Transfer     Bandwidth
+     [  1] 0.00-0.80 sec  41.5 MBytes   436 Mbits/sec
+
+2. Run the following command on Safety Island CL1 (Zephyr) to send TCP traffic:
+
+  Use the ``zperf`` tool to send TCP traffic. The ``tcp upload`` command runs
+  in client mode and sends data to ``192.168.1.2`` on port ``5001`` for 1
+  second, with a packet size of ``1 KB``.
+
+  .. code-block:: console
+
+     zperf tcp upload 192.168.1.2 5001 1 1k
+
+  The output shows that the TCP data transfer completes successfully with no
+  errors.
+
+  .. code-block:: text
+
+     Remote port is 5001
+     Connecting to 192.168.1.2
+     Duration:       1.00 s
+     Packet size:    1000 bytes
+     Rate:           10 kbps
+     Starting...
+     -
+     Upload completed!
+     Duration:       1.00 s
+     Num packets:    43508
+     Num errors:     0 (retry or fail)
+     Rate:           348.06 Mbps
+
+3. Stop the TCP server on Primary Compute (Linux).
+
+  Press ``Ctrl+C`` in the terminal running ``iperf``.
+
