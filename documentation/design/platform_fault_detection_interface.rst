@@ -288,20 +288,25 @@ the Platform Fault Detection Interface Monitoring mechanism.
 
 A software component, referred to as the PFDI monitor, is allocated to
 the Safety Island Cluster 0 (CL0) subsystem. It is responsible for executing
-watchdog functions based on messages received from a PFDI caller.
+watchdog functions based on messages received from PFDI agents.
 
 The PFDI monitor initializes a watchdog (countdown) timer for each physical
-CPU in the PC subsystem once Safety Island Cluster 0 (CL0) releases the
-corresponding CPU from reset.
+CPU in the PC subsystem and Safety Island Cluster 1 once Safety Island
+Cluster 0 (CL0) releases the corresponding CPU from reset.
 
-Each time PFDI tests are completed, the PFDI caller sends a System Control
+Each time PFDI tests are completed, the PFDI agent sends a System Control
 and Management Interface (SCMI) message to the PFDI monitor to reset the
 watchdog timer. This message exchange must occur periodically once per
 Fault Detection Time Interval (FDTI).
 
-To facilitate independent communication, each PFDI caller is assigned
+To facilitate independent communication, each PFDI agent is assigned
 a dedicated MHU (Message Handling Unit) channel and a shared memory region,
-effectively creating a separate SCMI communication channel for each caller.
+effectively creating a separate SCMI communication channel for each agent.
 
 For the SCMI communication, a custom vendor specific protocol identifier 0x90
-is used.
+is used. During Safety Island Cluster 1 boot, the system prints
+the following debug output:
+
+.. code-block:: text
+
+  [00:00:00.000,000] <inf> pfdi_agent: PFDI Agent setup complete

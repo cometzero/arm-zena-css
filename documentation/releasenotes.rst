@@ -37,6 +37,7 @@ New features
       These interrupts are currently not enabled due to limitations in the RTL implementation.
  * Introduced Secure Firmware Update using capsule-on-disk mechanism.
  * Introduced a Platform Fault Detection Interface for Safety Island Cluster 1.
+ * Introduced PFDI monitoring support for Safety Island (SI) cluster 1.
 
 Changed
 -------
