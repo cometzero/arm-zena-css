@@ -379,37 +379,6 @@ Bsp-Image-Test-systemready-devicetree-acs-arm64-fvp-rd-aspen-cfg2:
     - !reference [".common:rules", rules]
     - !reference [".frequency-jobs:rules", rules]
 
-.optionally_inject_existing_artifacts:
-  stage: Test
-  before_script:
-    - set -u
-    - |
-      if [[ -n ${BUILD_ARTIFACTORY_URL-} ]]; then
-        # Verify that the URL is not pointing to a particular image tarball.
-        if [[ "$BUILD_ARTIFACTORY_URL" == *.tgz ]]; then
-          echo "BUILD_ARTIFACTORY_URL should point to the directory" \
-               "containing images, not an image itself."
-          exit 1
-        fi
-
-        REPO="${ARTIFACTORY_YOCTO_STORAGE_BASENAME}"
-        REPO_PATH="${BUILD_ARTIFACTORY_URL#*${REPO}/}"
-        REPO_PATH="${REPO}/${REPO_PATH%/}"
-
-        # Override these two envs to let the test script fetch existing
-        # artifacts.
-        export BUILD_ARTIFACTS_PATH="${REPO_PATH}"
-        export BUILD_ARTIFACTS_FILENAME="${OPTIONAL_EXISTING_IMAGE_FILENAME}"
-
-        echo "BUILD_ARTIFACTORY_URL is set to ${BUILD_ARTIFACTORY_URL}"
-        echo "Inject existing images into the Test stage."
-        echo "BUILD_ARTIFACTS_PATH=${BUILD_ARTIFACTS_PATH}"
-        echo "BUILD_ARTIFACTS_FILENAME=${BUILD_ARTIFACTS_FILENAME}"
-      fi
-  variables:
-    OPTIONAL_EXISTING_IMAGE_FILENAME:
-      description: Filename of the DUT image. Can be a pattern.
-
 .test-automation-bsp-tests-base:
   extends:
     - .test-automation-tests-base
