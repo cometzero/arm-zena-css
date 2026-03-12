@@ -1,0 +1,88 @@
+From 67cf9b21b27ceddd24e44f15993a0dd494770069 Mon Sep 17 00:00:00 2001
+From: Niranjan S <niranjan.s@arm.com>
+Date: Thu, 26 Feb 2026 10:57:07 +0530
+Subject: [PATCH] prod/rdaspen: Add FPGA RTL variant defines and UART rates
+
+Add explicit RTL FPGA/EMU variant defines for RD Aspen and select
+FPGA-specific UART clock and baud rate when the RTL FPGA variant is used.
+This keeps existing defaults for other variants.
+
+Upstream-Status: Pending
+Signed-off-by: Niranjan S <niranjan.s@arm.com>
+---
+ .../rdaspen/rdaspen_variant.cmake             | 20 +++++++++++++++++--
+ .../rdaspen/si0_ramfw/config_pl011.c          | 15 +++++++++++---
+ 2 files changed, 30 insertions(+), 5 deletions(-)
+
+diff --git a/product/automotive-rd/rdaspen/rdaspen_variant.cmake b/product/automotive-rd/rdaspen/rdaspen_variant.cmake
+index 0d821f69d..3ffd7a19e 100644
+--- a/product/automotive-rd/rdaspen/rdaspen_variant.cmake
++++ b/product/automotive-rd/rdaspen/rdaspen_variant.cmake
+@@ -22,8 +22,24 @@ function(rdaspen_apply_platform_variant target)
+         target_compile_definitions(${target}
+             PUBLIC PLATFORM_VARIANT=RD_ASPEN_VARIANT_FVP)
+     elseif(SCP_PLATFORM_VARIANT STREQUAL "rtl")
+-        target_compile_definitions(${target}
+-            PUBLIC PLATFORM_VARIANT=RD_ASPEN_VARIANT_RTL)
++        if(SCP_RTL_VARIANT STREQUAL "fpga")
++            target_compile_definitions(${target}
++                PUBLIC
++                    PLATFORM_VARIANT=RD_ASPEN_VARIANT_RTL
++                    RD_ASPEN_RTL_VARIANT_FPGA=0
++                    RD_ASPEN_RTL_VARIANT_EMU=1
++                    RD_ASPEN_RTL_VARIANT=RD_ASPEN_RTL_VARIANT_FPGA)
++        elseif(SCP_RTL_VARIANT STREQUAL "emu")
++            target_compile_definitions(${target}
++                PUBLIC
++                    PLATFORM_VARIANT=RD_ASPEN_VARIANT_RTL
++                    RD_ASPEN_RTL_VARIANT_FPGA=0
++                    RD_ASPEN_RTL_VARIANT_EMU=1
++                    RD_ASPEN_RTL_VARIANT=RD_ASPEN_RTL_VARIANT_EMU)
++        else()
++            message(FATAL_ERROR
++                "Unknown SCP_RTL_VARIANT='${SCP_RTL_VARIANT}'.Expected 'emu' or 'fpga'.")
++        endif()
+     else()
+         message(FATAL_ERROR
+             "Unknown SCP_PLATFORM_VARIANT='${SCP_PLATFORM_VARIANT}'.Expected 'fvp' or 'rtl'.")
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_pl011.c b/product/automotive-rd/rdaspen/si0_ramfw/config_pl011.c
+index 653aea793..d28b1a798 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_pl011.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_pl011.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -14,14 +14,23 @@
+ #include <fwk_macros.h>
+ #include <fwk_module.h>
+ 
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_RTL) && \
++    (RD_ASPEN_RTL_VARIANT == RD_ASPEN_RTL_VARIANT_FPGA)
++#    define PL011_BAUD_RATE_BPS 38400
++#    define PL011_CLOCK_RATE_HZ (10 * FWK_MHZ)
++#else
++#    define PL011_BAUD_RATE_BPS 115200
++#    define PL011_CLOCK_RATE_HZ (24 * FWK_MHZ)
++#endif
++
+ static const struct fwk_element pl011_table[] = {
+     {
+         .name = "scp_uart",
+         .data =
+             &(struct mod_pl011_element_cfg){
+                 .reg_base = SI0_UART_BASE,
+-                .baud_rate_bps = 115200,
+-                .clock_rate_hz = 24 * FWK_MHZ,
++                .baud_rate_bps = PL011_BAUD_RATE_BPS,
++                .clock_rate_hz = PL011_CLOCK_RATE_HZ,
+                 .clock_id = FWK_ID_NONE_INIT,
+                 .pd_id = FWK_ID_NONE_INIT,
+             },
+-- 
+2.34.1
+
