@@ -23,6 +23,7 @@ automount
 Autoware
 baremetal
 basetools
+BAUDRATE
 bbappend
 bbclass
 bbclassextend

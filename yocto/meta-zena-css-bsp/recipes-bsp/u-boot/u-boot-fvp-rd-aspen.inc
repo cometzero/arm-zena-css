@@ -38,7 +38,8 @@ SRC_URI:append:fvp-rd-aspen = " \
 # Include different configurations for cfg1/rtl/cfg2
 SRC_URI:append:fvp-rd-aspen = " \
     ${@bb.utils.contains('RD_ASPEN_VARIANT', 'cfg1', ' file://rd-aspen-cfg1-extra.cfg', \
-    bb.utils.contains('RD_ASPEN_VARIANT', 'rtl',  ' file://rd-aspen-rtl-extra.cfg',  \
+    bb.utils.contains('RD_ASPEN_VARIANT', 'rtl',  \
+    bb.utils.contains('RD_ASPEN_RTL_VARIANT', 'fpga', ' file://rd-aspen-rtl-fpga-extra.cfg', ' file://rd-aspen-rtl-extra.cfg', d), \
     ' file://rd-aspen-cfg2-extra.cfg', d), d)}"
 # cSpell:enable
 
