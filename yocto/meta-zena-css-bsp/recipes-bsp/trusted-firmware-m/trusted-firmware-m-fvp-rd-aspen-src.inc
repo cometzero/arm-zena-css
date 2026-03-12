@@ -134,10 +134,11 @@ SRC_URI:append = " \
     file://0073-rse-css-aspen-Decrease-number-of-PS-assets-for-RTL.patch \
     file://0074-plat-css-aspen-Increase-resource-size-for-ACS-BBSR-t.patch \
     file://0075-rse-Add-mbedtls-repo-patch-for-psa_unwrap_key.patch \
-    file://0076-rse-Add-image-encryption-key-as-built-in-key.patch\
-    file://0077-rse-Enable-image-decryption-for-runtime-image-reload.patch\
+    file://0076-rse-Add-image-encryption-key-as-built-in-key.patch \
+    file://0077-rse-Enable-image-decryption-for-runtime-image-reload.patch \
     file://0078-rse-css-aspen-Erase-flash-before-writes-and-update-n.patch \
     file://0079-rse-Enable-image-validation-after-runtime-image-relo.patch \
+    file://0080-rse-css-aspen-Split-AP-ATU-regions-for-MHU-into-S-an.patch \
 "
 
 # cSpell:enable

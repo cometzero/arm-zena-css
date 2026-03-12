@@ -87,6 +87,8 @@ SRC_URI:append = " \
     file://0054-fix-pfdi-force-error-handling-multiple-cpu.patch \
     file://0055-fix-rdaspen-unify-rd-aspen-variant-build-options.patch \
     file://0056-feat-rdaspen-Add-reset-syndrome-value-check-to-bypas.patch \
+    file://0057-fix-rdaspen-Clean-up-platform-definitions.patch \
+    file://0058-fix-rdaspen-Adjust-logical-addresses-to-reflect-chan.patch \
 "
 # cSpell:enable
 

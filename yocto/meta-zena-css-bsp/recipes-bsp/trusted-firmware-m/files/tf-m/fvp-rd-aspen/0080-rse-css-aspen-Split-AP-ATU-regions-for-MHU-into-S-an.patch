@@ -1,0 +1,95 @@
+From db430bacb782647e788cacf975343976d75edd76 Mon Sep 17 00:00:00 2001
+From: Maximilian Berndt <maximilian.berndt@arm.com>
+Date: Fri, 6 Mar 2026 11:19:03 +0000
+Subject: [PATCH] rse: css-aspen: Split AP ATU regions for MHU into S and NS
+
+Preivously all MHU accesses via AP ATU where secure. Split up AP ATU
+regions to reflect proper secure and non-secure resource allocation and
+only inclused MHUs that are actually used.
+
+Upstream-Status: Pending
+
+Signed-off-by: Maximilian Berndt <maximilian.berndt@arm.com>
+---
+ .../css-aspen/device/host_device_definition.c | 38 +++++++++++++++++--
+ .../css-aspen/device/host_device_definition.h |  9 ++++-
+ 2 files changed, 41 insertions(+), 6 deletions(-)
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.c b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.c
+index c5ff28bbd..866a2545e 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.c
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.c
+@@ -225,16 +225,46 @@ const struct atu_map ap_atu_regions[AP_ATU_REGION_COUNT] = {
+         .size = 0x20000UL,
+         .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+     },
+-    [AP_ATU_REGION_IDX_PC_SI_MHU] = {
++    [AP_ATU_REGION_IDX_PC_SI_MHU_PC2SI0_DOM0_NS] = {
+         .log_addr = 0x40020000UL,
+         .phy_addr = 0x400003B000000ULL,
+-        .size = 0x600000UL,
++        .size = 0x30000UL,
++        .bus_attr = ATU_ENCODE_ATTRIBUTES_NON_SECURE_PAS,
++    },
++    [AP_ATU_REGION_IDX_PC_SI_MHU_SI02PC_DOM0_NS] = {
++        .log_addr = 0x40050000UL,
++        .phy_addr = 0x400003B040000ULL,
++        .size = 0x30000UL,
++        .bus_attr = ATU_ENCODE_ATTRIBUTES_NON_SECURE_PAS,
++    },
++    [AP_ATU_REGION_IDX_PC_SI_MHU_SI02PC_DOM1_S] = {
++        .log_addr = 0x40080000UL,
++        .phy_addr = 0x400003B080000ULL,
++        .size = 0x30000UL,
++        .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
++    },
++    [AP_ATU_REGION_IDX_PC_SI_MHU_PC2SI1_DOM0_NS] = {
++        .log_addr = 0x400B0000UL,
++        .phy_addr = 0x400003B100000ULL,
++        .size = 0x30000UL,
++        .bus_attr = ATU_ENCODE_ATTRIBUTES_NON_SECURE_PAS,
++    },
++    [AP_ATU_REGION_IDX_PC_SI_MHU_SI12PC_DOM0_NS] = {
++        .log_addr = 0x400E0000UL,
++        .phy_addr = 0x400003B140000ULL,
++        .size = 0x30000UL,
++        .bus_attr = ATU_ENCODE_ATTRIBUTES_NON_SECURE_PAS,
++    },
++    [AP_ATU_REGION_IDX_PC_SI_MHU_PC2SI0_DOM3_S] = {
++        .log_addr = 0x40110000UL,
++        .phy_addr = 0x400003B380000ULL,
++        .size = 0x30000UL,
+         .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+     },
+-    [AP_ATU_REGION_IDX_PC_RSE_MHU] = {
++    [AP_ATU_REGION_IDX_PC_RSE_MHU_S] = {
+         .log_addr = 0x40680000UL,
+         .phy_addr = 0x0300001B600000ULL,
+-        .size = 0xC0000UL,
++        .size = 0x60000UL,
+         .bus_attr = ATU_ENCODE_ATTRIBUTES_SECURE_PAS,
+     },
+     [AP_ATU_REGION_IDX_SMCF_SRAM] = {
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.h
+index 6c8639101..2387a32a3 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/device/host_device_definition.h
+@@ -78,8 +78,13 @@ enum SMDEXP2SMD_ATU_REGIONS {
+ /* Indices for AP ATU regions */
+ enum AP_ATU_REGIONS {
+     AP_ATU_REGION_IDX_GENERIC_TIMER,
+-    AP_ATU_REGION_IDX_PC_SI_MHU,
+-    AP_ATU_REGION_IDX_PC_RSE_MHU,
++    AP_ATU_REGION_IDX_PC_SI_MHU_PC2SI0_DOM0_NS,
++    AP_ATU_REGION_IDX_PC_SI_MHU_SI02PC_DOM0_NS,
++    AP_ATU_REGION_IDX_PC_SI_MHU_SI02PC_DOM1_S,
++    AP_ATU_REGION_IDX_PC_SI_MHU_PC2SI1_DOM0_NS,
++    AP_ATU_REGION_IDX_PC_SI_MHU_SI12PC_DOM0_NS,
++    AP_ATU_REGION_IDX_PC_SI_MHU_PC2SI0_DOM3_S,
++    AP_ATU_REGION_IDX_PC_RSE_MHU_S,
+     AP_ATU_REGION_IDX_SMCF_SRAM,
+     AP_ATU_REGION_COUNT,
+ };
+-- 
+2.43.0
+
