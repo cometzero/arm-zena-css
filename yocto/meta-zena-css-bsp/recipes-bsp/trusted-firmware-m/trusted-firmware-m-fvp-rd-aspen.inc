@@ -27,6 +27,7 @@ EXTRA_OECMAKE += "-DNR_OF_IMAGES_IN_FW_BANK=${NR_IMAGES_PER_FWU_BANK}"
 # Set the Aspen variant
 EXTRA_OECMAKE += " \
     -D TFM_PLATFORM_VARIANT="${@oe.utils.conditional('RD_ASPEN_VARIANT', 'rtl', 'rtl', 'fvp', d)}" \
+    -D TFM_RTL_VARIANT="${@oe.utils.conditional('RD_ASPEN_RTL_VARIANT', 'fpga', 'fpga', 'emu', d)}" \
 "
 
 # cSpell:enable

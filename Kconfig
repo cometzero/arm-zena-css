@@ -55,6 +55,29 @@ config RD_ASPEN_VARIANT
     # Fallback when EULA not accepted (neither bool is set)
     default "cfg1"
 
+if RD_ASPEN_RTL
+
+choice
+    prompt "RD-Aspen RTL Variant"
+    default RD_ASPEN_RTL_EMULATION
+
+config RD_ASPEN_RTL_FPGA
+    bool "FPGA"
+
+config RD_ASPEN_RTL_EMULATION
+    bool "Emulation"
+
+endchoice
+
+config RD_ASPEN_RTL_VARIANT
+    string
+    default "fpga" if RD_ASPEN_RTL_FPGA
+    default "emu" if RD_ASPEN_RTL_EMULATION
+    default "emu"
+
+endif # RD_ASPEN_RTL
+
+
 if ARM_FVP_EULA_ACCEPT_CHOICE
 
 choice
