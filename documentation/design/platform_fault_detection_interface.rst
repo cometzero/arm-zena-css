@@ -10,7 +10,6 @@
 Platform Fault Detection Interface (PFDI)
 #########################################
 
-********
 Overview
 ********
 
@@ -29,13 +28,16 @@ and bring-up. Arm Software Test Libraries (STL) can be integrated as the PFDI fi
 test backend. To enable STL support and obtain access, please contact
 Arm or visit :link_subs:`rd-aspen:arm-stl`.
 
-************
+Application Processor PFDI Implementation
+*****************************************
+
+
 Architecture
-************
+============
 
 The PFDI framework consists of the following key components:
 
-2. **Trusted Firmware-A**
+1. **Trusted Firmware-A**
 
    * **SMC Service Handlers**: Secure Monitor Call (SMC) handlers expose PFDI
      services to non-secure world software as the Linux kernel. These SMC interfaces
@@ -49,31 +51,31 @@ The PFDI framework consists of the following key components:
      implementation does not perform actual fault detection but provides structural
      integration to validate the PFDI framework.
 
-3. **Linux Kernel PFDI Driver**
+2. **Linux Kernel PFDI Driver**
 
    * A miscellaneous character device driver responsible for interacting with
      the firmware via Secure Monitor Calls (SMC).
    * It serves as the bridge between the user space and the firmware.
 
-4. **User Space PFDI Library**
+3. **User Space PFDI Library**
 
    * The Platform Fault Detection Interface (PFDI) library provides a standardized
      API for interacting with fault detection interface driver in a Linux environment.
    * It enables platform-specific tests, version management, and forcing errors by
      abstracting the Input Output Control (ioctl) operations complexity.
 
-5. **User Space PFDI Tool**
+4. **User Space PFDI Tool**
 
    * The Platform Fault Detection Interface (PFDI) Tool is implemented to help developers
      analyze, correct, generate, and pack YAML configuration files that define CPU task ranges.
 
-6. **User Space PFDI Sample Application**
+5. **User Space PFDI Sample Application**
 
    * Command-line utility or background service to initiate and log test results.
    * Useful for demonstration, diagnostics, or integration with larger
      health monitoring systems.
 
-7. **User Space Command Line Interface**
+6. **User Space Command Line Interface**
 
    * Command-line utility to
 
@@ -83,9 +85,8 @@ The PFDI framework consists of the following key components:
       #. Inject PFDI errors.
       #. Query the PFDI test count.
 
-****************
 Interaction Flow
-****************
+================
 
 The PFDI framework facilitates a multi-layered interaction between user space application
 and platform firmware. Below is the typical flow of interaction:
@@ -156,6 +157,117 @@ the Platform Fault Detection Interface.
 
 The PFDI ACS test suite is executed as part of the validation flow to
 verify compliance with the PFDI specification.
+
+.. _si_aspen_design_platform_fault_detection_interface:
+
+Safety Island Cluster 1 PFDI Implementation
+*******************************************
+
+Architecture
+============
+
+The Safety Island Cluster 1 PFDI framework is implemented on top of Zephyr Real Time
+Operating System, which contains the following blocks:
+
+1. **PFDI Driver**
+
+   * **PFDI Module**: Executes in EL1 (platform firmware) and interfaces with the
+     platform fault detection logic to initiate fault checks.
+   * **Reference PFDI Firmware Test Implementation**: The framework provides a
+     reference implementation of the PFDI firmware test APIs. It is intended for
+     use in simulation, bring-up, or in environments where platform-specific logic
+     is not yet integrated. This implementation does not perform actual fault
+     detection; it provides structural integration to validate the PFDI framework.
+
+2. **PFDI Subsystem**
+
+   * The PFDI subsystem manager interacts with the firmware through PFDI Driver public
+     APIs.
+   * The subsystem schedules periodic PFDI fault checks on each online CPU at power on.
+     Configure the periodic interval in Kconfig.
+   * It serves as the bridge between the user-facing shell environment and the firmware.
+
+3. **PFDI Shell Utility**
+
+   * The PFDI shell utility provides a standardized command-line interface in the Zephyr
+     shell environment.
+
+   * Command-line utility to
+
+      #. Run PFDI Online (Onl) test.
+      #. Query the firmware library version.
+      #. Query the Out-of-Reset (OoR) PFDI results.
+      #. Inject PFDI errors.
+      #. Query the online (Onl) status.
+      #. Enable or disable the online test.
+      #. Query the number of PFDI blocks and parts.
+
+Interaction Flow
+================
+
+The PFDI framework enables interaction between the user-facing shell utilities
+and platform firmware. The following steps describe the interaction flow:
+
+Out-of-Reset PFDI
+-----------------
+
+1. **Primary Core**
+
+   * During early cold boot, the primary core runs the OoR PFDI tests and reports the
+     results.
+
+2. **Secondary Cores**
+
+   * The primary core releases the secondary cores from reset.
+   * Each secondary core runs its OoR PFDI tests and reports the results.
+
+3. **On Failure Cases**
+
+   * In this reference implementation, the framework reports the result, logs failures,
+     and continues boot. The PFDI framework provides a post-run hook that can be used
+     to implement the platform specific behavior on failure.
+
+Online PFDI
+-----------
+
+1. **User Initiation**
+
+   * A user-facing PFDI shell command invokes a function from the PFDI subsystem to
+     request a fault detection test.
+   * The shell command creates a control request.
+   * The subsystem sends the request to the PFDI driver.
+
+2. **PFDI Subsystem Mediation**
+
+   * The PFDI subsystem schedules periodic PFDI fault checks on each online CPU at
+     power on.
+   * The subsystem receives the request and forwards it to the PFDI driver through
+     the CPU worker thread.
+
+3. **Platform Firmware Execution**
+
+   * The PFDI driver provides handlers that integrate with the firmware test library.
+
+4. **Test Execution in EL1**
+
+   * The firmware test library validates CPU functional logic.
+   * The result is captured and returned through the PFDI driver.
+
+The following diagram shows the modules and interaction flow that implement
+the Platform Fault Detection Interface.
+
+|
+
+.. figure:: ../images/si_platform_fault_detection_interface.*
+   :align: center
+   :alt: Safety Island Cluster 1 Platform Fault Detection Interface
+
+   Safety Island Cluster 1 Platform Fault Detection Interface
+
+|
+
+PFDI on R82AE follows the standard PFDI architecture semantics. The PFDI ACS
+compliance tests are not intended to be run on R82AE platforms
 
 ****************************************************
 Platform Fault Detection Interface (PFDI) Monitoring

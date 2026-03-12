@@ -280,6 +280,7 @@ MIDR
 mkboth
 mmio
 modsign
+MPID
 MPIDR
 mtid
 mtools

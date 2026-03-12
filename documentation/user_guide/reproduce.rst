@@ -873,8 +873,8 @@ UART console window. A successful test will print output similar to:
 See :ref:`rd_aspen_automated_validation` for more details on how to trigger the
 automated :ref:`validation <rd_aspen_sbistc_integration_test_validation>`.
 
-Platform Fault Detection Interface (PFDI)
-=========================================
+Platform Fault Detection Interface (PFDI) in Primary Compute
+============================================================
 
 The Software Reference Stack currently supports the
 :link_subs:`rd-aspen:pfdi-spec`, which is used to detect hardware
@@ -1120,6 +1120,393 @@ the PFDI library, and the application.
 
 See :ref:`rd_aspen_automated_validation` for more details on how to trigger the
 automated :ref:`validation <rd_aspen_pfdi_tests_validation>`.
+
+Platform Fault Detection Interface (PFDI) in Safety Island Cluster 1
+====================================================================
+
+The Software Reference Stack currently supports the Platform Fault Detection
+Interface on Safety Island Cluster 1. The interface detects hardware faults by
+registering firmware test libraries with the framework.
+
+For more technical information on PFDI’s architecture and design, see
+:ref:`si_aspen_design_platform_fault_detection_interface`.
+
+The Software Reference Stack uses dummy PFDI firmware unless you integrate the
+Arm Software Test Library (STL). This STL can be integrated as the real PFDI
+firmware test backend. To enable STL support and obtain access, contact
+Arm or visit :link_subs:`rd-aspen:arm-stl`.
+
+Open the configuration menu:
+
+.. code-block:: console
+
+  kas menu arm-zena-css/Kconfig
+
+1. Select ``Platform Variant`` > ``RD-Aspen CFG2``
+2. Select ``Use Case`` > ``Arm Automotive Solutions Demo``.
+3. Select ``Build``.
+
+After the build completes, start the FVP and run the Software Reference Stack:
+
+.. code-block:: console
+
+  kas shell -c "../layers/meta-arm/scripts/runfvp -t tmux --verbose"
+
+Ensure that the tmux window titled ``terminal_uart_si_cluster1`` is selected.
+If not, press ``Ctrl-b w`` from the tmux session, navigate to the terminal
+``terminal_uart_si_cluster1`` window and press ``Enter``.
+
+The subsystem module that runs the PFDI in the background starts automatically.
+
+The **PFDI Shell** provides a command-line interface for interacting with the Platform
+Fault Detection Interface. The shell utility supports several operations:
+
+The following boot log appears on the SI CL1 terminal upon successful booting:
+
+   .. code-block:: text
+
+    Out of Reset (OoR) completed on CPU: 0
+    *** Booting Zephyr OS build v4.1.0 ***
+    Out of Reset (OoR) completed on CPU: 1
+    Secondary CPU core 1 (MPID:0x10100) is up
+    Out of Reset (OoR) completed on CPU: 2
+    Secondary CPU core 2 (MPID:0x10200) is up
+    Out of Reset (OoR) completed on CPU: 3
+    Secondary CPU core 3 (MPID:0x10300) is up
+    [00:00:00.000,000] <inf> pfdi_mgmt: PFDI service ready (4 CPUs)
+
+1. Show usage of pfdi commands:
+
+   .. code-block:: console
+
+     pfdi
+
+   Expected output:
+
+   .. code-block:: text
+
+    pfdi - Platform Fault Detection Subsystem commands.
+           Common argument:
+           <cpu> : Logical CPU index (0-based)
+           Block model:
+           A block is a logical group of related PFDI test cases.
+           Each block contains multiple indexed tests.
+           <blk_id> selects the block (1-based).
+           <start> and <end> select an inclusive test index range
+           within the selected block.
+
+    Subcommands:
+      run          : Execute PFDI tests once.
+                     Optional arguments:
+                     <blk_id> : Test block ID (1-based)
+                     <start>  : Start test index (1-based, inclusive)
+                     <end>    : End test index (inclusive, >= <start>)
+                     Usage:
+                     pfdi run <cpu>
+                     pfdi run <cpu> <blk_id>
+                     pfdi run <cpu> <blk_id> <start> <end>
+
+      info         : Show firmware meta-data.
+                     Usage:
+                     pfdi info <cpu>
+
+      count        : Query supported blocks or parts.
+                     Optional arguments:
+                     <blk_id> : Test block ID (1-based)
+                     Usage:
+                     pfdi count <cpu>
+                     pfdi count <cpu> <blk_id>
+                     Behavior:
+                     Without <blk_id> : prints number of supported blocks.
+                     With <blk_id>    : prints number of parts in the block.
+
+      result       : Show Out-of-Reset (OoR) result.
+                     Usage:
+                     pfdi result <cpu>
+
+      force-error  : Inject a simulated fault.
+                     Usage:
+                     pfdi force-error <cpu> <error_id>
+
+      set-status   : Enable or disable periodic execution.
+                     Usage:
+                     pfdi set-status <cpu> <0|1>
+                     Values:
+                     0 = disable, 1 = enable
+
+      get-status   : Show periodic execution status.
+                     Usage:
+                     pfdi get-status <cpu>
+
+2. Retrieve the status of the PFDI periodic runner:
+
+   .. code-block:: console
+
+      pfdi get-status <core_id>
+
+  - ``<core_id>``: Core number to retrieve the status for
+
+  Example:
+
+  .. code-block:: console
+
+    pfdi get-status 0
+
+  Expected output:
+
+  .. code-block:: text
+
+      pfdi: cpu0 running (period: 60 ms)
+
+3. Enable or disable the PFDI periodic execution:
+
+   .. code-block:: console
+
+      pfdi set-status <core_id> <state>
+
+  - ``<core_id>``: Core number to disable or enable.
+  - ``<state>``: State to set for the periodic execution.
+
+  Example:
+
+  .. code-block:: console
+
+    pfdi set-status 0 0
+
+  Expected output:
+
+  .. code-block:: text
+
+      pfdi: cpu0 periodic disabled
+
+  .. code-block:: console
+
+    pfdi get-status 0
+
+  Expected output:
+
+  .. code-block:: text
+
+      pfdi: cpu0 stopped
+
+  .. code-block:: console
+
+    pfdi set-status 0 1
+
+  Expected output:
+
+  .. code-block:: text
+
+      pfdi: cpu0 periodic enabled
+
+  .. code-block:: console
+
+    pfdi get-status 0
+
+  Expected output:
+
+  .. code-block:: text
+
+      pfdi: cpu0 running (period: 60 ms)
+
+4. Display the firmware PFDI library version
+
+  Use the following command:
+
+  .. code-block:: console
+
+    pfdi info <core_id>
+
+  - ``<core_id>``: Core number to retrieve the version for
+
+  Example:
+
+  .. code-block:: console
+
+    pfdi info 0
+
+  Expected output:
+
+  .. code-block:: text
+
+    pfdi: cpu0 firmware: stub implementation detected (no vendor library)
+
+5. Display the number of available PFDI test blocks
+
+  Use the following command:
+
+  .. code-block:: console
+
+    pfdi count <core_id>
+
+  - ``<core_id>``: Core number to retrieve the number of test blocks for
+
+  Example:
+
+  .. code-block:: console
+
+    pfdi count 0
+
+  Expected output:
+
+  .. code-block:: text
+
+      pfdi: cpu0 supports 11 blocks
+
+6. Display the number of available PFDI test parts in the blocks
+
+  Use the following command:
+
+  .. code-block:: console
+
+    pfdi count <core_id> <blk_id>
+
+  - ``<core_id>``: Core number to retrieve the number of test blocks
+  - ``<blk_id>``: Block number to retrieve the number of test parts for
+
+  Example:
+
+  .. code-block:: console
+
+    pfdi count 0 1
+
+  Expected output:
+
+  .. code-block:: text
+
+      pfdi: cpu0, block id 1 supports 10 parts
+
+7. Retrieve Out-of-Reset (OoR) PFDI tests results
+
+  Query the OoR tests results for a specific core:
+
+  .. code-block:: console
+
+    pfdi result <core_id>
+
+  - ``<core_id>``: Core number to retrieve results for
+
+  Example:
+
+  .. code-block:: console
+
+    pfdi result 0
+
+  Expected output:
+
+  .. code-block:: text
+
+    pfdi: cpu0 OoR status: SUCCESS, success: 100, skipped: 0, scheduled: 100
+
+8. Initiate online PFDI test
+
+  Run online PFDI tests for a specific core:
+
+  .. code-block:: console
+
+    pfdi run <core_id>
+
+  - ``<core_id>``: Core number to run tests for
+
+  Example:
+
+  .. code-block:: console
+
+    pfdi run 0
+
+  Expected output:
+
+  .. code-block:: text
+
+    pfdi: run completed: cpu0 all blocks (rc=0)
+    pfdi: stats: scheduled: 100, success: 100, skipped: 0
+
+  Run online PFDI tests for a specific block:
+
+  .. code-block:: console
+
+    pfdi run <core_id> <blk_id>
+
+  - ``<core_id>``: Core number to run tests
+  - ``<blk_id>``: Block id to run test for
+
+  Example:
+
+  .. code-block:: console
+
+    pfdi run 0 1
+
+  Expected output:
+
+  .. code-block:: text
+
+    pfdi: run completed: cpu0 block id 1 all parts (rc=0)
+    pfdi: stats: scheduled: 10, success: 10, skipped: 0
+
+  Run online PFDI tests for a specific part range:
+
+  .. code-block:: console
+
+    pfdi run <core_id> <blk_id> <start> <end>
+
+  - ``<core_id>``: Core number to run tests
+  - ``<blk_id>`` : Block id to run test
+  - ``<start>``  : start part index to run test
+  - ``<end>``    : end part index to run test for
+
+  Example:
+
+  .. code-block:: console
+
+    pfdi run 0 1 1 2
+
+  Expected output:
+
+  .. code-block:: text
+
+    pfdi: run completed: cpu0 block id 1  part range: 1->2 rc=0
+    pfdi: stats: scheduled: 2, success: 2, skipped: 0
+
+9. Force error command to simulate a platform fault by injecting an error into
+   a target core. The next command that targets the specified core returns the injected error.
+   Note that:
+
+  - No actual hardware error occurs, this is purely a simulation.
+  - The forced error is automatically cleared after it is reported once by the targeted core.
+  - All cores and error ID combinations are permitted.
+
+  .. code-block:: console
+
+    pfdi force-error <core_id> <error_id>
+
+  - ``<core_id>``: Core number to run tests
+  - ``<error_id>`` : Error id to inject for the targeted core
+
+  Example:
+
+  .. code-block:: console
+
+    pfdi force-error 0 -2
+
+  Expected output:
+
+  .. code-block:: text
+
+    pfdi: forced error-id: -2 on cpu0
+
+  To confirm the error, run a command that targets the specified core.
+
+  Example:
+
+  .. code-block:: console
+
+    pfdi info 0
+
+  Expected output:
+
+  .. code-block:: text
+
+    pfdi: info failed (cpu0, err=-2)
 
 RAS error processing demo
 =========================
