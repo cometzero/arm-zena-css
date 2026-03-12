@@ -16,7 +16,8 @@ FILESEXTRAPATHS:prepend := "${THISDIR}/files/fvp-rd-aspen:"
 SRC_URI:append = " \
     file://0001-core-lsp-add-LSP-for-RAS-error-injection-via-FF-A.patch \
     file://0002-core-kernel-add-LSP-handling-for-SPs.patch \
-"
+    file://0003-plat-automotive_rd-gate-FPGA-UART-settings.patch \
+    "
 # cSpell:enable
 
 COMPATIBLE_MACHINE      = "fvp-rd-aspen"
@@ -33,6 +34,7 @@ EXTRA_OEMAKE += " CFG_CORE_FFA=y \
                   CFG_MAP_EXT_DT_SECURE=y \
                   ${@'CFG_RAS_LSP_PLAT_RDASPEN=y' if d.getVar('RAS_ERROR_INJECTION_LSP') else ''} \
                   ${@'CFG_RAS_LSP=y' if d.getVar('RAS_ERROR_INJECTION_LSP') else ''} \
+                  ${@'CFG_RDASPEN_FPGA=y' if (d.getVar('RD_ASPEN_VARIANT') == 'rtl' and d.getVar('RD_ASPEN_RTL_VARIANT') == 'fpga') else ''} \
                   PLATFORM=${OPTEEMACHINE} \
                   "
 

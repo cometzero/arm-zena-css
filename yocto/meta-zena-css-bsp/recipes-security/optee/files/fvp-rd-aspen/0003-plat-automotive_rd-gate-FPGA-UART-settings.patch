@@ -1,0 +1,44 @@
+From d6deac6fc99d0ab191ab8a16259d0e9b7f0481f5 Mon Sep 17 00:00:00 2001
+From: Niranjan S <niranjan.s@arm.com>
+Date: Thu, 26 Feb 2026 13:23:00 +0530
+Subject: [PATCH] plat: automotive_rd: gate FPGA UART settings
+
+This commit adds build-time gating to:
+* Detect RD-Aspen FPGA platform variants
+* Adjust UART parameters for FPGA builds.
+
+It enables the FPGA path only for the RTL FPGA variant,
+then applies FPGA-specific baud rate and UART clock.
+
+Upstream-Status: Pending
+
+Signed-off-by: Niranjan S <niranjan.s@arm.com>
+---
+ core/arch/arm/plat-automotive_rd/platform_config.h | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/core/arch/arm/plat-automotive_rd/platform_config.h b/core/arch/arm/plat-automotive_rd/platform_config.h
+index 92184020d..ae16c759f 100644
+--- a/core/arch/arm/plat-automotive_rd/platform_config.h
++++ b/core/arch/arm/plat-automotive_rd/platform_config.h
+@@ -21,11 +21,16 @@
+ #define DRAM1_SIZE			SIZE_2G
+ 
+ /* UART constants */
++#if defined(CFG_RDASPEN_FPGA)
++#define UART_BAUDRATE			38400
++#define CONSOLE_UART_CLK_IN_HZ		UL(10000000)
++#else
+ #define UART_BAUDRATE			115200
++#define CONSOLE_UART_CLK_IN_HZ		UL(24000000)
++#endif
+ #define CONSOLE_BAUDRATE		UART_BAUDRATE
+ #define UART1_BASE			UL(0x1a410000)
+ #define CONSOLE_UART_BASE		UART1_BASE
+-#define CONSOLE_UART_CLK_IN_HZ		UL(24000000)
+ 
+ /* GIC related constants */
+ #define GICD_BASE			UL(0x20000000)
+-- 
+2.34.1
+
