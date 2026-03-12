@@ -1,0 +1,51 @@
+From fffb72adef5590140ac2cd86ef1801a3155a6ef2 Mon Sep 17 00:00:00 2001
+From: Niranjan S <niranjan.s@arm.com>
+Date: Thu, 26 Feb 2026 10:57:53 +0530
+Subject: [PATCH] prod/rdaspen: Set FPGA RTL REFCLK and syscnt increment
+
+Use a 10 MHz REFCLK and update the system counter increment for the
+RTL FPGA variant to preserve the 1 GHz tick scaling. Leave non-FPGA
+variants unchanged.
+
+Upstream-Status: Pending
+Signed-off-by: Niranjan S <niranjan.s@arm.com>
+---
+ .../rdaspen/si0_ramfw/config_gtimer.c            | 16 ++++++++++++++--
+ 1 file changed, 14 insertions(+), 2 deletions(-)
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_gtimer.c b/product/automotive-rd/rdaspen/si0_ramfw/config_gtimer.c
+index 6829e44a2..00f3ce0a2 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_gtimer.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_gtimer.c
+@@ -18,14 +18,26 @@
+ #include <fwk_module.h>
+ #include <fwk_time.h>
+ 
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_RTL) && \
++    (RD_ASPEN_RTL_VARIANT == RD_ASPEN_RTL_VARIANT_FPGA)
+ /* REF_CLK input clock speed */
+-#define CLOCK_RATE_REFCLK (125UL * FWK_MHZ)
++#    define CLOCK_RATE_REFCLK (10UL * FWK_MHZ)
++
++/*
++ * System Counter per-tick increment value required for 1GHz clock speed
++ * (1GHz / CLOCK_RATE_REFCLK) = 100.
++ */
++#    define SYSCNT_INCR 100
++#else
++/* REF_CLK input clock speed */
++#    define CLOCK_RATE_REFCLK (125UL * FWK_MHZ)
+ 
+ /*
+  * System Counter per-tick increment value required for 1GHz clock speed
+  * (1GHz / CLOCK_RATE_REFCLK) = 8.
+  */
+-#define SYSCNT_INCR 8
++#    define SYSCNT_INCR       8
++#endif
+ 
+ /*
+  * Offsets of the system counter implementation defined registers.
+-- 
+2.34.1
+
