@@ -96,6 +96,11 @@ Documentation structure
     Documents new features, bug fixes, limitations, and any other changes
     provided under each Arm Zena CSS release.
 
+  * :link_subs:`common:sw-ref-stack-docs`
+
+    Provides the Arm Automotive Solutions documentation, including shared
+    release information and test automation references.
+
 
 *********************
 Arm Zena CSS overview
@@ -288,7 +293,7 @@ deploy a product derived from Arm reference solutions.
 Repository structure
 ********************
 
-The Arm Zena CSS repository (|arm auto solutions repository|) is
+The Arm Zena CSS repository (|arm zena css repository|) is
 structured as follows:
 
   * ``arm-zena-css``:

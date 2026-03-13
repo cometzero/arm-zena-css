@@ -6,9 +6,9 @@
 
 .. _rd-aspen-index:
 
-########################################
-|Arm| Automotive Solutions documentation
-########################################
+############################
+|Arm| Zena CSS documentation
+############################
 
  .. toctree::
    :maxdepth: 3

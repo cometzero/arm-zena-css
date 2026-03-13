@@ -178,7 +178,7 @@ env_gitlab_ci = os.environ.get('CI_COMMIT_REF_NAME', 'main')
 env_rtd = os.environ.get('READTHEDOCS_GIT_IDENTIFIER', env_gitlab_ci)
 
 arm_zena_css_version = os.environ.get(
-    'RTD_ENV_ARM_AUTO_SOLUTIONS_VERSION', env_rtd)
+    'RTD_ENV_ARM_ZENA_CSS_VERSION', env_rtd)
 
 # The following variables are mostly used for pdf generation
 version = arm_zena_css_version
@@ -188,9 +188,11 @@ release = arm_zena_css_version
 kas_version = "4.8.1"
 
 # sw-ref-stack version used for docs links/substitutions.
-# Default to "main" for dev builds. For a release docs build, override:
-# SW_REF_STACK_VERSION=<tag-or-branch>
-sw_ref_stack_version = os.environ.get("SW_REF_STACK_VERSION", "main").strip("'\"")
+sw_ref_stack_version = os.environ.get(
+    'RTD_ENV_ARM_AUTO_SOLUTIONS_VERSION', 'main').strip("'\"")
+sw_ref_stack_docs_version = (
+    'latest' if sw_ref_stack_version == 'main' else sw_ref_stack_version
+)
 
 # The variable yocto_version needs to come first because
 # there are variables that refer to it later.
@@ -396,6 +398,7 @@ link_subs = {
         'safety-island': ('Safety Island Actuation Demo', f'https://safety-island-actuation-demo.docs.arm.com'),
         'sec-if-ex': ('Security Interface Extension (SIE)', f'https://developer.arm.com/documentation/102872/0100'),
         'smcf-den0108': ('SMCF Architecture Specification', f'https://developer.arm.com/documentation/Den0108/latest/'),
+        'sw-ref-stack-docs': ('Arm Automotive Solutions documentation', f'https://arm-auto-solutions.docs.arm.com/en/{sw_ref_stack_docs_version}/'),
         'sve2-guide': ('SVE2 guide', f'https://developer.arm.com/documentation/102340/0100/Introducing-SVE2'),
         'tf-a': ('Trusted Firmware-A repository', f'https://git.trustedfirmware.org/TF-A/trusted-firmware-a.git/+/{trusted_firmware_a_base_version}'),
         'tf-m-repo': ('Trusted Firmware-M repository', f'https://git.trustedfirmware.org/TF-M/trusted-firmware-m.git/+/{trusted_firmware_m_version}'),
