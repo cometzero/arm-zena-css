@@ -1,0 +1,328 @@
+From f2d6183b96e99a21a3048f95bb0781fb4d53680f Mon Sep 17 00:00:00 2001
+From: Niranjan S <niranjan.s@arm.com>
+Date: Fri, 13 Mar 2026 14:48:47 +0530
+Subject: [PATCH] feat(rdaspen): split DT by platform and gate RTL FPGA UART
+ config
+
+Split the RD-Aspen device tree into common and platform-specific files,
+and select the matching HW config DTS for FVP and RTL builds.
+
+Gate FPGA-specific UART clock and baud settings so they are applied only
+for the RTL fpga sub-variant.
+
+Upstream-Status: Pending
+Signed-off-by: Niranjan S <niranjan.s@arm.com>
+---
+ fdts/{rdaspen.dts => rdaspen.dtsi}            | 63 +---------------
+ fdts/rdaspen_fvp.dts                          | 71 +++++++++++++++++++
+ fdts/rdaspen_rtl.dts                          | 36 ++++++++++
+ .../platform/rdaspen/include/platform_def.h   |  6 ++
+ .../platform/rdaspen/platform.mk              | 40 +++++++----
+ 5 files changed, 140 insertions(+), 76 deletions(-)
+ rename fdts/{rdaspen.dts => rdaspen.dtsi} (84%)
+ create mode 100644 fdts/rdaspen_fvp.dts
+ create mode 100644 fdts/rdaspen_rtl.dts
+
+diff --git a/fdts/rdaspen.dts b/fdts/rdaspen.dtsi
+similarity index 84%
+rename from fdts/rdaspen.dts
+rename to fdts/rdaspen.dtsi
+index a08878a51..30c5a71ca 100644
+--- a/fdts/rdaspen.dts
++++ b/fdts/rdaspen.dtsi
+@@ -4,8 +4,6 @@
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+ 
+-/dts-v1/;
+-
+ #include <dt-bindings/interrupt-controller/arm-gic.h>
+ #include "rdaspen-defs.dtsi"
+ 
+@@ -59,19 +57,12 @@
+ 	L3_CACHE
+ 	DSU_PMU
+ 
+-	memory@80000000 {
++	memory0: memory@80000000 {
+ 		device_type = "memory";
+ 
+ 		/* Bank 0: start = 0x0000_0000_8000_0000, size = ~2 GiB (0x7F00_0000) */
+-		/* Bank 1 (FVP): start = 0x0000_0200_0000_0000, size = 2 GiB  (0x8000_0000) */
+-		/* Bank 1 (RTL): start = 0x0000_0200_0000_0000, size = 30 GiB  (0x7_8000_0000) */
+ 		reg = <
+ 			0x00000000  0x80000000  0x00000000  0x7F000000
+-#ifdef RD_ASPEN_VARIANT_FVP
+-			0x00000200  0x00000000  0x00000000  0x80000000
+-#else
+-			0x00000200  0x00000000  0x00000007  0x80000000
+-#endif
+ 		>;
+ 	};
+ 
+@@ -129,7 +120,7 @@
+ 		};
+ 	};
+ 
+-	soc {
++	soc: soc {
+ 		compatible = "simple-bus";
+ 		#address-cells = <2>;
+ 		#size-cells = <2>;
+@@ -201,56 +192,6 @@
+ 			interrupts = <GIC_SPI 50 IRQ_TYPE_LEVEL_HIGH>;
+ 		};
+ 
+-#ifdef RD_ASPEN_VARIANT_FVP
+-		rtc@300d0000 {
+-			compatible = "arm,pl031", "arm,primecell";
+-			reg = <0x0 0x300d0000 0x0 0x10000>;
+-			interrupts = <GIC_SPI 268 IRQ_TYPE_LEVEL_HIGH>;
+-			clocks = <&soc_clk24mhz>;
+-			clock-names = "apb_pclk";
+-		};
+-
+-		virtio-net@30060000 {
+-			compatible = "virtio,mmio";
+-			reg = <0x0 0x30060000 0x0 0x10000>;
+-			interrupts = <GIC_SPI 261 IRQ_TYPE_LEVEL_HIGH>;
+-		};
+-
+-		/* OS storage */
+-		virtio-block@30020000 {
+-			compatible = "virtio,mmio";
+-			reg = <0x0 0x30020000 0x0 0x10000>;
+-			interrupts = <GIC_SPI 257 IRQ_TYPE_LEVEL_HIGH>;
+-		};
+-
+-		/* Distro installation media */
+-		virtio-block@30030000 {
+-			compatible = "virtio,mmio";
+-			reg = <0x0 0x30030000 0x0 0x10000>;
+-			interrupts = <GIC_SPI 258 IRQ_TYPE_LEVEL_HIGH>;
+-		};
+-
+-		/* SystemReady ACS validation media */
+-		virtio-block@30040000 {
+-			compatible = "virtio,mmio";
+-			reg = <0x0 0x30040000 0x0 0x10000>;
+-			interrupts = <GIC_SPI 259 IRQ_TYPE_LEVEL_HIGH>;
+-		};
+-
+-		/* User data media */
+-		virtio-block@30050000 {
+-			compatible = "virtio,mmio";
+-			reg = <0x0 0x30050000 0x0 0x10000>;
+-			interrupts = <GIC_SPI 260 IRQ_TYPE_LEVEL_HIGH>;
+-		};
+-
+-		virtio-rng@30080000 {
+-			compatible = "virtio,mmio";
+-			reg = <0x0 0x30080000 0x0 0x10000>;
+-			interrupts = <GIC_SPI 263 IRQ_TYPE_LEVEL_HIGH>;
+-		};
+-#endif
+-
+ 		ras-ffh@ffa00000 {
+ 			compatible = "arm,ras-ffh";
+ 			reg = <0x0 0xffa00000 0x0 0x00100000>;
+diff --git a/fdts/rdaspen_fvp.dts b/fdts/rdaspen_fvp.dts
+new file mode 100644
+index 000000000..e6dbfa4b7
+--- /dev/null
++++ b/fdts/rdaspen_fvp.dts
+@@ -0,0 +1,71 @@
++/*
++ * Copyright (c) 2026, Arm Limited. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++/dts-v1/;
++
++#include "rdaspen.dtsi"
++
++&memory0 {
++	/*
++	 * FVP memory map:
++	 * - Bank 0: start = 0x0000_0000_8000_0000, size = ~2 GiB (0x7F00_0000)
++	 * - Bank 1: start = 0x0000_0200_0000_0000, size = 2 GiB (0x8000_0000)
++	 */
++	reg = <
++		0x00000000  0x80000000  0x00000000  0x7F000000
++		0x00000200  0x00000000  0x00000000  0x80000000
++	>;
++};
++
++&soc {
++	rtc@300d0000 {
++		compatible = "arm,pl031", "arm,primecell";
++		reg = <0x0 0x300d0000 0x0 0x10000>;
++		interrupts = <GIC_SPI 268 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&soc_clk24mhz>;
++		clock-names = "apb_pclk";
++	};
++
++	virtio-net@30060000 {
++		compatible = "virtio,mmio";
++		reg = <0x0 0x30060000 0x0 0x10000>;
++		interrupts = <GIC_SPI 261 IRQ_TYPE_LEVEL_HIGH>;
++	};
++
++	/* OS storage */
++	virtio-block@30020000 {
++		compatible = "virtio,mmio";
++		reg = <0x0 0x30020000 0x0 0x10000>;
++		interrupts = <GIC_SPI 257 IRQ_TYPE_LEVEL_HIGH>;
++	};
++
++	/* Distro installation media */
++	virtio-block@30030000 {
++		compatible = "virtio,mmio";
++		reg = <0x0 0x30030000 0x0 0x10000>;
++		interrupts = <GIC_SPI 258 IRQ_TYPE_LEVEL_HIGH>;
++	};
++
++	/* SystemReady ACS validation media */
++	virtio-block@30040000 {
++		compatible = "virtio,mmio";
++		reg = <0x0 0x30040000 0x0 0x10000>;
++		interrupts = <GIC_SPI 259 IRQ_TYPE_LEVEL_HIGH>;
++	};
++
++	/* User data media */
++	virtio-block@30050000 {
++		compatible = "virtio,mmio";
++		reg = <0x0 0x30050000 0x0 0x10000>;
++		interrupts = <GIC_SPI 260 IRQ_TYPE_LEVEL_HIGH>;
++	};
++
++	virtio-rng@30080000 {
++		compatible = "virtio,mmio";
++		reg = <0x0 0x30080000 0x0 0x10000>;
++		interrupts = <GIC_SPI 263 IRQ_TYPE_LEVEL_HIGH>;
++	};
++};
+diff --git a/fdts/rdaspen_rtl.dts b/fdts/rdaspen_rtl.dts
+new file mode 100644
+index 000000000..9f44a30da
+--- /dev/null
++++ b/fdts/rdaspen_rtl.dts
+@@ -0,0 +1,36 @@
++/*
++ * Copyright (c) 2026, Arm Limited. All rights reserved.
++ *
++ * SPDX-License-Identifier: BSD-3-Clause
++ */
++
++/dts-v1/;
++
++#include "rdaspen.dtsi"
++
++&memory0 {
++	/*
++	 * RTL memory map:
++	 * - Bank 0: start = 0x0000_0000_8000_0000, size = ~2 GiB (0x7F00_0000)
++	 * - Bank 1: start = 0x0000_0200_0000_0000, size = 30 GiB (0x780000000)
++	 */
++	reg = <
++		0x00000000  0x80000000  0x00000000  0x7F000000
++		0x00000200  0x00000000  0x00000007  0x80000000
++	>;
++};
++
++#ifdef RD_ASPEN_VARIANT_FPGA
++/ {
++	uart_clk10mhz: clk10mhz {
++		compatible = "fixed-clock";
++		#clock-cells = <0>;
++		clock-frequency = <10000000>;
++		clock-output-names = "refclk10mhz";
++	};
++};
++
++&soc_serial0 {
++	clocks = <&uart_clk10mhz>, <&soc_clk24mhz>;
++};
++#endif
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+index d19999eb9..d78aae1d5 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+@@ -130,7 +130,13 @@
+ /* UART Related Constants */
+ #define SOC_CSS_SEC_UART_BASE			UL(0x1A410000)
+ #define SOC_CSS_UART_SIZE			SZ_64K
++#ifdef RD_ASPEN_VARIANT_FPGA
++#define SOC_CSS_UART_CLK_IN_HZ			UL(10000000)
++#undef  ARM_CONSOLE_BAUDRATE
++#define ARM_CONSOLE_BAUDRATE			38400
++#else
+ #define SOC_CSS_UART_CLK_IN_HZ			UL(24000000)
++#endif
+ #define PLAT_ARM_BOOT_UART_BASE			SOC_CSS_SEC_UART_BASE
+ #define PLAT_ARM_BOOT_UART_CLK_IN_HZ		SOC_CSS_UART_CLK_IN_HZ
+ #define PLAT_ARM_RUN_UART_BASE			SOC_CSS_SEC_UART_BASE
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+index 6d18705ec..e685cd0a1 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/platform.mk
+@@ -120,13 +120,36 @@ FIP_BL2_ARGS	:=	tb-fw
+ $(eval $(call TOOL_ADD_PAYLOAD,${BUILD_PLAT}/tb_fw.crt,--tb-fw-cert))
+ endif
+ 
++# Pass variant values to platform build
++RD_ASPEN_VARIANT ?= cfg1
++RD_ASPEN_VARIANTS := cfg1 cfg2 emu fpga
++
++ifeq ($(filter $(RD_ASPEN_VARIANT), $(RD_ASPEN_VARIANTS)),)
++$(error RD_ASPEN_VARIANT must be one of: $(RD_ASPEN_VARIANTS). Got '$(RD_ASPEN_VARIANT)')
++endif
++
++$(eval $(call add_define,RD_ASPEN_VARIANT_$(call uppercase,$(RD_ASPEN_VARIANT))))
++ifneq ($(filter $(RD_ASPEN_VARIANT), cfg1 cfg2),)
++$(eval $(call add_define,RD_ASPEN_VARIANT_FVP))
++endif
++ifneq ($(filter $(RD_ASPEN_VARIANT), emu fpga),)
++$(eval $(call add_define,RD_ASPEN_VARIANT_RTL))
++endif
++
++# Select per-variant HW config DTS before listing FDT_SOURCES.
++ifneq ($(filter $(RD_ASPEN_VARIANT),emu fpga),)
++RDASPEN_HW_CONFIG_DTS	:= fdts/rdaspen_rtl.dts
++else ifneq ($(filter $(RD_ASPEN_VARIANT),cfg1 cfg2),)
++RDASPEN_HW_CONFIG_DTS	:= fdts/rdaspen_fvp.dts
++endif
++
+ # Add the FDT_SOURCES and options for Dynamic Config
+ FDT_SOURCES	+=	${RDASPEN_BASE}/fdts/${PLAT}_fw_config.dts	\
+-			fdts/${PLAT}.dts \
++			$(RDASPEN_HW_CONFIG_DTS) \
+ 			${RDASPEN_BASE}/fdts/${PLAT}_optee_spmc_manifest.dts
+ 
+ FW_CONFIG	:=	${BUILD_PLAT}/fdts/${PLAT}_fw_config.dtb
+-HW_CONFIG	:=	${BUILD_PLAT}/fdts/${PLAT}.dtb
++HW_CONFIG	:=	${BUILD_PLAT}/fdts/$(basename $(notdir $(RDASPEN_HW_CONFIG_DTS))).dtb
+ TOS_FW_CONFIG	:=	${BUILD_PLAT}/fdts/${PLAT}_optee_spmc_manifest.dtb
+ 
+ # Add the FW_CONFIG to FIP and specify the same to certtool
+@@ -173,16 +196,3 @@ ifeq ($(ENABLE_RSE_COMMS_BL2),1)
+ BL2_SOURCES	+=	${RDASPEN_BASE}/rdaspen_rse_comms.c	\
+ 			${RSE_COMMS_SOURCES}
+ endif
+-
+-# Pass variant values to platform build
+-RD_ASPEN_VARIANT ?= cfg1
+-RD_ASPEN_VARIANTS := rtl cfg1 cfg2
+-
+-ifeq ($(filter $(RD_ASPEN_VARIANT), $(RD_ASPEN_VARIANTS)),)
+-$(error RD_ASPEN_VARIANT must be one of: $(RD_ASPEN_VARIANTS). Got '$(RD_ASPEN_VARIANT)')
+-endif
+-
+-$(eval $(call add_define,RD_ASPEN_VARIANT_$(call uppercase,$(RD_ASPEN_VARIANT))))
+-ifneq ($(filter $(RD_ASPEN_VARIANT), cfg1 cfg2),)
+-$(eval $(call add_define,RD_ASPEN_VARIANT_FVP))
+-endif
+-- 
+2.34.1
+

@@ -92,6 +92,7 @@ SRC_URI:append = " \
     file://0059-fix-rdaspen-fix-SI-CL1-RemoteProc-ranges-property.patch \
     file://0060-fix-rdaspen-Increase-the-size-of-HIPC-memory.patch \
     file://0061-style-tfa-checkpatch-cleanup.patch \
+    file://0062-feat-rdaspen-split-DT-by-platform-and-gate-RTL-FPGA-UART-config.patch \
 "
 # cSpell:enable
 
@@ -132,7 +133,8 @@ EXTRA_OEMAKE:append = " \
     NR_OF_IMAGES_IN_FW_BANK=${NR_IMAGES_PER_FWU_BANK} \
     PSA_FWU_SUPPORT=1 \
     RD_ASPEN_VARIANT="${@oe.utils.conditional('RD_ASPEN_VARIANT', 'cfg1', 'cfg1', \
-                                              bb.utils.contains('RD_ASPEN_VARIANT', 'rtl',  'rtl', \
+                                              bb.utils.contains('RD_ASPEN_VARIANT', 'rtl', \
+                                              bb.utils.contains('RD_ASPEN_RTL_VARIANT', 'emu', 'emu', 'fpga', d), \
                                               'cfg2', d), d)}" \
 "
 
