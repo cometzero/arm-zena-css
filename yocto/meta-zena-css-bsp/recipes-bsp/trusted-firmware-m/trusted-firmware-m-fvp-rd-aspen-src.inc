@@ -139,6 +139,7 @@ SRC_URI:append = " \
     file://0078-rse-css-aspen-Erase-flash-before-writes-and-update-n.patch \
     file://0079-rse-Enable-image-validation-after-runtime-image-relo.patch \
     file://0080-rse-css-aspen-Split-AP-ATU-regions-for-MHU-into-S-an.patch \
+    file://0081-rse-css-aspen-Load-runtime-KEK-from-KMU-for-builtin-.patch \
 "
 
 # cSpell:enable

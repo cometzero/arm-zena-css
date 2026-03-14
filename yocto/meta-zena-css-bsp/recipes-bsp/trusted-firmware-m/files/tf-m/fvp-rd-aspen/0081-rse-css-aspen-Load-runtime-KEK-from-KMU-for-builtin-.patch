@@ -1,0 +1,114 @@
+From ee9fa0cf0a7092682cc6defc1a342d27006206f0 Mon Sep 17 00:00:00 2001
+From: Athul P Satheesan <athul.ps@arm.com>
+Date: Sat, 14 Mar 2026 18:01:37 +0530
+Subject: [PATCH] rse: css-aspen: Load runtime KEK from KMU for builtin key
+ loader
+
+Use the KMU driver to read the runtime KEK into the builtin key
+loader.
+
+Propagate TFM_RUNTIME_DECRYPTION to the BL1 shared platform interface
+so the BL1_2 runtime KEK debug block is compiled when enabled.
+
+Upstream-Status: Inappropriate [Workaround until opaque keys supported]
+Signed-off-by: Athul P Satheesan <athul.ps@arm.com>
+---
+ .../ext/target/arm/rse/common/CMakeLists.txt   |  1 +
+ .../target/arm/rse/common/bl1/rse_kmu_keys.c   | 15 +++++++++++++++
+ .../ext/target/arm/rse/common/crypto_keys.c    | 18 +++++++-----------
+ .../target/arm/rse/common/rse_kmu_slot_ids.h   |  3 +++
+ 4 files changed, 26 insertions(+), 11 deletions(-)
+
+diff --git a/platform/ext/target/arm/rse/common/CMakeLists.txt b/platform/ext/target/arm/rse/common/CMakeLists.txt
+index 2a9b00cbe..78db90394 100644
+--- a/platform/ext/target/arm/rse/common/CMakeLists.txt
++++ b/platform/ext/target/arm/rse/common/CMakeLists.txt
+@@ -593,6 +593,7 @@ target_compile_definitions(platform_bl1_1_interface
+     INTERFACE
+         $<$<BOOL:${TFM_PARTITION_DELEGATED_ATTESTATION}>:RSE_BOOT_KEYS_CCA>
+         $<$<BOOL:${TFM_PARTITION_DPE}>:RSE_BOOT_KEYS_DPE>
++        $<$<BOOL:${TFM_RUNTIME_DECRYPTION}>:TFM_RUNTIME_DECRYPTION>
+         KMU_CONFIG_EXTERNAL_SECURE_WORD_COPY
+         $<$<BOOL:${RSE_ENCRYPTED_OTP_KEYS}>:RSE_ENCRYPTED_OTP_KEYS>
+ )
+diff --git a/platform/ext/target/arm/rse/common/bl1/rse_kmu_keys.c b/platform/ext/target/arm/rse/common/bl1/rse_kmu_keys.c
+index 1d7e1dadc..c7eeb6111 100644
+--- a/platform/ext/target/arm/rse/common/bl1/rse_kmu_keys.c
++++ b/platform/ext/target/arm/rse/common/bl1/rse_kmu_keys.c
+@@ -756,6 +756,21 @@ enum tfm_plat_err_t rse_setup_runtime_secure_image_encryption_key(void)
+         return (enum tfm_plat_err_t) kmu_err;
+     }
+ 
++#ifdef TFM_RUNTIME_DECRYPTION
++    /*
++     * Duplicate the same derived secure-encryption key into a runtime-readable
++     * slot for builtin KEK loading.
++     */
++    plat_err = setup_key_from_derivation(KMU_HW_SLOT_KCE_CM, NULL,
++                                         label, sizeof(label), NULL, 0,
++                                         RSE_KMU_SLOT_RUNTIME_KEK,
++                                         &aes_key0_export_config, NULL, false,
++                                         boot_state_config);
++    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
++        return plat_err;
++    }
++#endif /* TFM_RUNTIME_DECRYPTION */
++
+     return TFM_PLAT_ERR_SUCCESS;
+ }
+ 
+diff --git a/platform/ext/target/arm/rse/common/crypto_keys.c b/platform/ext/target/arm/rse/common/crypto_keys.c
+index 3a499e598..081ac42a2 100644
+--- a/platform/ext/target/arm/rse/common/crypto_keys.c
++++ b/platform/ext/target/arm/rse/common/crypto_keys.c
+@@ -58,26 +58,22 @@ static enum tfm_plat_err_t tfm_plat_get_kek(const void *ctx,
+                                      psa_algorithm_t *algorithm,
+                                      psa_key_type_t *type)
+ {
++    enum kmu_error_t kmu_err;
++
+     if (buf_len < 32) {
+         return TFM_PLAT_ERR_SYSTEM_ERR;
+     }
+ 
+-    /*
+-     * This key is temporarily added until provision for getting the key from
+-     * the key slot is in place
+-     */
+-    static uint8_t test_enc_key[ENC_KEY_LEN] = {
+-        0x67, 0xdb, 0x6f, 0x5c, 0xc0, 0xb2, 0x92, 0xfc,
+-        0x05, 0xfb, 0xcf, 0x50, 0x1e, 0xe5, 0x70, 0x0b,
+-        0xd8, 0xd0, 0x82, 0xa0, 0x53, 0x94, 0xe2, 0x02,
+-        0x74, 0x10, 0x37, 0x81, 0x4c, 0x79, 0xd6, 0xa8};
+-
+     *key_len = ENC_KEY_LEN;
+     *key_bits = *key_len * 8;
+     *type = PSA_KEY_TYPE_AES;
+     *algorithm = PSA_ALG_ECB_NO_PADDING;
+ 
+-    memcpy(buf, test_enc_key, ENC_KEY_LEN);
++    kmu_err = kmu_get_key(&KMU_DEV_S, RSE_KMU_SLOT_RUNTIME_KEK,
++                          buf, ENC_KEY_LEN);
++    if (kmu_err != KMU_ERROR_NONE) {
++        return TFM_PLAT_ERR_SYSTEM_ERR;
++    }
+ 
+     return TFM_PLAT_ERR_SUCCESS;
+ }
+diff --git a/platform/ext/target/arm/rse/common/rse_kmu_slot_ids.h b/platform/ext/target/arm/rse/common/rse_kmu_slot_ids.h
+index 4b81bcd3d..8181d635b 100644
+--- a/platform/ext/target/arm/rse/common/rse_kmu_slot_ids.h
++++ b/platform/ext/target/arm/rse/common/rse_kmu_slot_ids.h
+@@ -39,6 +39,9 @@ enum rse_kmu_slot_id_t {
+     RSE_KMU_SLOT_CC3XX_PKA_SRAM_ENCRYPTION_KEY,
+     RSE_KMU_SLOT_SECURE_SIC_ENCRYPTION_KEY,
+     RSE_KMU_SLOT_NON_SECURE_SIC_ENCRYPTION_KEY,
++#ifdef TFM_RUNTIME_DECRYPTION
++    RSE_KMU_SLOT_RUNTIME_KEK,
++#endif /* TFM_RUNTIME_DECRYPTION */
+     /* The minimum slot number for the session key. Given that we can
+      * continuously re-key the session key, and each key needs to be
+      * locked, we need to allocate multiple slots. Each individual session
+-- 
+2.43.0
+
