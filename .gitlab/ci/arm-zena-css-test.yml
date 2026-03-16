@@ -396,6 +396,25 @@ Bsp-Image-Test-systemready-devicetree-acs-arm64-fvp-rd-aspen-cfg2:
     - !reference [".common:rules", rules]
     - !reference [".frequency-jobs:rules", rules]
 
+.test-automation-tftf-tests-base:
+  extends:
+    - .test-automation-tests-base
+  timeout: 2h15mins
+  variables:
+    TESTS_PATH: "test_tftf_demos/"
+  script:
+    - |
+      config="sw-ref-stack-repo/test_automation/"
+      config+="test_automation/configs/"
+      config+="tftf_config.yaml"
+
+      TEST_AUTOMATION_EXTRA_ARGS="--config $config --timeout=1200"
+      export TEST_AUTOMATION_EXTRA_ARGS
+    - !reference [".test-automation-tests-base", script]
+  rules:
+    - !reference [".common:rules", rules]
+    - !reference [".frequency-jobs:rules", rules]
+
 test-automation-bsp-tests-x86-64-fvp-rd-aspen-cfg1:
   extends: .test-automation-bsp-tests-base
   variables:
@@ -453,3 +472,55 @@ stable-weekly-upload:
   rules:
     - !reference [".skip-build-jobs:rules", rules]
     - !reference [".stable-weekly-upload", rules]
+
+test-automation-tftf-tests-arm64-fvp-rd-aspen-cfg2:
+  extends: .test-automation-tftf-tests-base
+  variables:
+    BUILD_HOST_ARCH: arm64
+    KAS_MACHINE: fvp-rd-aspen
+    RD_ASPEN_VARIANT: cfg2
+    OPTIONAL_EXISTING_IMAGE_FILENAME: "tftf-image-build-base---\
+      arm64--fvp-rd-aspen--cfg2-*-images.tgz"
+  needs:
+    - job: "TFTF-Image-Build-base: [arm64, fvp-rd-aspen, cfg2]"
+      artifacts: true
+      optional: true
+
+test-automation-tftf-tests-arm64-fvp-rd-aspen-cfg1:
+  extends: .test-automation-tftf-tests-base
+  variables:
+    BUILD_HOST_ARCH: arm64
+    KAS_MACHINE: fvp-rd-aspen
+    RD_ASPEN_VARIANT: cfg1
+    OPTIONAL_EXISTING_IMAGE_FILENAME: "tftf-image-build-base---\
+      arm64--fvp-rd-aspen--cfg1-*-images.tgz"
+  needs:
+    - job: "TFTF-Image-Build-base: [arm64, fvp-rd-aspen, cfg1]"
+      artifacts: true
+      optional: true
+
+test-automation-tftf-tests-x86-64-fvp-rd-aspen-cfg1:
+  extends: .test-automation-tftf-tests-base
+  variables:
+    BUILD_HOST_ARCH: x86_64
+    KAS_MACHINE: fvp-rd-aspen
+    RD_ASPEN_VARIANT: cfg1
+    OPTIONAL_EXISTING_IMAGE_FILENAME: "tftf-image-build-base---\
+      x86-64--fvp-rd-aspen--cfg1-*-images.tgz"
+  needs:
+    - job: "TFTF-Image-Build-base: [x86_64, fvp-rd-aspen, cfg1]"
+      artifacts: true
+      optional: true
+
+test-automation-tftf-tests-x86-64-fvp-rd-aspen-cfg2:
+  extends: .test-automation-tftf-tests-base
+  variables:
+    BUILD_HOST_ARCH: x86_64
+    KAS_MACHINE: fvp-rd-aspen
+    RD_ASPEN_VARIANT: cfg2
+    OPTIONAL_EXISTING_IMAGE_FILENAME: "tftf-image-build-base---\
+      x86-64--fvp-rd-aspen--cfg2-*-images.tgz"
+  needs:
+    - job: "TFTF-Image-Build-base: [x86_64, fvp-rd-aspen, cfg2]"
+      artifacts: true
+      optional: true
