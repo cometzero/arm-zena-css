@@ -90,7 +90,7 @@ Bsp-Image-Build-base:
       ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     RECIPEINFO_DIR: $DEPLOY_DIR/tmp/deploy/licenses/native
-    PC_CPUS_COUNT: "16"
+    PC_CPUS_COUNT_DEFAULT: "16"
   rules:
     - !reference [".skip-build-jobs:rules", rules]
     - !reference [".common:rules", rules]
@@ -147,7 +147,7 @@ RTL-Bsp-Image-Build-base:
       ../kas-config/common/ci.yml
       yocto/kas/repos.pinned.yml
     RECIPEINFO_DIR: $DEPLOY_DIR/tmp/deploy/licenses/native
-    RD_ASPEN_PC_CPUS_COUNT: "16"
+    PC_CPUS_COUNT_DEFAULT: "16"
   rules:
     - !reference [".skip-build-jobs:rules", rules]
     - !reference [".common:rules", rules]

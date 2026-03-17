@@ -10,7 +10,7 @@
             "Suite_Name: Extension  : BBSR-SCT_compliance": "Not Compliant: Failed 5",
             "Suite_Name: Extension  : BBSR-TPM_compliance": "Not Run",
             "Suite_Name: Mandatory  : Capsule Update_compliance": "Compliant",
-            "Suite_Name: Mandatory  : DT_VALIDATE_compliance": "Not Compliant: Failed 4",
+            "Suite_Name: Mandatory  : DT_VALIDATE_compliance": "Not Compliant: Failed 1",
             "Suite_Name: Mandatory  : ETHTOOL_TEST_compliance": "Compliant with waivers: Waivers 1",
             "Suite_Name: Mandatory  : FWTS_compliance": "Compliant",
             "Suite_Name: Mandatory  : OS_ethtool_test_linux-debian-13.0.0_compliance": "Not Compliant: Failed 1",
@@ -41,7 +41,7 @@
             "SoC Family": "Not Specified",
             "SRS version": "SRS 3.1",
             "Summary Generated On": "",
-            "System Name": "RD-Aspen",
+            "System Name": "Zena CSS Fixed Virtual Platform",
             "Tested operated Systems": "Unknown",
             "Testlab assistance": "Unknown",
             "UEFI Version": "UEFI v2.110 (Das U-Boot, 0x20260100)",
@@ -837,107 +837,107 @@
                 "Waivable": "no",
                 "subtests": [
                     {
-                        "reason": "Status - 800000000000001A",
+                        "reason": "",
                         "sub_Test_Description": "SecureBoot - Verify load of unsigned image.",
                         "sub_Test_GUID": "6C605B08-2AB7-4681-9F2F-74D08D964E35",
                         "sub_Test_Number": "1",
-                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:571:Status - 800000000000001A",
+                        "sub_Test_Path": "",
                         "sub_test_result": "PASSED"
                     },
                     {
-                        "reason": "Status - 800000000000001A",
+                        "reason": "",
                         "sub_Test_Description": "SecureBoot - Verify load of signed image, but no cert in db.",
                         "sub_Test_GUID": "34DAA12D-302B-4AFD-9F1F-CB552E5948BE",
                         "sub_Test_Number": "2",
-                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:611:Status - 800000000000001A",
+                        "sub_Test_Path": "",
                         "sub_test_result": "PASSED"
                     },
                     {
-                        "reason": "Status - Success",
+                        "reason": "",
                         "sub_Test_Description": "SecureBoot - Verify load of signed image, first certificate in db.",
                         "sub_Test_GUID": "5E1C06CB-F84A-4B38-8096-2F7B9591BB3A",
                         "sub_Test_Number": "3",
-                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:648:Status - Success",
+                        "sub_Test_Path": "",
                         "sub_test_result": "PASSED"
                     },
                     {
-                        "reason": "Status - Success",
+                        "reason": "",
                         "sub_Test_Description": "SecureBoot - Verify load of signed image, second certificate in db.",
                         "sub_Test_GUID": "85F7E35E-E333-4D44-83F8-03394189F3B2",
                         "sub_Test_Number": "4",
-                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:685:Status - Success",
+                        "sub_Test_Path": "",
                         "sub_test_result": "PASSED"
                     },
                     {
-                        "reason": "Status - Success",
+                        "reason": "",
                         "sub_Test_Description": "SecureBoot - Verify load of unsigned image with hash in db.",
                         "sub_Test_GUID": "AA8167AE-F03A-4074-B278-D6F1290A86A7",
                         "sub_Test_Number": "5",
-                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:722:Status - Success",
+                        "sub_Test_Path": "",
                         "sub_test_result": "PASSED"
                     },
                     {
-                        "reason": "Status - Success",
+                        "reason": "",
                         "sub_Test_Description": "SecureBoot - Verify load of image containing multiple signatures.",
                         "sub_Test_GUID": "29ACBB98-DABE-43C1-8D9C-51AF51D41F75",
                         "sub_Test_Number": "6",
-                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:871:Status - Success",
+                        "sub_Test_Path": "",
                         "sub_test_result": "PASSED"
                     },
                     {
-                        "reason": "Status - Success",
+                        "reason": "",
                         "sub_Test_Description": "SecureBoot - Verify load of signed image with certificate in db and revoked in dbx with SHA256 hash.",
                         "sub_Test_GUID": "B62A25F4-C24E-4853-9AD1-8B3FC59B29D7",
                         "sub_Test_Number": "7",
-                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:956:Status - Success",
+                        "sub_Test_Path": "",
                         "sub_test_result": "FAILED"
                     },
                     {
-                        "reason": "Status - Success",
+                        "reason": "",
                         "sub_Test_Description": "SecureBoot - Verify load of signed image with certificate in db and revoked in dbx with SHA384 hash.",
                         "sub_Test_GUID": "F3FAC69F-E843-431F-9276-361105FD2EED",
                         "sub_Test_Number": "8",
-                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:996:Status - Success",
+                        "sub_Test_Path": "",
                         "sub_test_result": "FAILED"
                     },
                     {
-                        "reason": "Status - Success",
+                        "reason": "",
                         "sub_Test_Description": "SecureBoot - Verify load of signed image with certificate in db and revoked in dbx with SHA512 hash.",
                         "sub_Test_GUID": "71BA975A-019A-4A80-A113-8373963186B6",
                         "sub_Test_Number": "9",
-                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:1036:Status - Success",
+                        "sub_Test_Path": "",
                         "sub_test_result": "FAILED"
                     },
                     {
-                        "reason": "Status - 800000000000001A",
+                        "reason": "",
                         "sub_Test_Description": "SecureBoot - Verify load of signed image with certificate in db and revoked in dbx with certificate.",
                         "sub_Test_GUID": "54E33072-43D2-4FBF-B44E-1D1CE7F71AD2",
                         "sub_Test_Number": "10",
-                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:1076:Status - 800000000000001A",
+                        "sub_Test_Path": "",
                         "sub_test_result": "PASSED"
                     },
                     {
-                        "reason": "Status - 800000000000001A",
+                        "reason": "",
                         "sub_Test_Description": "SecureBoot - Verify load of signed image with certificate in db and revoked in dbx with hash of image.",
                         "sub_Test_GUID": "20A23F21-31F1-4264-A6CB-7DC7E6963C63",
                         "sub_Test_Number": "11",
-                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:1116:Status - 800000000000001A",
+                        "sub_Test_Path": "",
                         "sub_test_result": "PASSED"
                     },
                     {
-                        "reason": "Status - 800000000000001A",
+                        "reason": "",
                         "sub_Test_Description": "SecureBoot - SecureBoot - Verify load of image containing multiple signatures, second cert in dbx.",
                         "sub_Test_GUID": "E88E687D-FD1C-486E-A416-8F103C5CE0D0",
                         "sub_Test_Number": "12",
-                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:1155:Status - 800000000000001A",
+                        "sub_Test_Path": "",
                         "sub_test_result": "PASSED"
                     },
                     {
-                        "reason": "Status - Not Found",
+                        "reason": "",
                         "sub_Test_Description": "Secure Boot - ImageLoadingTest: EFI Image Execution Info Table not found",
                         "sub_Test_GUID": "6A8CAA83-B9DA-46C7-98F6-D4969DABDAA0",
                         "sub_Test_Number": "13",
-                        "sub_Test_Path": "/data_sda/cherat01/ATEG/System_Complaince/DT_DAILY_BUILD/arm-systemready/SystemReady-devicetree-band/Yocto/meta-woden/build/tmp/work/armv8a-oe-linux/ebbr-sct/1.0/edk2-test/SctPkg/TestCase/UEFI/EFI/RuntimeServices/SecureBoot/BlackBoxTest/ImageLoadingBBTest.c:1263:Status - Not Found",
+                        "sub_Test_Path": "",
                         "sub_test_result": "FAILED"
                     }
                 ]
@@ -1013,9 +1013,9 @@
             "Failed": 0,
             "Not Implemented": 18,
             "PAL Not Supported": 5,
-            "Passed": 30,
+            "Passed": 28,
             "Passed (Partial)": 1,
-            "Skipped": 18,
+            "Skipped": 20,
             "Total Rules Run": 72,
             "Total_failed_with_waiver": 0,
             "Warnings": 0
@@ -1625,7 +1625,7 @@
                                 "sub_Rule_ID": "PCI_PAS_1",
                                 "sub_Test_Description": "PASID support atleast 16 bits",
                                 "sub_Test_Number": "PCI_PAS_1 : 842",
-                                "sub_test_result": "PASSED"
+                                "sub_test_result": "SKIPPED"
                             },
                             {
                                 "sub_Rule_ID": "PCI_PTM_1",
@@ -2443,9 +2443,9 @@
                     "Failed": 0,
                     "Not Implemented": 2,
                     "PAL Not Supported": 0,
-                    "Passed": 2,
+                    "Passed": 0,
                     "Passed (Partial)": 0,
-                    "Skipped": 2,
+                    "Skipped": 4,
                     "Total Rules Run": 6,
                     "Total_failed_with_waiver": 0,
                     "Warnings": 0
@@ -2458,14 +2458,14 @@
                             "Failed": 0,
                             "Not Implemented": 0,
                             "PAL Not Supported": 0,
-                            "Passed": 1,
+                            "Passed": 0,
                             "Passed (Partial)": 0,
-                            "Skipped": 0,
+                            "Skipped": 1,
                             "Total Rules Run": 1,
                             "Total_failed_with_waiver": 0,
                             "Warnings": 0
                         },
-                        "Test_result": "PASSED"
+                        "Test_result": "SKIPPED"
                     },
                     {
                         "Test_case": "B_SMMU_02 : 302",
@@ -2474,14 +2474,14 @@
                             "Failed": 0,
                             "Not Implemented": 0,
                             "PAL Not Supported": 0,
-                            "Passed": 1,
+                            "Passed": 0,
                             "Passed (Partial)": 0,
-                            "Skipped": 0,
+                            "Skipped": 1,
                             "Total Rules Run": 1,
                             "Total_failed_with_waiver": 0,
                             "Warnings": 0
                         },
-                        "Test_result": "PASSED"
+                        "Test_result": "SKIPPED"
                     },
                     {
                         "Test_case": "B_SMMU_06 : 303",
@@ -4160,7 +4160,7 @@
                 },
                 "subtests": [
                     {
-                        "sub_Test_Description": "ERROR check_devicetree: 4 dt-parser error no schema with `/mnt/acs_results_template/acs_results/uefi/BsaDevTree.dtb.log'!",
+                        "sub_Test_Description": "ERROR check_devicetree: 1 dt-parser error no yaml schema with `/mnt/acs_results_template/acs_results/uefi/BsaDevTree.dtb.log'!",
                         "sub_Test_Number": "1",
                         "sub_test_result": {
                             "ABORTED": 0,
@@ -94799,7 +94799,7 @@
                 "total_failed_with_waiver": 0,
                 "total_ignored": 0,
                 "total_passed": 19,
-                "total_skipped": 24,
+                "total_skipped": 44,
                 "total_warnings": 0
             },
             "Waivable": "yes",
@@ -94857,7 +94857,7 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/cpus/cpu@200",
+                    "sub_Test_Description": "/cpus/cpu@10000",
                     "sub_Test_Number": "5",
                     "sub_test_result": {
                         "ABORTED": 0,
@@ -94870,7 +94870,7 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/cpus/cpu@200/l2-cache",
+                    "sub_Test_Description": "/cpus/cpu@10000/l2-cache",
                     "sub_Test_Number": "6",
                     "sub_test_result": {
                         "ABORTED": 0,
@@ -94883,7 +94883,7 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/cpus/cpu@300",
+                    "sub_Test_Description": "/cpus/cpu@10100",
                     "sub_Test_Number": "7",
                     "sub_test_result": {
                         "ABORTED": 0,
@@ -94896,7 +94896,7 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/cpus/cpu@300/l2-cache",
+                    "sub_Test_Description": "/cpus/cpu@10100/l2-cache",
                     "sub_Test_Number": "8",
                     "sub_test_result": {
                         "ABORTED": 0,
@@ -94909,7 +94909,7 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/cpus/idle-states/cluster-sleep",
+                    "sub_Test_Description": "/cpus/cpu@10200",
                     "sub_Test_Number": "9",
                     "sub_test_result": {
                         "ABORTED": 0,
@@ -94922,7 +94922,7 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/cpus/idle-states/cpu-sleep",
+                    "sub_Test_Description": "/cpus/cpu@10200/l2-cache",
                     "sub_Test_Number": "10",
                     "sub_test_result": {
                         "ABORTED": 0,
@@ -94935,33 +94935,33 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/dsu-pmu-0",
+                    "sub_Test_Description": "/cpus/cpu@10300",
                     "sub_Test_Number": "11",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
                         "FAILED_WITH_WAIVER": 0,
-                        "PASSED": 1,
-                        "SKIPPED": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 1,
                         "waiver_reason": "",
                         "WARNINGS": 0
                     }
                 },
                 {
-                    "sub_Test_Description": "/firmware/scmi",
+                    "sub_Test_Description": "/cpus/cpu@10300/l2-cache",
                     "sub_Test_Number": "12",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
                         "FAILED_WITH_WAIVER": 0,
-                        "PASSED": 1,
-                        "SKIPPED": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 1,
                         "waiver_reason": "",
                         "WARNINGS": 0
                     }
                 },
                 {
-                    "sub_Test_Description": "/l3-cache0",
+                    "sub_Test_Description": "/cpus/cpu@200",
                     "sub_Test_Number": "13",
                     "sub_test_result": {
                         "ABORTED": 0,
@@ -94974,46 +94974,46 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/mhu@40020000",
+                    "sub_Test_Description": "/cpus/cpu@200/l2-cache",
                     "sub_Test_Number": "14",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
                         "FAILED_WITH_WAIVER": 0,
-                        "PASSED": 1,
-                        "SKIPPED": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 1,
                         "waiver_reason": "",
                         "WARNINGS": 0
                     }
                 },
                 {
-                    "sub_Test_Description": "/mhu@40050000",
+                    "sub_Test_Description": "/cpus/cpu@20000",
                     "sub_Test_Number": "15",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
                         "FAILED_WITH_WAIVER": 0,
-                        "PASSED": 1,
-                        "SKIPPED": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 1,
                         "waiver_reason": "",
                         "WARNINGS": 0
                     }
                 },
                 {
-                    "sub_Test_Description": "/psci",
+                    "sub_Test_Description": "/cpus/cpu@20000/l2-cache",
                     "sub_Test_Number": "16",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
                         "FAILED_WITH_WAIVER": 0,
-                        "PASSED": 1,
-                        "SKIPPED": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 1,
                         "waiver_reason": "",
                         "WARNINGS": 0
                     }
                 },
                 {
-                    "sub_Test_Description": "/reserved-memory/rsctbl@100000",
+                    "sub_Test_Description": "/cpus/cpu@20100",
                     "sub_Test_Number": "17",
                     "sub_test_result": {
                         "ABORTED": 0,
@@ -95026,7 +95026,7 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/reserved-memory/vdev0buffer@103000",
+                    "sub_Test_Description": "/cpus/cpu@20100/l2-cache",
                     "sub_Test_Number": "18",
                     "sub_test_result": {
                         "ABORTED": 0,
@@ -95039,7 +95039,7 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/reserved-memory/vdev0vring0@101000",
+                    "sub_Test_Description": "/cpus/cpu@20200",
                     "sub_Test_Number": "19",
                     "sub_test_result": {
                         "ABORTED": 0,
@@ -95052,7 +95052,7 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/reserved-memory/vdev0vring1@102000",
+                    "sub_Test_Description": "/cpus/cpu@20200/l2-cache",
                     "sub_Test_Number": "20",
                     "sub_test_result": {
                         "ABORTED": 0,
@@ -95065,20 +95065,20 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/soc",
+                    "sub_Test_Description": "/cpus/cpu@20300",
                     "sub_Test_Number": "21",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
                         "FAILED_WITH_WAIVER": 0,
-                        "PASSED": 1,
-                        "SKIPPED": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 1,
                         "waiver_reason": "",
                         "WARNINGS": 0
                     }
                 },
                 {
-                    "sub_Test_Description": "/soc/interrupt-controller@20800000",
+                    "sub_Test_Description": "/cpus/cpu@20300/l2-cache",
                     "sub_Test_Number": "22",
                     "sub_test_result": {
                         "ABORTED": 0,
@@ -95091,7 +95091,7 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/soc/interrupt-controller@20800000/msi-controller@20840000",
+                    "sub_Test_Description": "/cpus/cpu@300",
                     "sub_Test_Number": "23",
                     "sub_test_result": {
                         "ABORTED": 0,
@@ -95104,46 +95104,46 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/soc/iommu@1c0000000",
+                    "sub_Test_Description": "/cpus/cpu@300/l2-cache",
                     "sub_Test_Number": "24",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
                         "FAILED_WITH_WAIVER": 0,
-                        "PASSED": 1,
-                        "SKIPPED": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 1,
                         "waiver_reason": "",
                         "WARNINGS": 0
                     }
                 },
                 {
-                    "sub_Test_Description": "/soc/mhu@400b0000",
+                    "sub_Test_Description": "/cpus/cpu@30000",
                     "sub_Test_Number": "25",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
                         "FAILED_WITH_WAIVER": 0,
-                        "PASSED": 1,
-                        "SKIPPED": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 1,
                         "waiver_reason": "",
                         "WARNINGS": 0
                     }
                 },
                 {
-                    "sub_Test_Description": "/soc/mhu@400e0000",
+                    "sub_Test_Description": "/cpus/cpu@30000/l2-cache",
                     "sub_Test_Number": "26",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
                         "FAILED_WITH_WAIVER": 0,
-                        "PASSED": 1,
-                        "SKIPPED": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 1,
                         "waiver_reason": "",
                         "WARNINGS": 0
                     }
                 },
                 {
-                    "sub_Test_Description": "/soc/ras-ffh@ffa00000",
+                    "sub_Test_Description": "/cpus/cpu@30100",
                     "sub_Test_Number": "27",
                     "sub_test_result": {
                         "ABORTED": 0,
@@ -95156,33 +95156,33 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/soc/rtc@300d0000",
+                    "sub_Test_Description": "/cpus/cpu@30100/l2-cache",
                     "sub_Test_Number": "28",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
                         "FAILED_WITH_WAIVER": 0,
-                        "PASSED": 1,
-                        "SKIPPED": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 1,
                         "waiver_reason": "",
                         "WARNINGS": 0
                     }
                 },
                 {
-                    "sub_Test_Description": "/soc/serial@1a400000",
+                    "sub_Test_Description": "/cpus/cpu@30200",
                     "sub_Test_Number": "29",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
                         "FAILED_WITH_WAIVER": 0,
-                        "PASSED": 1,
-                        "SKIPPED": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 1,
                         "waiver_reason": "",
                         "WARNINGS": 0
                     }
                 },
                 {
-                    "sub_Test_Description": "/soc/si_remoteproc@100000",
+                    "sub_Test_Description": "/cpus/cpu@30200/l2-cache",
                     "sub_Test_Number": "30",
                     "sub_test_result": {
                         "ABORTED": 0,
@@ -95195,7 +95195,7 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/soc/si_remoteproc@100000/si-cl1@1",
+                    "sub_Test_Description": "/cpus/cpu@30300",
                     "sub_Test_Number": "31",
                     "sub_test_result": {
                         "ABORTED": 0,
@@ -95208,7 +95208,7 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/soc/timer@1a810000",
+                    "sub_Test_Description": "/cpus/cpu@30300/l2-cache",
                     "sub_Test_Number": "32",
                     "sub_test_result": {
                         "ABORTED": 0,
@@ -95221,85 +95221,85 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/soc/virtio-block@30020000",
+                    "sub_Test_Description": "/cpus/idle-states/cluster-sleep",
                     "sub_Test_Number": "33",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
                         "FAILED_WITH_WAIVER": 0,
-                        "PASSED": 1,
-                        "SKIPPED": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 1,
                         "waiver_reason": "",
                         "WARNINGS": 0
                     }
                 },
                 {
-                    "sub_Test_Description": "/soc/virtio-block@30030000",
+                    "sub_Test_Description": "/cpus/idle-states/cpu-sleep",
                     "sub_Test_Number": "34",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
                         "FAILED_WITH_WAIVER": 0,
-                        "PASSED": 1,
-                        "SKIPPED": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 1,
                         "waiver_reason": "",
                         "WARNINGS": 0
                     }
                 },
                 {
-                    "sub_Test_Description": "/soc/virtio-block@30040000",
+                    "sub_Test_Description": "/cpus/l3-cache0",
                     "sub_Test_Number": "35",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
                         "FAILED_WITH_WAIVER": 0,
-                        "PASSED": 1,
-                        "SKIPPED": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 1,
                         "waiver_reason": "",
                         "WARNINGS": 0
                     }
                 },
                 {
-                    "sub_Test_Description": "/soc/virtio-block@30050000",
+                    "sub_Test_Description": "/cpus/l3-cache1",
                     "sub_Test_Number": "36",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
                         "FAILED_WITH_WAIVER": 0,
-                        "PASSED": 1,
-                        "SKIPPED": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 1,
                         "waiver_reason": "",
                         "WARNINGS": 0
                     }
                 },
                 {
-                    "sub_Test_Description": "/soc/virtio-net@30060000",
+                    "sub_Test_Description": "/cpus/l3-cache2",
                     "sub_Test_Number": "37",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
                         "FAILED_WITH_WAIVER": 0,
-                        "PASSED": 1,
-                        "SKIPPED": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 1,
                         "waiver_reason": "",
                         "WARNINGS": 0
                     }
                 },
                 {
-                    "sub_Test_Description": "/soc/virtio-rng@30080000",
+                    "sub_Test_Description": "/cpus/l3-cache3",
                     "sub_Test_Number": "38",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
                         "FAILED_WITH_WAIVER": 0,
-                        "PASSED": 1,
-                        "SKIPPED": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 1,
                         "waiver_reason": "",
                         "WARNINGS": 0
                     }
                 },
                 {
-                    "sub_Test_Description": "/soc/watchdog@1a420000",
+                    "sub_Test_Description": "/dsu-pmu-0",
                     "sub_Test_Number": "39",
                     "sub_test_result": {
                         "ABORTED": 0,
@@ -95312,7 +95312,7 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/sram@104000",
+                    "sub_Test_Description": "/dsu-pmu-1",
                     "sub_Test_Number": "40",
                     "sub_test_result": {
                         "ABORTED": 0,
@@ -95325,8 +95325,73 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/sram@104000/scpshmem-sram-section@0",
+                    "sub_Test_Description": "/dsu-pmu-2",
                     "sub_Test_Number": "41",
+                    "sub_test_result": {
+                        "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 1,
+                        "SKIPPED": 0,
+                        "waiver_reason": "",
+                        "WARNINGS": 0
+                    }
+                },
+                {
+                    "sub_Test_Description": "/dsu-pmu-3",
+                    "sub_Test_Number": "42",
+                    "sub_test_result": {
+                        "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 1,
+                        "SKIPPED": 0,
+                        "waiver_reason": "",
+                        "WARNINGS": 0
+                    }
+                },
+                {
+                    "sub_Test_Description": "/firmware/scmi",
+                    "sub_Test_Number": "43",
+                    "sub_test_result": {
+                        "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 1,
+                        "SKIPPED": 0,
+                        "waiver_reason": "",
+                        "WARNINGS": 0
+                    }
+                },
+                {
+                    "sub_Test_Description": "/psci",
+                    "sub_Test_Number": "44",
+                    "sub_test_result": {
+                        "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 1,
+                        "SKIPPED": 0,
+                        "waiver_reason": "",
+                        "WARNINGS": 0
+                    }
+                },
+                {
+                    "sub_Test_Description": "/soc",
+                    "sub_Test_Number": "45",
+                    "sub_test_result": {
+                        "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 1,
+                        "SKIPPED": 0,
+                        "waiver_reason": "",
+                        "WARNINGS": 0
+                    }
+                },
+                {
+                    "sub_Test_Description": "/soc/interrupt-controller@20800000",
+                    "sub_Test_Number": "46",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
@@ -95338,21 +95403,216 @@
                     }
                 },
                 {
-                    "sub_Test_Description": "/sram@104000/scpshmem-sram-section@100",
-                    "sub_Test_Number": "42",
+                    "sub_Test_Description": "/soc/interrupt-controller@20800000/msi-controller@20840000",
+                    "sub_Test_Number": "47",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
                         "FAILED_WITH_WAIVER": 0,
                         "PASSED": 0,
                         "SKIPPED": 1,
+                        "waiver_reason": "",
+                        "WARNINGS": 0
+                    }
+                },
+                {
+                    "sub_Test_Description": "/soc/mailbox@40020000",
+                    "sub_Test_Number": "48",
+                    "sub_test_result": {
+                        "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 1,
+                        "SKIPPED": 0,
+                        "waiver_reason": "",
+                        "WARNINGS": 0
+                    }
+                },
+                {
+                    "sub_Test_Description": "/soc/mailbox@40050000",
+                    "sub_Test_Number": "49",
+                    "sub_test_result": {
+                        "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 1,
+                        "SKIPPED": 0,
+                        "waiver_reason": "",
+                        "WARNINGS": 0
+                    }
+                },
+                {
+                    "sub_Test_Description": "/soc/rtc@300d0000",
+                    "sub_Test_Number": "50",
+                    "sub_test_result": {
+                        "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 1,
+                        "SKIPPED": 0,
+                        "waiver_reason": "",
+                        "WARNINGS": 0
+                    }
+                },
+                {
+                    "sub_Test_Description": "/soc/serial@1a400000",
+                    "sub_Test_Number": "51",
+                    "sub_test_result": {
+                        "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 1,
+                        "SKIPPED": 0,
+                        "waiver_reason": "",
+                        "WARNINGS": 0
+                    }
+                },
+                {
+                    "sub_Test_Description": "/soc/sram@180000",
+                    "sub_Test_Number": "52",
+                    "sub_test_result": {
+                        "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 1,
+                        "SKIPPED": 0,
+                        "waiver_reason": "",
+                        "WARNINGS": 0
+                    }
+                },
+                {
+                    "sub_Test_Description": "/soc/sram@180000/scpshmem-sram-section@0",
+                    "sub_Test_Number": "53",
+                    "sub_test_result": {
+                        "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 1,
+                        "waiver_reason": "",
+                        "WARNINGS": 0
+                    }
+                },
+                {
+                    "sub_Test_Description": "/soc/sram@180000/scpshmem-sram-section@100",
+                    "sub_Test_Number": "54",
+                    "sub_test_result": {
+                        "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 1,
+                        "waiver_reason": "",
+                        "WARNINGS": 0
+                    }
+                },
+                {
+                    "sub_Test_Description": "/soc/timer@1a810000",
+                    "sub_Test_Number": "55",
+                    "sub_test_result": {
+                        "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 1,
+                        "waiver_reason": "",
+                        "WARNINGS": 0
+                    }
+                },
+                {
+                    "sub_Test_Description": "/soc/virtio@30020000",
+                    "sub_Test_Number": "56",
+                    "sub_test_result": {
+                        "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 1,
+                        "SKIPPED": 0,
+                        "waiver_reason": "",
+                        "WARNINGS": 0
+                    }
+                },
+                {
+                    "sub_Test_Description": "/soc/virtio@30030000",
+                    "sub_Test_Number": "57",
+                    "sub_test_result": {
+                        "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 1,
+                        "SKIPPED": 0,
+                        "waiver_reason": "",
+                        "WARNINGS": 0
+                    }
+                },
+                {
+                    "sub_Test_Description": "/soc/virtio@30040000",
+                    "sub_Test_Number": "58",
+                    "sub_test_result": {
+                        "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 1,
+                        "SKIPPED": 0,
+                        "waiver_reason": "",
+                        "WARNINGS": 0
+                    }
+                },
+                {
+                    "sub_Test_Description": "/soc/virtio@30050000",
+                    "sub_Test_Number": "59",
+                    "sub_test_result": {
+                        "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 1,
+                        "SKIPPED": 0,
+                        "waiver_reason": "",
+                        "WARNINGS": 0
+                    }
+                },
+                {
+                    "sub_Test_Description": "/soc/virtio@30060000",
+                    "sub_Test_Number": "60",
+                    "sub_test_result": {
+                        "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 1,
+                        "SKIPPED": 0,
+                        "waiver_reason": "",
+                        "WARNINGS": 0
+                    }
+                },
+                {
+                    "sub_Test_Description": "/soc/virtio@30080000",
+                    "sub_Test_Number": "61",
+                    "sub_test_result": {
+                        "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 1,
+                        "SKIPPED": 0,
+                        "waiver_reason": "",
+                        "WARNINGS": 0
+                    }
+                },
+                {
+                    "sub_Test_Description": "/soc/watchdog@1a420000",
+                    "sub_Test_Number": "62",
+                    "sub_test_result": {
+                        "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 1,
+                        "SKIPPED": 0,
                         "waiver_reason": "",
                         "WARNINGS": 0
                     }
                 },
                 {
                     "sub_Test_Description": "/timer",
-                    "sub_Test_Number": "43",
+                    "sub_Test_Number": "63",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
@@ -95449,12 +95709,12 @@
             "Test_suite_description": "Validation for device tree",
             "test_suite_summary": {
                 "total_aborted": 0,
-                "total_failed": 4,
+                "total_failed": 1,
                 "total_failed_with_waiver": 0,
                 "total_ignored": 0,
                 "total_passed": 0,
                 "total_skipped": 0,
-                "total_warnings": 1
+                "total_warnings": 2
             },
             "Waivable": "yes",
             "subtests": [
@@ -95463,8 +95723,24 @@
                     "sub_Test_Number": "1",
                     "sub_test_result": {
                         "ABORTED": 0,
+                        "FAILED": 0,
+                        "FAILED_WITH_WAIVER": 0,
+                        "PASSED": 0,
+                        "SKIPPED": 0,
+                        "waiver_reason": "",
+                        "warning_reasons": [
+                            "compatible: 'oneOf' conditional failed, one must be fixed: ['arm,zena-css-fvp', 'arm,zena-css', 'arm,vexpress'] is too long '..."
+                        ],
+                        "WARNINGS": 1
+                    }
+                },
+                {
+                    "sub_Test_Description": "/",
+                    "sub_Test_Number": "2",
+                    "sub_test_result": {
+                        "ABORTED": 0,
                         "fail_reasons": [
-                            "no schema             failed to match any schema with compatible: ['arm,rdaspen']"
+                            "no schema             failed to match any schema with compatible: ['arm,zena-css-fvp', 'arm,zena-css', 'arm,vexpress']"
                         ],
                         "FAILED": 1,
                         "FAILED_WITH_WAIVER": 0,
@@ -95476,7 +95752,7 @@
                 },
                 {
                     "sub_Test_Description": "chosen",
-                    "sub_Test_Number": "2",
+                    "sub_Test_Number": "3",
                     "sub_test_result": {
                         "ABORTED": 0,
                         "FAILED": 0,
@@ -95488,54 +95764,6 @@
                             "naming  'smbios3-entrypoint' does not match any of the regexes: '^framebuffer', 'pinctrl-[0-9]+'"
                         ],
                         "WARNINGS": 1
-                    }
-                },
-                {
-                    "sub_Test_Description": "/soc/ras-ffh@x",
-                    "sub_Test_Number": "3",
-                    "sub_test_result": {
-                        "ABORTED": 0,
-                        "fail_reasons": [
-                            "no schema             failed to match any schema with compatible: ['arm,ras-ffh']"
-                        ],
-                        "FAILED": 1,
-                        "FAILED_WITH_WAIVER": 0,
-                        "PASSED": 0,
-                        "SKIPPED": 0,
-                        "waiver_reason": "",
-                        "WARNINGS": 0
-                    }
-                },
-                {
-                    "sub_Test_Description": "/soc/si_remoteproc@x",
-                    "sub_Test_Number": "4",
-                    "sub_test_result": {
-                        "ABORTED": 0,
-                        "fail_reasons": [
-                            "no schema             failed to match any schema with compatible: ['arm,si-rproc']"
-                        ],
-                        "FAILED": 1,
-                        "FAILED_WITH_WAIVER": 0,
-                        "PASSED": 0,
-                        "SKIPPED": 0,
-                        "waiver_reason": "",
-                        "WARNINGS": 0
-                    }
-                },
-                {
-                    "sub_Test_Description": "/soc/si_remoteproc@x/si-cl1@x",
-                    "sub_Test_Number": "5",
-                    "sub_test_result": {
-                        "ABORTED": 0,
-                        "fail_reasons": [
-                            "no schema             failed to match any schema with compatible: ['arm,si-channel']"
-                        ],
-                        "FAILED": 1,
-                        "FAILED_WITH_WAIVER": 0,
-                        "PASSED": 0,
-                        "SKIPPED": 0,
-                        "waiver_reason": "",
-                        "WARNINGS": 0
                     }
                 }
             ]

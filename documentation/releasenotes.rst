@@ -50,6 +50,7 @@ Changed
  * Upgraded Trusted Services version to 1.3.0.
  * Upgraded U-Boot version to 2026.01.
  * Replaced Fedora Server with Rocky Linux 10.1.
+ * SystemReady builds use upstream Linux device tree (zena-css-fvp.dts)
 
  .. _RD-Aspen_limitations:
 

@@ -17,3 +17,4 @@ local_conf_header:
   systemready-unattended-inst: |
     TESTIMAGE_AUTO ?= "${@oe.utils.vartrue(\
     "DISTRO_UNATTENDED_INST_TESTS", "1", "", d)}"
+    LINUX_DTS = "1"

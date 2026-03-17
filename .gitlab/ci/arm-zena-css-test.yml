@@ -53,7 +53,7 @@
     TESTIMAGE_AUTO: '0'
     BUILD_HOST_ARCH: arm64
     KAS_MACHINE: fvp-rd-aspen
-  timeout: 24h
+  timeout: 30h
 
 .kas_image_test_systemready_linux_distros:
   extends: .kas_image_test_systemready

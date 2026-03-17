@@ -14,3 +14,4 @@ header:
 local_conf_header:
   arm-systemready-firmware: |
     TMPDIR = "${TOPDIR}/tmp_systemready"
+    LINUX_DTS = "1"

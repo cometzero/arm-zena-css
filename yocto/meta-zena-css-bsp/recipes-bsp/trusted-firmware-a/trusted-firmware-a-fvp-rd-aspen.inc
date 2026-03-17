@@ -97,6 +97,7 @@ SRC_URI:append = " \
     file://0064-fix-operand-type-inconsistency.patch \
     file://0065-fix-adding-missing-curly-braces.patch \
     file://0066-fix-psci-system-off-ordering.patch \
+    file://0067-feat-rdaspen-use-upstream-dts.patch \
 "
 # cSpell:enable
 
@@ -120,6 +121,7 @@ TFA_LOG_LEVEL               ?= "40"
 
 EXTRA_OEMAKE:append = " \
     PLATFORM_CORE_COUNT=${PC_CPUS_COUNT} \
+    LINUX_DTS=${LINUX_DTS} \
     BL32=${RECIPE_SYSROOT}/${nonarch_base_libdir}/firmware/tee-pager_v2.bin \
     MEASURED_BOOT=1 \
     TRUSTED_BOARD_BOOT=1 \

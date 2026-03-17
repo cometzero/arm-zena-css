@@ -29,3 +29,4 @@ target:
 local_conf_header:
   arm-systemready-devicetree-acs: |
     TMPDIR = "${TOPDIR}/tmp_systemready"
+    LINUX_DTS = "1"
