@@ -3381,6 +3381,8 @@ The Software Reference Stack enables builds for the Arm Zena CSS Cfg0 RTL.
 Currently, the Board Support Package (BSP) use case is the only one available.
 It provides the minimal functionality required to boot into a Linux shell.
 
+RTL variants supported are 'Emulation' and 'FPGA'.
+
 .. note::
 
    RTL builds are intended for execution on real hardware. Do not attempt to
@@ -3396,7 +3398,8 @@ Run the configuration menu:
   kas menu sw-ref-stack/Kconfig
 
 1. Select ``Platform Variant`` > ``RD-Aspen RTL``
-2. Select ``Build``.
+2. Select ``RD-Aspen RTL Variant`` > ``Emulation`` or ``FPGA``
+3. Select ``Build``.
 
 .. figure:: ../images/build_config_rtl.*
    :align: center
