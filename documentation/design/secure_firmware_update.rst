@@ -66,9 +66,11 @@ the Secure Firmware Update:
 
 |
 
-.. image:: ../images/secure_firmware_update.*
+.. figure:: ../images/secure_firmware_update.*
    :align: center
    :alt: Secure Firmware Update Architecture
+
+   Secure Firmware Update Architecture
 
 |
 
