@@ -93,6 +93,7 @@ SRC_URI:append = " \
     file://0060-fix-rdaspen-Increase-the-size-of-HIPC-memory.patch \
     file://0061-style-tfa-checkpatch-cleanup.patch \
     file://0062-feat-rdaspen-split-DT-by-platform-and-gate-RTL-FPGA-UART-config.patch \
+    file://0063-fix-rdaspen-remove-guardrail-mapping-DRAM-bank-2.patch \
 "
 # cSpell:enable
 

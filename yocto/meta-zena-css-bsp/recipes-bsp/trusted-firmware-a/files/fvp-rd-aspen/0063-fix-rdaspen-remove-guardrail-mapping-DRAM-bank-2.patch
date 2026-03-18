@@ -1,0 +1,51 @@
+From 5da1cffe33f4f5ff264ccec0c8972a20abda8ebc Mon Sep 17 00:00:00 2001
+From: Niranjan S <niranjan.s@arm.com>
+Date: Tue, 17 Mar 2026 16:40:41 +0530
+Subject: [PATCH] fix(rdaspen): remove guardrail mapping DRAM bank 2 for FVP
+
+Currently in the platform definition for RD-Aspen DRAM bank 2 is only
+mapped for FVP.
+DRAM bank 2 is defined for RTL platforms so the directives can be
+removed.
+
+Upstream-Status: Pending
+Signed-off-by: Niranjan S <niranjan.s@arm.com>
+---
+ .../board/automotive_rd/platform/rdaspen/include/platform_def.h | 2 --
+ plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_plat.c    | 2 --
+ 2 files changed, 4 deletions(-)
+
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+index d78aae1d5..7bfc9fa03 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/include/platform_def.h
+@@ -268,12 +268,10 @@
+ 							MT_MEMORY | MT_RW | \
+ 							MT_NS)
+ 
+-#ifdef RD_ASPEN_VARIANT_FVP
+ #define RDASPEN_MAP_NS_DRAM2		MAP_REGION_FLAT(ARM_DRAM2_BASE, \
+ 							ARM_DRAM2_SIZE,	\
+ 							MT_MEMORY | MT_RW | \
+ 							MT_NS)
+-#endif
+ 
+ /* Secure DRAM */
+ #define RDASPEN_MAP_S_DRAM		MAP_REGION_FLAT(PLAT_ARM_SPMC_BASE, \
+diff --git a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_plat.c b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_plat.c
+index af7f26dab..6091f3046 100644
+--- a/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_plat.c
++++ b/plat/arm/board/automotive_rd/platform/rdaspen/rdaspen_plat.c
+@@ -25,9 +25,7 @@ const mmap_region_t plat_arm_mmap[] = {
+ #endif
+ #if IMAGE_BL2
+ 	RDASPEN_MAP_NS_DRAM1,
+-#ifdef RD_ASPEN_VARIANT_FVP
+ 	RDASPEN_MAP_NS_DRAM2,
+-#endif
+ 	RDASPEN_MAP_TRUSTED_NVCTR,
+ #endif
+ #if IMAGE_BL31
+-- 
+2.34.1
+
