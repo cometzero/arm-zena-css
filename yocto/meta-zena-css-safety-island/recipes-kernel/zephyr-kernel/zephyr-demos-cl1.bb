@@ -12,8 +12,6 @@ Supporting Features: \
 3. PFDI AGENT: Used to update status of PFDI to monitor running on Cluster 0."
 
 HOMEPAGE = "https://arm-auto-solutions.docs.arm.com/"
-LICENSE = "MIT"
-LIC_FILES_CHKSUM = "file://license.rst;md5=e805dc5353977631b7881c7705a6c04a"
 
 require recipes-kernel/zephyr-kernel/zephyr-app-si.inc
 require recipes-kernel/zephyr-kernel/zephyr-hipc.inc
