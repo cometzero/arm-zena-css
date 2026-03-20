@@ -57,6 +57,23 @@ repos:
             printf "flagWords: []\n" \
               > .cspell-external/flagWords.yaml;
           fi'
+      - id: forbid-fixme
+        name: forbid FIXME/TODO
+        language: system
+        pass_filenames: false
+        entry: |
+          bash -euo pipefail -c '
+          if git grep -niE "\b(FIXME|TODO)\b" -- \
+            . \
+            ":(exclude).pre-commit-config.yaml" \
+            ":(exclude).codeclimate.yml" \
+            ":(exclude)public/*" \
+            ":(exclude)Dangerfile" \
+            ":(exclude)*.patch"
+          then
+            echo "ERROR: Found FIXME/TODO in repository files"
+            exit 1
+          fi'
   - repo: https://github.com/streetsidesoftware/cspell-cli
     rev: e9e99299668237689dbfbebfcd13c919158f58e5  # v9.3.0
     hooks:
