@@ -7,4 +7,5 @@
 inherit pv_tracker
 
 require recipes-kernel/zephyr-kernel/zephyr-sample.inc
+require recipes-kernel/zephyr-kernel/zephyr_arm_safety_island.inc
 ZEPHYR_SRC_DIR = "${ZEPHYR_SAFETY_ISLAND_MODULE}/apps/sample"
