@@ -111,7 +111,8 @@ SRC_URI:append = " \
     file://0093-prod-rdaspen-Configure-PFDI-Monitor-for-SICL1.patch \
     file://0094-prod-rdaspen-Add-FPGA-RTL-variant-defines-and-UART-rates.patch \
     file://0095-prod-rdaspen-Set-FPGA-RTL-REFCLK-and-syscnt-increment.patch \
-"
+    file://0096-prod-rdaspen-add-fvp-specific-guardrails-for-PFDI.patch \
+    "
 # cSpell:enable
 
 COMPATIBLE_MACHINE = "fvp-rd-aspen"

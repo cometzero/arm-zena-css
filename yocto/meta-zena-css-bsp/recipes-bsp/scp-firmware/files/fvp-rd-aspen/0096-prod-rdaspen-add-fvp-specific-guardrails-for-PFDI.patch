@@ -1,0 +1,266 @@
+From 6014abb97d47d361426332441f29c9a0dfded2f4 Mon Sep 17 00:00:00 2001
+From: Niranjan S <niranjan.s@arm.com>
+Date: Fri, 20 Mar 2026 13:15:06 +0530
+Subject: [PATCH] prod/rdaspen: add fvp specific guardrails for PFDI
+
+PFDI Monitoring is not supported on RTL and therefore changes
+break boot on FPGA.
+Extend guardrails to FVP only for PFDI changes.
+
+Upstream-Status: Pending
+Signed-off-by: Niranjan S <niranjan.s@arm.com>
+---
+ .../automotive-rd/rdaspen/si0_ramfw/config_armv8r_mpu.c   | 2 +-
+ product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c     | 4 ++--
+ .../automotive-rd/rdaspen/si0_ramfw/config_pfdi_monitor.c | 8 ++++----
+ product/automotive-rd/rdaspen/si0_ramfw/config_scmi.c     | 4 ++--
+ .../rdaspen/si0_ramfw/config_scmi_pfdi_monitor.c          | 4 ++--
+ .../automotive-rd/rdaspen/si0_ramfw/config_transport.c    | 4 ++--
+ .../rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h             | 4 ++--
+ .../rdaspen/si0_ramfw/include/si0_cfgd_pfdi_monitor.h     | 2 +-
+ .../rdaspen/si0_ramfw/include/si0_cfgd_scmi.h             | 2 +-
+ .../rdaspen/si0_ramfw/include/si0_cfgd_timer.h            | 2 +-
+ .../rdaspen/si0_ramfw/include/si0_cfgd_transport.h        | 2 +-
+ .../automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h    | 4 ++--
+ 12 files changed, 21 insertions(+), 21 deletions(-)
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_armv8r_mpu.c b/product/automotive-rd/rdaspen/si0_ramfw/config_armv8r_mpu.c
+index 7620832a2..d4e859a51 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_armv8r_mpu.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_armv8r_mpu.c
+@@ -112,7 +112,7 @@ static struct mod_armv8r_mpu_region mem_regions[] = {
+           PRLAR_NS_SECURE,
+           MPU_ATTR_2,
+           PRLAR_EN_ENABLED) },
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+     { .prbar = PRBAR_VALUE(
+           SI0_SHARED_SRAM_BANK1_BASE,
+           PRBAR_SH_OUTER_SHAREABLE,
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c b/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
+index f74f290b8..0cae89297 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_mhu3.c
+@@ -111,7 +111,7 @@ struct mod_mhu3_channel_config si02ap_ns_dbch_config[] = {
+ #endif
+ };
+ 
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+ struct mod_mhu3_channel_config
+     si0_cl12cl0_dbch_config[SI0_CFGD_MOD_MHU3_SI0_CL1_EIDX_COUNT] = {
+         /* PBX CH 2, FLAG 0, MBX CH 2, FLAG 0 */
+@@ -179,7 +179,7 @@ static const struct fwk_element mhu_element_table[]  = {
+             .resp_wait_timeout_us = RESP_WAIT_TIMEOUT_US,
+         },
+     },
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+     [SI0_CFGD_MOD_MHU3_EIDX_CL1_CL0] = {
+         .name = "SI0_CL1_CL0_MHU_DBCH",
+         .sub_element_count = FWK_ARRAY_SIZE(si0_cl12cl0_dbch_config),
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_pfdi_monitor.c b/product/automotive-rd/rdaspen/si0_ramfw/config_pfdi_monitor.c
+index c23750750..7582479f6 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_pfdi_monitor.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_pfdi_monitor.c
+@@ -42,7 +42,7 @@ static struct mod_pfdi_monitor_core_config
+                 [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_AP_CLUSTER_##cluster##_CORE_##core], \
+     }
+ 
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+ #    define PFDI_MONITOR_SICL1_CORE(core) \
+         { \
+             .name = "SI cluster 1 core " #core, \
+@@ -53,7 +53,7 @@ static struct mod_pfdi_monitor_core_config
+ #endif /* RD_ASPEN_VARIANT_CFG1 */
+ 
+ static struct fwk_element element_table[] = {
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+     [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_SI_CLUSTER1_CORE_0] =
+         PFDI_MONITOR_SICL1_CORE(0),
+     [SI0_CFGD_MOD_PFDI_MONITOR_EIDX_SI_CLUSTER1_CORE_1] =
+@@ -104,7 +104,7 @@ static const struct fwk_element *get_pfdi_monitor_element_table(fwk_id_t unused)
+     unsigned int cluster;
+     unsigned int ap_core_idx;
+     unsigned int element_idx;
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+     unsigned int si_pd_base_idx;
+ 
+     /*
+@@ -159,7 +159,7 @@ static const struct fwk_element *get_pfdi_monitor_element_table(fwk_id_t unused)
+         }
+     }
+ 
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+     element_table[PC_CONFIGURED_CORES_COUNT + SI1_CORE_COUNT].name = NULL;
+ #else
+     element_table[PC_CONFIGURED_CORES_COUNT].name = NULL;
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi.c b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi.c
+index b25ece2e6..38b953c6b 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi.c
+@@ -38,7 +38,7 @@
+         }), \
+     }
+ 
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+ #    define SCMI_PFDI_MONITOR_SI_CL1(core) \
+         { \
+             .name = "SCMI_PFDI_MONITOR_SI_CLUSTER1_CORE_" #core, \
+@@ -114,7 +114,7 @@ static const struct fwk_element service_table[SI0_CFGD_MOD_SCMI_EIDX_COUNT + 1]
+         }),
+     },
+ #endif
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+     [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_0] = SCMI_PFDI_MONITOR_SI_CL1(0),
+     [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_1] = SCMI_PFDI_MONITOR_SI_CL1(1),
+     [SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_2] = SCMI_PFDI_MONITOR_SI_CL1(2),
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_pfdi_monitor.c b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_pfdi_monitor.c
+index 524dc6ae4..20ed0787b 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_pfdi_monitor.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_scmi_pfdi_monitor.c
+@@ -30,7 +30,7 @@
+         }), \
+     }
+ 
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+ #    define SCMI_PFDI_MONITOR_SI_CL1(core) \
+         { \
+             .name = "SI cluster 1 core " #core, \
+@@ -46,7 +46,7 @@
+ #endif /* RD_ASPEN_VARIANT_CFG1 */
+ 
+ static const struct fwk_element element_table[] = {
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+     SCMI_PFDI_MONITOR_SI_CL1(0),
+     SCMI_PFDI_MONITOR_SI_CL1(1),
+     SCMI_PFDI_MONITOR_SI_CL1(2),
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c b/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
+index 881f1314d..edc9e5722 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_transport.c
+@@ -56,7 +56,7 @@
+                 FWK_MODULE_IDX_MHU3, MOD_MHU3_API_IDX_TRANSPORT_DRIVER), \
+         }), \
+     }
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+ #    define TRANSPORT_PFDI_MONITOR_SI_CL1(core) \
+         { \
+             .name = "TRANSPORT_PFDI_MONITOR_SI_CLUSTER1_CORE_" #core, \
+@@ -155,7 +155,7 @@ static const struct fwk_element element_table[]  = {
+         }),
+     },
+ #endif
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+     [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_0] = TRANSPORT_PFDI_MONITOR_SI_CL1(0),
+     [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_1] = TRANSPORT_PFDI_MONITOR_SI_CL1(1),
+     [SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_2] = TRANSPORT_PFDI_MONITOR_SI_CL1(2),
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h
+index 7d84b51c6..9afd6d393 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_mhu3.h
+@@ -17,7 +17,7 @@ enum scp_cfgd_mod_mhu3_device_idx {
+     SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_DOMAIN1_S,
+     SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_DOMAIN3_S,
+     SI0_CFGD_MOD_MHU3_EIDX_SI0_AP_NS,
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+     SI0_CFGD_MOD_MHU3_EIDX_CL1_CL0,
+ #endif /* RD_ASPEN_VARIANT_CFG1 */
+     SI0_CFGD_MOD_MHU3_EIDX_COUNT
+@@ -48,7 +48,7 @@ enum scp_cfgd_mod_mhu3_device_ap_si0_domain3_idx {
+     SI0_CFGD_MOD_MHU3_SI0_AP_DOMAIN3_S_EIDX_COUNT,
+ };
+ 
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+ enum scp_cfgd_mod_mhu3_device_cl1_cl0_idx {
+     SI0_CFGD_MOD_MHU3_SI0_CL1_EIDX_PFDI_MONITOR_SI_CL1_CORE0,
+     SI0_CFGD_MOD_MHU3_SI0_CL1_EIDX_PFDI_MONITOR_SI_CL1_CORE1,
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_pfdi_monitor.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_pfdi_monitor.h
+index bf00f84b4..f406df29a 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_pfdi_monitor.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_pfdi_monitor.h
+@@ -12,7 +12,7 @@
+ #define SI0_CFGD_PFDI_MONITOR_H
+ 
+ enum si0_cfgd_mod_pfdi_monitor_element_idx {
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+     SI0_CFGD_MOD_PFDI_MONITOR_EIDX_SI_CLUSTER1_CORE_0,
+     SI0_CFGD_MOD_PFDI_MONITOR_EIDX_SI_CLUSTER1_CORE_1,
+     SI0_CFGD_MOD_PFDI_MONITOR_EIDX_SI_CLUSTER1_CORE_2,
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h
+index e52ebb084..08619fabe 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_scmi.h
+@@ -43,7 +43,7 @@ enum si0_cfgd_mod_scmi_element_idx {
+ #ifdef BUILD_HAS_SCMI_NOTIFICATIONS
+     SI0_CFGD_MOD_SCMI_EIDX_RSE_P2A, /* SCP to RSE notification */
+ #endif
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+     SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_0,
+     SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_1,
+     SI0_CFGD_MOD_SCMI_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_2,
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_timer.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_timer.h
+index 98ceba1c1..24980ef2f 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_timer.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_timer.h
+@@ -19,7 +19,7 @@ enum si0_cfgd_mod_timer_si0_timer_alarm_idx {
+     SI0_CFGD_SCMI_NOTIFICATION_ALARM_IDX,
+ #endif
+     SI0_CFGD_DEBUGGER_CLI_IDX,
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+     SI0_CFGD_PFDI_MONITOR_ALARM_IDX_SI_CLUSTER1_CORE0,
+     SI0_CFGD_PFDI_MONITOR_ALARM_IDX_SI_CLUSTER1_CORE1,
+     SI0_CFGD_PFDI_MONITOR_ALARM_IDX_SI_CLUSTER1_CORE2,
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h
+index 08feeb16d..298c9fa40 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_cfgd_transport.h
+@@ -19,7 +19,7 @@ enum scp_cfgd_mod_transport_element_idx {
+ #ifdef BUILD_HAS_SCMI_NOTIFICATIONS
+     SI0_CFGD_MOD_TRANSPORT_EIDX_SCMI_RSE_P2A, /* SCP to RSE notification */
+ #endif
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+     SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_0,
+     SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_1,
+     SI0_CFGD_MOD_TRANSPORT_EIDX_PFDI_MONITOR_SI_CLUSTER1_CORE_2,
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+index 6d0c2745f..69d83d205 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
++++ b/product/automotive-rd/rdaspen/si0_ramfw/include/si0_mmap.h
+@@ -61,7 +61,7 @@
+ #define SI0_SI02AP_DOMAIN1_S_MHUV3_SEND_BASE 0x38080000
+ #define SI0_AP2SI0_NS_MHUV3_RCV_BASE         0x38040000
+ #define SI0_SI02AP_NS_MHUV3_SEND_BASE        0x38000000
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+ #    define SI0_CL02CL1_MHUV3_SEND_BASE 0x38200000
+ #    define SI0_CL12CL0_MHUV3_RCV_BASE  0x38240000
+ #endif /* RD_ASPEN_VARIANT_CFG1 */
+@@ -280,7 +280,7 @@ static_assert(
+ #define SI0_SHARED_SRAM_BANK1_BASE (0x48000000UL)
+ #define SI0_SHARED_SRAM_BANK1_SIZE (8 * FWK_MIB)
+ 
+-#if !RD_ASPEN_VARIANT_CFG1
++#if (PLATFORM_VARIANT == RD_ASPEN_VARIANT_FVP) && (!RD_ASPEN_VARIANT_CFG1)
+ /* SCMI PFDI Monitor Payload Area for CL1 to CL0 payloads */
+ #    define SI0_SCMI_PFDI_MONITOR_CL1_2_CL0_BASE (SI0_SHARED_SRAM_BANK1_BASE)
+ #endif /* RD_ASPEN_VARIANT_CFG1 */
+-- 
+2.34.1
+
