@@ -53,7 +53,7 @@ The following figure summarizes the encryption flow and key wrapping process.
    RSE image encryption procedure
 
 .. note::
-   The development GUK (dummy_guk.bin) used in CSS-Aspen is for test purposes
+   The development GUK (dummy_guk.bin) used in Arm Zena CSS is for test purposes
    only. Never use it for production.
 
 **********************

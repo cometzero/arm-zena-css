@@ -10,7 +10,7 @@
 Components
 ##########
 
-CSS-Aspen consists of the following main components:
+Arm Zena CSS consists of the following main components:
 
 .. figure:: ../images/aspen_compute_complex.png
    :align: center
@@ -88,11 +88,11 @@ SCP-firmware
 
 The SCP-firmware project provides a software reference implementation for
 dedicated system control processors that are used to abstract power and system
-management tasks away from application processors. In CSS-Aspen, the
+management tasks away from application processors. In Arm Zena CSS, the
 Safety Island is responsible for system management tasks, so the SCP-firmware
 framework is used.
 
-In CSS-Aspen, SCP-firmware is responsible for:
+In Arm Zena CSS, SCP-firmware is responsible for:
 
  * PPU control of the Primary Compute
  * CMN interconnect configuration
@@ -135,7 +135,7 @@ Zephyr is an open-source real-time operating system (RTOS) with a
 small-footprint kernel, designed for resource-constrained and embedded
 systems. The Reference Software Stack uses Zephyr |Zephyr version| as its
 baseline and adds support for a new board, fvp_rd_aspen_safety_island, for the
-CSS-Aspen FVP platform. This board reuses the existing fvp_aemv8r SoC support.
+Arm Zena CSS FVP platform. This board reuses the existing fvp_aemv8r SoC support.
 Symmetric multiprocessing (SMP) is enabled on Safety Island Cluster 1 to support
 multicore operation.
 
@@ -214,7 +214,7 @@ The adjacent Interrupt Block contains a GIC-720AE interrupt controller.
 Device tree
 ===========
 
-The CSS-Aspen device tree contains the hardware description for the Primary
+The Arm Zena CSS device tree contains the hardware description for the Primary
 Compute. The CPUs, memory and devices are statically configured in it.
 It is compiled by the Trusted Firmware-A, bundled in the
 Trusted Firmware-A Firmware Image Package (FIP) and is used to configure
@@ -226,9 +226,9 @@ Trusted Firmware-A
 ==================
 
 :link_subs:`rd-aspen:tf-a-doc` is the initial bootloader on the Primary Compute.
-For CSS-Aspen, the initial TF-A boot stage is BL2, which runs from a known
+For Arm Zena CSS, the initial TF-A boot stage is BL2, which runs from a known
 address at EL3, using the ``RESET_TO_BL2`` compilation option. This option has
-been extended for CSS-Aspen to load the ``FW_CONFIG`` for dynamic configuration
+been extended for Arm Zena CSS to load the ``FW_CONFIG`` for dynamic configuration
 (a role typically performed by BL1). BL2 is responsible for loading the
 subsequent boot stages and their configuration files from the flash containing
 the FIP image, which contains:

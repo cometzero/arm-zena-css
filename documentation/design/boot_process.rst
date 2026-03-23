@@ -120,7 +120,7 @@ authenticate the images.
 Key customization
 =================
 
-The default private key used in the CSS-Aspen platform must only be used for
+The default private key used in the Arm Zena CSS platform must only be used for
 test purposes. Because this private key is widely distributed, it must never
 be used for production. To replace the default key, you need to:
 
@@ -207,7 +207,7 @@ description of their purpose:
        measurement method, which can be used to look up the details of the
        method in a profile document.
 
-The current implementation in CSS-Aspen uses measured boot with the following
+The current implementation in Arm Zena CSS uses measured boot with the following
 assumptions:
 
 - RSE BL1_1 is RoT, it is not measured.
@@ -327,7 +327,7 @@ Primary Compute boot flow
 *************************
 
 The AP refers to the cores in the Primary Compute of the
-CSS-Aspen design. The purpose of its firmware is to provide an interface to boot
+Arm Zena CSS design. The purpose of its firmware is to provide an interface to boot
 Linux. Arm SystemReady Devicetree compatible systems are required to follow the
 :link_subs:`common:devicetree-specification`. The
 :ref:`rd-aspen_design_components_u-boot` bootloader is used in Normal world
@@ -409,21 +409,21 @@ platform. It achieves this by establishing a Chain of Trust to prevent the
 execution of malicious firmware.
 
 The TBB Chain of Trust (CoT) starts with a set of implicitly trusted components.
-On CSS-Aspen, these components are:
+On Arm Zena CSS, these components are:
 
-  * RSE - Root of Trust for the CSS-Aspen platform.
+  * RSE - Root of Trust for the Arm Zena CSS platform.
 
     TF-M BL2 on RSE performs initial authentication and loading of AP BL2 image.
 
   * A SHA-256 hash of the Root of Trust Public Key (ROTPK).
 
-    CSS-Aspen uses a ROTPK derived from a development private key
+    Arm Zena CSS uses a ROTPK derived from a development private key
     ``plat/arm/board/common/rotpk/arm_rotprivk_rsa.pem``. The hash of ROTPK is
     embedded in AP BL2 image.
 
   .. note ::
 
-    The development private key used in the CSS-Aspen platform TBB must only be
+    The development private key used in the Arm Zena CSS platform TBB must only be
     used for test purposes. It must never be used for production.
 
 The remaining components in the CoT are certificates and boot loader images. The

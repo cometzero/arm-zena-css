@@ -17,8 +17,6 @@ resources to provide a representative view of typical compute subsystems that
 can be designed and implemented using specific generations of Arm Reference
 Designs, targeting the automotive sector.
 
-This document contains sections for :ref:`rd-aspen-index`.
-
 The **Arm Zena CSS** introduces the concept of a high-performance
 |Cortex|-A720AE Application Processor (Primary Compute) system augmented with an
 |Cortex|-R82AE
@@ -27,8 +25,8 @@ safety monitoring and real-time services are required. The system additionally
 includes a Runtime Security Engine (RSE) used for the secure boot of the system
 elements and the runtime Secure Services.
 
-Throughout the following documentation, the names "CSS-Aspen" and "RD-Aspen"
-are used in place of Arm Zena CSS due to historical reasons.
+Throughout the following documentation, the name "RD-Aspen"
+is used in place of Arm Zena CSS due to historical reasons.
 For more information, visit :link_subs:`rd-aspen:arm_zena_css`.
 
 A Fixed Virtual Platform (FVP) is available as part of the **Arm Zena CSS**
@@ -47,7 +45,7 @@ Audience
 ********
 
 The intended target audience of this document are software, hardware, and system
-engineers who are planning to evaluate and use Arm Zena CSS.
+engineers who are users of Arm Zena CSS.
 
 It describes how to build and run images for Arm automotive reference designs
 using the Yocto Project build framework. Basic instructions about the Yocto
@@ -134,7 +132,7 @@ The platform consists of the following CPU cores IP:
    :align: center
 
    =================== ================================
-   Component           CSS-Aspen
+   Component           Arm Zena CSS
    =================== ================================
    Primary Compute     Cortex-A720AE Armv9.2-A
    Safety Island       Cortex-R82AE Armv8-R AArch64

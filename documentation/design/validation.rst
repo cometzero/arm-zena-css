@@ -51,7 +51,7 @@ The testing scripts can be found in
  * ``test_00_rse``
     * ``test_normal_boot``
        This validates that the SI CL0 is released out of reset and the
-       handshake from the SCP-firmware has been received for CSS-Aspen.
+       handshake from the SCP-firmware has been received for Arm Zena CSS.
     * ``test_measured_boot``
        This validates enhanced trustworthiness provided by measured boot functionality
        by reading the slot and sw_type from the boot logs.
@@ -329,7 +329,7 @@ This test validates Safety Island Cluster 1 and is implemented in
 
 * ``test_10_safety_island``
    * ``test_cluster1``
-     Verifies the Safety Island Cluster 1 (Zephyr) boot flow for the CSS-Aspen platform.
+     Verifies the Safety Island Cluster 1 (Zephyr) boot flow for the Arm Zena CSS platform.
      The test checks the Zephyr Hello World demo application boot on the cluster,
      and also checks that all SMD cores are up and operational.
 
@@ -390,7 +390,7 @@ Power Management CPU idle power states (C-states)
 =================================================
 
 The CPU Idle test suite validates the correct functionality of
-the CPU idle states and transitions on the Primary Compute of the CSS-Aspen
+the CPU idle states and transitions on the Primary Compute of the Arm Zena CSS
 platform. It includes tests for usage, entry and exit latency, residency, and
 transitions between different CPU idle states and CPU idle governors.
 
@@ -451,7 +451,7 @@ CPU Frequency Scaling tests
 
 The CPU Frequency Scaling test suite validates the correct functionality of
 CPU frequency scaling (DVFS - Dynamic Voltage and Frequency Scaling) on the
-Primary Compute of the CSS-Aspen platform. It includes comprehensive tests for
+Primary Compute of the Arm Zena CSS platform. It includes comprehensive tests for
 frequency policies, governors, frequency ranges, and the SCMI-based scaling
 driver functionality.
 
@@ -463,7 +463,7 @@ The following tests validate CPU frequency scaling functionality:
 * ``test_cpu_frequency_policy``
    This test validates that CPU frequency policies are available for all online
    cores and verifies the correct number of policies based on the performance
-   domain configuration. For CSS-Aspen, it expects one policy per 4-core cluster
+   domain configuration. For Arm Zena CSS, it expects one policy per 4-core cluster
    and confirms that all required governors (``ondemand``, ``performance``,
    ``powersave``, and ``schedutil``) are available for each policy.
 
@@ -495,7 +495,7 @@ The following tests validate CPU frequency scaling functionality:
 
 * ``test_cpufreq_affected_cpus_per_policy``
    This test verifies that CPU frequency changes apply to the correct set of
-   CPUs within each performance domain. For CSS-Aspen's cluster configuration,
+   CPUs within each performance domain. For Arm Zena CSS's cluster configuration,
    it validates that each policy affects exactly 4 consecutive CPU cores,
    confirming proper performance domain mapping.
 
