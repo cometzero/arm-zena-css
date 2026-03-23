@@ -126,6 +126,13 @@ latex_toplevel_sectioning = None
 latex_copyright = copyright
 latex_elements = {
     'releasename': "Version",
+    'classoptions': ',openany',
+    'tableofcontents': (
+        r'\pagenumbering{roman}'
+        r'\begingroup\parskip 0pt\sphinxtableofcontentshook\tableofcontents\endgroup'
+        r'\let\sphinxsavedcp\clearpage'
+        r'\renewcommand\clearpage{\sphinxsavedcp\global\let\clearpage\sphinxsavedcp\pagenumbering{arabic}}'
+    ),
     'preamble': r'''
 \makeatletter
    \fancypagestyle{normal}{

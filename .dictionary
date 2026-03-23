@@ -34,6 +34,7 @@ BBLAYERS
 bbnote
 BBPATH
 bbsr
+begingroup
 behaviour
 BINDIR
 bitbake
@@ -63,6 +64,7 @@ cfg2
 CFLAGS
 chans
 CHKSUM
+classoptions
 cleandirs
 clearpage
 Cmds
@@ -124,6 +126,7 @@ elif
 EMMC
 ENCKW
 endchoice
+endgroup
 endmenu
 ERRC
 ERRCID
@@ -325,6 +328,7 @@ OEMAKE
 oeqa
 ONDEMAND
 OPENAMP
+openany
 opendb
 openembedded
 openSUSE
@@ -336,6 +340,7 @@ OSINDICATIONS
 OSPM
 outofcontext
 PACKAGECONFIG
+pagenumbering
 parindent
 parityflop
 parskip
@@ -450,6 +455,8 @@ spacebar
 SPFM
 sphinxcontrib
 sphinxheadercomma
+sphinxsavedcp
+sphinxtableofcontentshook
 SPMC
 SPMD
 SRCBRANCH
@@ -473,6 +480,7 @@ sysconfdir
 sysfs
 systemready
 SYSTOP
+tableofcontents
 tbbr
 testcase
 testimage
