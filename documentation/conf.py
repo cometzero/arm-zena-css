@@ -205,13 +205,11 @@ sw_ref_stack_docs_version = (
 # there are variables that refer to it later.
 yocto_version = "walnascar"
 
-cassini_version = "v2.0.0"
 critical_application_monitoring_version = "v1.1"
 ewaol_version = "ewaol-2.0.0"
 linux_version = "6.6"
 linux_version_patch = "35"
 mbedtls_version = "1ec69067fa1351427f904362c1221b31538c8b57"
-meta_cassini_revision = "e771d4883708354e88fb95e29e05fcc673f7834b"
 meta_clang_revision = "c709a5196f1e8654425b43b478064395386c36d4"
 meta_ewaol_revision = "5fdd250897b123407c2d6e41311531111bcf2169"
 meta_oe_revision = "5d54a52fbeb69dba7b8ae11db98af4813951fa61"
@@ -270,9 +268,6 @@ rst_prolog = f"""
 .. |U-Boot version| replace:: {uboot_version}
 .. |Xen version| replace:: {xen_version}
 .. |Zephyr version| replace:: {zephyr_version}
-.. |meta-cassini branch| replace:: {yocto_version}
-.. |meta-cassini repository| replace:: https://gitlab.com/Linaro/cassini/meta-cassini
-.. |meta-cassini revision| replace:: {meta_cassini_revision}
 .. |meta-clang branch| replace:: {yocto_version}
 .. |meta-clang repository| replace:: https://github.com/kraj/meta-clang
 .. |meta-clang revision| replace:: {meta_clang_revision}
@@ -370,7 +365,6 @@ link_subs = {
         'arm-trademark': ('Arm Trademark Policies', f'https://www.arm.com/company/policies/trademarks'),
         'autoware': ('Autoware', f'https://autowarefoundation.github.io/autoware-documentation'),
         'bluechi': ('Bluechi', f'https://bluechi.readthedocs.io/en/latest/'),
-        'cassini': ('Cassini Run-Time Integration Tests documentation', f'https://cassini.readthedocs.io/en/{cassini_version}/developer_manual/validation.html#run-time-integration-tests'),
         'app-monitoring': ('Critical Application Monitoring Documentation', f'https://critical-app-monitoring.docs.arm.com/en/{critical_application_monitoring_version}/'),
         'cyclone-dds': ('CycloneDDS', f'https://cyclonedds.io/docs/cyclonedds/latest/about_dds/eclipse_cyclone_dds.html'),
         'dds': ('Data Distribution Service', f'https://www.dds-foundation.org/what-is-dds-3'),
