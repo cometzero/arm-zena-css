@@ -154,7 +154,7 @@ Baremetal architecture
 The Primary Compute boots a single rich operating system (real-time Linux with
 PREEMPT_RT patches).
 
-.. figure:: images/aspen_css_high_level_arch.*
+.. figure:: images/aspen_high_level_arch.*
    :align: center
    :alt: Arm Zena CSS High-Level Diagram - Pre Platform Architecture
 
