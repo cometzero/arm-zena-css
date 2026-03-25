@@ -139,6 +139,7 @@ RTL-Bsp-Image-Build-base:
       - BUILD_HOST_ARCH: [arm64, x86_64]
         KAS_MACHINE: fvp-rd-aspen
         RD_ASPEN_VARIANT: [rtl]
+        RD_ASPEN_RTL_VARIANT: [fpga]
   variables:
     KAS_CONFIGS: >
       yocto/kas/zena-css-bsp.yml
