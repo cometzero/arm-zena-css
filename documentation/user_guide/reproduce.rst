@@ -3390,15 +3390,21 @@ Build
 Run the configuration menu:
 
 .. code-block:: text
-
+ 
   kas menu sw-ref-stack/Kconfig
 
 1. Select ``Platform Variant`` > ``RD-Aspen RTL``
 2. Select ``RD-Aspen RTL Variant`` > ``Emulation`` or ``FPGA``
 3. Select ``Build``.
 
-.. figure:: ../images/build_config_rtl.*
+.. figure:: ../images/build_config_rtl_fpga.*
    :align: center
-   :alt: Arm Auto Solutions Build Configuration Menu - RTL Build
+   :alt: Arm Auto Solutions Build Configuration Menu - RTL FPGA Build
 
-   Arm Auto Solutions Build Configuration Menu - RTL Build
+   Arm Auto Solutions Build Configuration Menu - RTL FPGA Build
+
+.. figure:: ../images/build_config_rtl_emulation.*
+   :align: center
+   :alt: Arm Auto Solutions Build Configuration Menu - RTL Emulation Build
+ 
+   Arm Auto Solutions Build Configuration Menu - RTL Emulation Build
