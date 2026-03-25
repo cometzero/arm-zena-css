@@ -38,50 +38,14 @@ comply with SystemReady Devicetree band, refer to
 Support in Arm Automotive Solutions
 ***********************************
 
-This Reference Software Stack aims to be aligned with Arm SystemReady
-Devicetree ACS version |SystemReady Devicetree ACS version| by implementing
-its requirements.
+This Reference Software Stack is aligned with Arm SystemReady Devicetree ACS
+version |SystemReady Devicetree ACS version|.
 
-The support for running the Architectural Compliance Tests (ACS) is included in
-the Reference Software Stack. For more details on how to run it, see
-the :ref:`rd-aspen_user_guide_reproduce_sr_devicetree_acs` section of this
+The support for running the Linux distribution installations and Architectural
+Compliance Tests (ACS) is included in the Reference Software Stack. For more
+details on how to run it, see the
+:ref:`rd-aspen_user_guide_reproduce_sr_devicetree_acs` section of this
 documentation.
-
-.. _rd-aspen_boot_process_systemready-non_alignments:
-
-*************************************
-Identified non-alignments on RD-Aspen
-*************************************
-
-The Reference Software Stack is currently known to have the following
-non-alignments:
-
-Following non-alignments are required to be addressed for SystemReady
-compliance:
-
-* Reference Software Stack
-
-  * RD-Aspen does not support verifying signed db/dbx update, which will
-    lead to "SecureBoot - Verify signed db/dbx update" test failures in BBSR.
-
-* Devicetree
-
-  * Missing schemas for components which have not yet been or are not
-    appropriate to be upstreamed (``arm,rdaspen``, ``arm,ras-ffh``).
-
-* Model - FVP
-
-  * Ping is a limitation of the FVP
-
-Following non-alignments are recommended to be addressed for SystemReady
-compliance:
-
-* Reference Software Stack
-
-  * BBSR v1.3 recommends to validate that the MOR Variable is created by the
-    platform in accordance with TCG Spec. However this is not implemented by
-    U-Boot and leads to test failures.
-
 
 ********************************
 Arm SystemReady Devicetree tests
@@ -120,9 +84,12 @@ To run the tests, see :ref:`rd-aspen_user_guide_reproduce_sr_devicetree_acs`.
 Linux Distributions Installation Tests
 ======================================
 
-The Arm SystemReady Devicetree requires that at least three Linux
+The Arm SystemReady Devicetree specification requires that at least three Linux
 distributions must be able to install and boot using the UEFI boot flow.
-This Software Stack currently supports three Linux distributions:
+Virtio block 0 (``vda``) is used for the source storage and virtio block 1
+(``vdb``) is used for the destination storage.
+
+This Software Stack currently supports the following three Linux distributions:
 
   * Debian v13.0.0
   * Rocky Linux v10.1
@@ -131,8 +98,9 @@ This Software Stack currently supports three Linux distributions:
 For the ACS tests use case to pass, these distributions must be tested and the
 results of such tests loaded onto the ACS prebuilt release image before the ACS
 tests are run. In the Reference Software Stack, this process is automated for
-the Debian unattended installation and ACS tests use cases. This requires that
-the Debian unattended installation isn't run before the ACS tests.
+all three Linux distribution unattended installations and ACS tests use cases.
+This requires that all three Linux distribution unattended installations are
+run before the ACS tests.
 
 Recipes for testing the installation of Linux distributions are provided under
 :meta-arm-repo:`meta-arm-systemready/recipes-test/arm-systemready-linux-distros`.

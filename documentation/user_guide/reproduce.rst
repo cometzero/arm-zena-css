@@ -2946,8 +2946,8 @@ automatically after the system boots. See
 :ref:`rd-aspen_systemready_devicetree_acs_tests` for more details.
 
 .. note::
-   For a full SR compliance report on the Reference Software Stack, the Debian
-   and the openSUSE unattended installation use cases must be run before the
+   For a full SR compliance report on the Reference Software Stack, the Debian,
+   openSUSE, and Rocky unattended installation use cases must be run before the
    ACS tests. You should not delete or modify the build directory between the
    unattended installations and the ACS tests, otherwise the results for SR
    compliance will be inaccurate. If either unattended installation is run

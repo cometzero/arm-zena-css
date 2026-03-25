@@ -38,6 +38,7 @@ New features
  * Introduced Secure Firmware Update using capsule-on-disk mechanism.
  * Introduced a Platform Fault Detection Interface for Safety Island Cluster 1.
  * Introduced PFDI monitoring support for Safety Island (SI) cluster 1.
+ * SystemReady Devicetree v3.1.1 compliance.
 
 Changed
 -------
