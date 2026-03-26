@@ -105,9 +105,9 @@ General
 =======
 
 This section explains different supported use cases and how to reproduce them.
-Note that the software can be built for two different platform configurations - 
-CFG1 and CFG2. See 
-:ref:`components-system-management-block-safety-island-block-configuration` 
+Note that the software can be built for two different platform configurations -
+CFG1 and CFG2. See
+:ref:`components-system-management-block-safety-island-block-configuration`
 for more information.
 
 List of Demos
@@ -880,9 +880,9 @@ is implemented based on the Beta version of this specification.
 For more technical information on PFDI’s architecture and design, see
 :ref:`aspen_design_platform_fault_detection_interface`.
 
-Software Reference Stack uses dummy PFDI firmware unless the Arm Software 
-Test Libraries (STL) are used. This STL can be integrated as the real PFDI 
-firmware test backend. To enable STL support and obtain access, please contact 
+Software Reference Stack uses dummy PFDI firmware unless the Arm Software
+Test Libraries (STL) are used. This STL can be integrated as the real PFDI
+firmware test backend. To enable STL support and obtain access, please contact
 Arm or visit :link_subs:`rd-aspen:arm-stl`.
 
 Run the configuration menu:
@@ -2509,14 +2509,14 @@ Select ``Install Leap 16.0 (aarch64)`` to start the installation process.
 
 * Boot Agama installer
 
-  When the following message pops up, it means you have successfully booted 
+  When the following message pops up, it means you have successfully booted
   into the Agama Installer:
 
   .. code-block:: console
 
     Welcome to Agama Installer
 
-  When you see the login prompt as shown below, login as root using the randomly 
+  When you see the login prompt as shown below, login as root using the randomly
   generated password on your terminal.
 
      .. figure:: ../images/sr-devicetree-linux-distro-opensuse-install-agama-login.*
@@ -2530,17 +2530,17 @@ Select ``Install Leap 16.0 (aarch64)`` to start the installation process.
 * Configuration profile
 
   You need to create a working configuration profile for installation. Refer to
-  :link_subs:`common:opensuse-agama-config` to understand how to work with 
-  the configuration profiles. 
+  :link_subs:`common:opensuse-agama-config` to understand how to work with
+  the configuration profiles.
 
   .. note::
-     
+
      Please provide the relative path with the configuration profile name in below
-     commands. 
+     commands.
      Refer to :link_subs:`common:opensuse-agama-config` for more information.
 
-  Once you have a working configuration profile, execute the following commands 
-  on Agama CLI:  
+  Once you have a working configuration profile, execute the following commands
+  on Agama CLI:
 
   * Validate the configuration profile:
 
@@ -3230,7 +3230,7 @@ To run the configuration menu:
 
 To build a Baremetal Architecture image:
 
-1. Select ``Arm Automotive Solution Demo`` from the ``Use-Case`` menu.
+1. Select ``Arm Automotive Solutions Demo`` from the ``Use-Case`` menu.
 2. Select ``Baremetal`` from the ``Reference Software Stack Architecture``
    menu. Choose the option from the ``Platform Variant`` as appropriate; either
    is supported.
@@ -3238,7 +3238,7 @@ To build a Baremetal Architecture image:
 
 To build a Virtualization Architecture image:
 
-1. Select ``Arm Automotive Solution Demo`` from the ``Use-Case`` menu.
+1. Select ``Arm Automotive Solutions Demo`` from the ``Use-Case`` menu.
    menu. Choose the option from the ``Platform Variant`` as appropriate; either
    is supported.
 2. Select ``Virtualization`` from the ``Reference Software Stack Architecture``
@@ -3390,7 +3390,7 @@ Build
 Run the configuration menu:
 
 .. code-block:: text
- 
+
   kas menu sw-ref-stack/Kconfig
 
 1. Select ``Platform Variant`` > ``RD-Aspen RTL``
@@ -3406,5 +3406,5 @@ Run the configuration menu:
 .. figure:: ../images/build_config_rtl_emulation.*
    :align: center
    :alt: Arm Auto Solutions Build Configuration Menu - RTL Emulation Build
- 
+
    Arm Auto Solutions Build Configuration Menu - RTL Emulation Build
