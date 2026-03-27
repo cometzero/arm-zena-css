@@ -1,0 +1,17 @@
+#
+# SPDX-FileCopyrightText: <text>Copyright 2026 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+
+version = 1
+
+[[annotations]]
+path = ["**/0001-rasdaemon-prefer-tracefs-when-available.patch"]
+SPDX-FileCopyrightText = "Copyright 2025 Arm Limited and/or its affiliates <open-source-office@arm.com>."
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["**/0002-README-update-README-and-NEWS-with-new-lookup-order.patch"]
+SPDX-FileCopyrightText = "Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>."
+SPDX-License-Identifier = "GPL-2.0-only"

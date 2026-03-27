@@ -51,6 +51,7 @@ plugins:
       - "/public"
       - "**/*.patch"
       - ".pre-commit-config.yaml"
+      - "/LICENSES"
 
   cspell:
     enabled: true
@@ -68,6 +69,8 @@ plugins:
       - "**.svg"
       - "**.S"
       - "/public"
+      - "documentation/conf.py"
+      - "/LICENSES"
     dict_path: ".dictionary"
 
   yamllint:
@@ -106,6 +109,7 @@ plugins:
       - "coffeelint.json"
       - "/public"
       - "capsule_dev_priv_key.pem"
+      - "/LICENSES"
 
   oelint-adv:
     enabled: true

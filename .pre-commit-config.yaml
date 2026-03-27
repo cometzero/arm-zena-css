@@ -98,7 +98,8 @@ repos:
             public|
             .pre-commit-config\.yaml|
             Dangerfile|
-            documentation/conf\.py
+            documentation/conf\.py|
+            LICENSES/.*
           )$
         language_version: 22.13.1
   - repo: https://github.com/pycqa/flake8

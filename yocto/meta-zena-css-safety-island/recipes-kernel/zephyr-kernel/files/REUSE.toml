@@ -1,0 +1,26 @@
+#
+# SPDX-FileCopyrightText: <text>Copyright 2026 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+
+version = 1
+
+[[annotations]]
+path = ["**/*.patch"]
+SPDX-FileCopyrightText = "Copyright 2025-2026 Arm Limited and/or its affiliates <open-source-office@arm.com>."
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = [
+        "**/0003-net-vlan-Avoid-printf-modifier-issue-with-size_t-var.patch",
+        "**/0005-net-core-Do-IPv4-6-packet-checks-only-for-those-pack.patch"
+        ]
+# cSpell:disable
+SPDX-FileCopyrightText = "2025 Jukka Rissanen <jukka.rissanen@nordicsemi.no>"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = ["**/0006-net-lib-zperf-fix-internal-UDP-header-definition.patch"]
+SPDX-FileCopyrightText = "Copyright 2025 Jordan Yates <jordan@embeint.com>"
+SPDX-License-Identifier = "Apache-2.0"

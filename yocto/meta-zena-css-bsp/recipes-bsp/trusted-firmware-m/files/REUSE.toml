@@ -1,0 +1,20 @@
+#
+# SPDX-FileCopyrightText: <text>Copyright 2026 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+
+version = 1
+
+[[annotations]]
+path = ["**/*.patch"]
+SPDX-FileCopyrightText = "Copyright 2025-2026 Arm Limited and/or its affiliates <open-source-office@arm.com>."
+SPDX-License-Identifier = "BSD-3-Clause"
+
+[[annotations]]
+path = [
+        "**/0070-rse-Preserve-provisioning-bundle-during-boot.patch",
+        "**/0084-rse-css-aspen-Avoid-default-peripheral-clock-for-RTL.patch"
+        ]
+SPDX-FileCopyrightText = "Copyright 2025-2026 Arm Limited and/or its affiliates <open-source-office@arm.com>."
+SPDX-License-Identifier = "Apache-2.0"

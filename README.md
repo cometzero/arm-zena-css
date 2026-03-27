@@ -49,3 +49,11 @@ Arm is a registered trademark of Arm Limited (or its subsidiaries or affiliates)
 [2]: https://www.arm.com/architecture/system-architectures/systemready-compliance-program/systemready-devicetree-band
 [3]: https://gitlab.com/soafee/ewaol/meta-ewaol/-/tree/ewaol-2.0.0
 [4]: https://www.sphinx-doc.org/
+
+# License
+ 
+This project follows the https://reuse.software/spec-3.3/ for declaring copyright and licensing.
+ 
+The repository contains files under multiple licenses.
+ 
+All license texts and notices are available in the [LICENSES](LICENSES/) directory.

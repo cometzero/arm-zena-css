@@ -1,0 +1,30 @@
+#
+# SPDX-FileCopyrightText: <text>Copyright 2026 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+
+version = 1
+
+[[annotations]]
+path = ["**/*.patch"]
+SPDX-FileCopyrightText = "Copyright 2025-2026 Arm Limited and/or its affiliates <open-source-office@arm.com>."
+SPDX-License-Identifier = "BSD-3-Clause"
+
+[[annotations]]
+path = [
+        "**/0064-fix-operand-type-inconsistency.patch",
+        "**/0065-fix-adding-missing-curly-braces.patch"
+        ]
+# cSpell:disable
+SPDX-FileCopyrightText = "Copyright 2026 Suraj Kakade <suraj.hanumantkakade@amd.com>"
+SPDX-License-Identifier = "BSD-3-Clause"
+
+# Note:
+# The modified files in below patch files commonly uses BSD-3-Clause license. Hence, BSD-3-Clause license is applied for the below patch.
+
+[[annotations]]
+path = ["**/0067-feat-rdaspen-use-upstream-dts.patch"]
+precedence = "override"
+SPDX-FileCopyrightText = "Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>."
+SPDX-License-Identifier = "BSD-3-Clause"

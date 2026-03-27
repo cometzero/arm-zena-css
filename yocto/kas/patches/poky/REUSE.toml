@@ -1,0 +1,17 @@
+#
+# SPDX-FileCopyrightText: <text>Copyright 2026 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+
+version = 1
+
+[[annotations]]
+path = ["0001-scripts-wic-fix-calling-wic-ls-cp-rm-write-hung-in-b.patch"]
+# cSpell:disable
+SPDX-FileCopyrightText = [
+        "Copyright 2025 Hongxu Jia <hongxu.jia@windriver.com>",
+        "Copyright 2025 Mathieu Dubois-Briand <mathieu.dubois-briand@bootlin.com>",
+        "Copyright 2025 Richard Purdie <richard.purdie@linuxfoundation.org>"
+        ]
+SPDX-License-Identifier = "GPL-2.0-only"

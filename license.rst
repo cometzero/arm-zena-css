@@ -1,63 +1,99 @@
+..
+ # SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
+ # affiliates <open-source-office@arm.com></text>
+ #
+ # SPDX-License-Identifier: MIT
+
 #######
 License
 #######
 
-The repository’s standard license is the MIT license, under which most of the
-repository’s content is provided (below).
+This project follows the `REUSE specification <https://reuse.software/spec-3.3/>`_
+for declaring copyright and licensing.
 
-::
+The repository contains files under **multiple licenses**.
 
-    Copyright (c) 2025 Arm Limited and/or its affiliates
-    <open-source-office@arm.com>
+Each file in the repository is individually licensed. The applicable license
+is identified by the file-level SPDX headers. In case of any doubt, the
+file-level SPDX headers are authoritative.
 
-    Permission is hereby granted, free of charge, to any person obtaining a copy
-    of this software and associated documentation files (the "Software"), to
-    deal in the Software without restriction, including without limitation the
-    rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
-    sell copies of the Software, and to permit persons to whom the Software is
-    furnished to do so, subject to the following conditions:
+All applicable licenses are available in the :repo:`LICENSES <LICENSES>`
+directory.
 
-    The above copyright notice and this permission notice (including the next
-    paragraph) shall be included in all copies or substantial portions of the
-    Software.
+Apache-2.0
+==========
 
-    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
-    FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
-    IN THE SOFTWARE.
+Files licensed under the Apache License 2.0 are subject to the terms of that
+license.
 
+Files under this license use the ``SPDX-License-Identifier``::
 
-Exceptions to this standard license relate to files that represent
-modifications to externally licensed works (for example, patch files). These
-files may therefore be included in the repository under alternative licenses in
-order to be compliant with the licensing requirements of the associated
-external works.
+  Apache-2.0
 
-Find below the list of licenses related to externally licensed works:
+The full license text is available in
+:repo:`LICENSES/Apache-2.0.txt <LICENSES/Apache-2.0.txt>`.
 
-  * Apache-2.0
-  * BSD-2-Clause
-  * BSD-3-Clause
-  * BSD-3-Clause-Clear
-  * CC-BY-4.0
-  * GPL-2.0
-  * GPL-2.0-only
-  * LGPL-2.0
-  * LGPL-2.1
-  * MIT
+BSD-2-Clause
+============
 
-****************
-SPDX Identifiers
-****************
+Files licensed under the BSD 2-Clause License are subject to the terms of that
+license.
 
-Individual files contain the following tag instead of the full license text.
+Files under this license use the ``SPDX-License-Identifier``::
 
-::
+  BSD-2-Clause
 
-    SPDX-License-Identifier: MIT
+The full license text is available in
+:repo:`LICENSES/BSD-2-Clause.txt <LICENSES/BSD-2-Clause.txt>`.
 
-This enables machine processing of license information based on the SPDX
-License Identifiers that are here available: http://spdx.org/licenses/
+BSD-3-Clause
+============
+
+Files licensed under the BSD 3-Clause License are subject to the terms of that
+license.
+
+Files under this license use the ``SPDX-License-Identifier``::
+
+  BSD-3-Clause
+
+The full license text is available in
+:repo:`LICENSES/BSD-3-Clause.txt <LICENSES/BSD-3-Clause.txt>`.
+
+GPL-2.0-only
+============
+
+Files licensed under the GNU General Public License, version 2 only, are
+subject to the terms of that license.
+
+Files under this license use the ``SPDX-License-Identifier``::
+
+  GPL-2.0-only
+
+The full license text is available in
+:repo:`LICENSES/GPL-2.0-only.txt <LICENSES/GPL-2.0-only.txt>`.
+
+GPL-2.0-or-later
+================
+
+Files licensed under the GNU General Public License, version 2 or later, are
+subject to the terms of that license.
+
+Files under this license use the ``SPDX-License-Identifier``::
+
+  GPL-2.0-or-later
+
+The full license text is available in
+:repo:`LICENSES/GPL-2.0-or-later.txt <LICENSES/GPL-2.0-or-later.txt>`.
+
+MIT
+===
+
+Files licensed under the MIT License are subject to the terms of that
+license.
+
+Files under this license use the ``SPDX-License-Identifier``::
+
+  MIT
+
+The full license text is available in
+:repo:`LICENSES/MIT.txt <LICENSES/MIT.txt>`.

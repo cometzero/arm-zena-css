@@ -1,0 +1,35 @@
+#
+# SPDX-FileCopyrightText: <text>Copyright 2026 Arm Limited and/or its
+# affiliates <open-source-office@arm.com></text>
+#
+# SPDX-License-Identifier: MIT
+
+version = 1
+
+[[annotations]]
+path = ["**/*.pem"]
+SPDX-FileCopyrightText = "Copyright 2025 Arm Limited and/or its affiliates <open-source-office@arm.com>."
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["**/*.patch"]
+precedence = "override"
+SPDX-FileCopyrightText = "Copyright 2025 Arm Limited and/or its affiliates <open-source-office@arm.com>."
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# Note:
+# This patch contains modifications for files licensed under the GPL-2.0-only and GPL-2.0-or-later licenses. 
+# The changes herein are provided under the terms of the respective license of the file being modified.
+
+[[annotations]]
+path = [
+        "**/0001-arm_ffa-Add-FFA_MEM_SHARE-support.patch",
+        "**/0002-arm_ffa-Add-FFA_MEM_RECLAIM-support.patch",
+        "**/0003-fwu_arm_psa-Initialize-the-update-agent.patch",
+        "**/0005-fwu_arm_psa-Add-staging-ABIs.patch",
+        "**/0007-efi_loader-fwu_arm_psa-Allow-keeping-the-FMP-payload.patch",
+        "**/0010-fwu_arm_psa-Add-FWU-acceptance-mechanism.patch"
+        ]
+precedence = "override"
+SPDX-FileCopyrightText = "Copyright 2025 Arm Limited and/or its affiliates <open-source-office@arm.com>."
+SPDX-License-Identifier = "GPL-2.0-only AND GPL-2.0-or-later"
