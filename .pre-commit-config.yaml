@@ -111,3 +111,8 @@ repos:
         additional_dependencies:
           - flake8-cognitive-complexity
         exclude: ^documentation/conf\.py$
+  # Perform REUSE Specification compliance check on changed files
+  - repo: https://codeberg.org/fsfe/reuse-tool.git
+    rev: a1bb792acda6fd0724936b4ebbdbc8eceb9c0459
+    hooks:
+      - id: reuse-lint-file
