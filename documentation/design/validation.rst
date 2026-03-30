@@ -232,6 +232,124 @@ The following tests are executed to validate PFDI
    FMU non-critical fault and SBISTC failure logs appear. The test passes if all cores report both log
    messages within the timeout windows, it fails if any expected log is missing, delayed, or incorrect.
 
+.. _rd_aspen_pfdi_safety_island_cl1_test_validation:
+
+PFDI Safety Island CL1 tests
+============================
+
+The Safety Island PFDI validation test verifies the correct operation of the
+Platform Fault Detection Interface (PFDI) on the Safety Island cluster 1.
+It validates CPU-level control, diagnostic execution, result reporting,
+error handling, and stability under repeated execution.
+
+The script that implements the test is
+:sw-ref-stack-repo:`yocto/meta-arm-auto-solutions/lib/oeqa/runtime/cases/test_992_safety_island_pfdi.py`.
+
+* ``test_01_pfdi_cluster_status``
+   The ``test_01_pfdi_cluster_status`` method verifies that the status of PFDI
+   monitoring can be queried for each CPU core in the Safety Island cluster 1.
+   It executes the status command and checks that each CPU reports a valid
+   state such as running, stopped, or disabled.
+   The test passes if every configured CPU returns a valid operational state.
+   
+* ``test_02_pfdi_run_all_tests``
+   The ``test_02_pfdi_run_all_tests`` method validates execution of all
+   diagnostic blocks for each CPU core. It invokes the PFDI run command and
+   verifies that:
+   The return code is rc=0
+   Scheduled, success, and skipped counters are present
+   The test ensures full diagnostic execution completes successfully on all CPUs.
+   
+* ``test_03_pfdi_run_block``
+   The ``test_03_pfdi_run_block`` method validates execution of a specific
+   diagnostic block and verifies proper handling of invalid block IDs.
+   An invalid block ID must return an error message
+   A valid block ID must complete successfully with rc=0
+   The test passes if invalid blocks are rejected and valid blocks execute
+   without error.
+   
+* ``test_04_pfdi_run_invalid_params``
+   The ``test_04_pfdi_run_invalid_params`` method verifies that invalid CLI
+   parameter combinations are properly rejected.
+   It tests scenarios such as:
+   Negative block IDs
+   Invalid part ranges
+   Start > end conditions
+   Incorrect parameter combinations
+   The test passes if all invalid commands return appropriate error messages.
+   
+* ``test_05_pfdi_run_block_valid``
+   The ``test_05_pfdi_run_block_valid`` method validates successful block-level
+   execution.
+   It verifies:
+   Full diagnostic execution for a CPU
+   Execution of a specific block
+   Correct reporting of execution statistics
+   The test passes if valid commands execute with rc=0 and correct output formatting.
+   
+* ``test_06_pfdi_run_range_valid``
+   The ``test_06_pfdi_run_range_valid`` method validates execution of a
+   specific block part range.
+   It ensures:
+   The specified part range executes successfully
+   The CLI reports correct block and range information
+   Execution statistics are displayed
+   The test passes if valid part ranges complete successfully.
+   
+* ``test_07_pfdi_invalid_cpu_value``
+   The ``test_07_pfdi_invalid_cpu_value`` method verifies that non-numeric
+   or malformed CPU identifiers are rejected by the CLI.
+   
+* ``test_08_pfdi_cpu_out_of_range``
+   The ``test_08_pfdi_cpu_out_of_range`` method validates that CPU indices
+   outside the configured CPU range are rejected.
+   
+* ``test_09_pfdi_count_blocks``
+   The ``test_09_pfdi_count_blocks`` method verifies that the CLI correctly
+   reports the number of diagnostic blocks available for each CPU.
+   
+* ``test_10_pfdi_count_block_parts``
+   The ``test_10_pfdi_count_block_parts`` method validates that the CLI
+   correctly reports the number of parts within a specific diagnostic block.
+   
+* ``test_11_pfdi_result``
+   The ``test_11_pfdi_result`` method verifies result reporting functionality.
+   It checks that each CPU reports a SUCCESS result after execution.
+   
+* ``test_12_pfdi_set_state_toggle``
+   The ``test_12_pfdi_set_state_toggle`` method verifies that the monitoring
+   state of PFDI can be toggled.
+   The test ensures:
+   Disabling a CPU transitions it to disabled or stopped
+   Enabling a CPU restores it to running
+   
+* ``test_13_pfdi_force_error_effect``
+   The ``test_13_pfdi_force_error_effect`` method validates forced error
+   injection behavior.
+   The test:
+   Injects a forced error
+   Verifies error acknowledgement
+   Confirms the diagnostic result transitions to FAILED
+   
+* ``test_14_pfdi_multiple_runs_consistency_3x``
+   The ``test_14_pfdi_multiple_runs_consistency_3x`` method validates stability
+   across repeated diagnostic execution.
+   For each CPU, diagnostics are executed three consecutive times.
+   The test passes if all runs complete successfully.
+   
+* ``test_15_pfdi_stress_5x``
+   The ``test_15_pfdi_stress_5x`` method performs a stress test by executing
+   diagnostics five consecutive times per CPU.
+   The test passes if no failures occur across repeated execution.
+   
+* ``test_16_pfdi_info``
+   The ``test_16_pfdi_info`` method verifies firmware identification reporting.
+   Depending on configuration, it validates either:
+   Stub firmware detection message, or
+   Vendor firmware information including vendor ID, implementation ID,
+   and version number
+   The test passes if firmware information matches the expected configuration.
+
 .. _rd_aspen_ssu_fmu_tests_validation:
 
 Safety Diagnostics tests

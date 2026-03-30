@@ -1504,6 +1504,9 @@ The following boot log appears on the SI CL1 terminal upon successful booting:
 
     pfdi: info failed (cpu0, err=-2)
 
+See :ref:`rd_aspen_pfdi_safety_island_cl1_test_validation`
+for more details on how to trigger the automated validation.
+
 RAS error processing demo
 =========================
 
