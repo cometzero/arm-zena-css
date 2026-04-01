@@ -124,3 +124,21 @@ Known issues
    SMM Gateway will create SMM variable indexes in PS flash if they don't exist.
    On subsequent boots, those SMM variable indexes are preserved in PS flash and
    therefore SE-Proxy does not report this error.
+
+ * After a successful Secure Firmware Update (Secure FWU), any subsequent update
+   attempt will fail. The following message is observed in the AP non-secure
+   world terminal:
+
+   .. cspell:disable
+
+   .. code-block:: console
+
+     Firmware update failed: <NULL>
+     Applying capsule fw.cap failed.
+
+   .. cspell:enable
+
+   Secure FWU is unable to write images to the ``FIP_B`` firmware image bank in
+   AP Flash. This is due to a conflict in the ATU mappings. Specifically, the
+   mapping for the AP Flash region corresponding to ``FIP_B`` overlaps with
+   another existing ATU mapping.
