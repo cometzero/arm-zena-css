@@ -1,0 +1,75 @@
+From cab003fb794da19dbde70b4c96b1d537356a65f1 Mon Sep 17 00:00:00 2001
+From: Abhishek Budavarthy <abhishek.budavarthy@arm.com>
+Date: Tue, 7 Apr 2026 13:40:50 +0000
+Subject: [PATCH] rse: css-aspen: change the peripheral clock to 10Mhz
+
+Introduce explicit RTL variant selection for css-aspen and set the
+peripheral clock to 10 MHz when building the RTL FPGA variant.
+
+Upstream-Status: Pending
+
+Signed-off-by: Abhishek Budavarthy <abhishek.budavarthy@arm.com>
+---
+ .../rse/automotive_rd/css-aspen/CMakeLists.txt  | 17 ++++++++++++++++-
+ .../automotive_rd/css-aspen/config_tfm_target.h | 10 ++++++++++
+ 2 files changed, 26 insertions(+), 1 deletion(-)
+
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt b/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
+index 2118f14a2..36acd0490 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/CMakeLists.txt
+@@ -11,7 +11,9 @@ add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../../common common)
+ target_compile_definitions(platform_common_interface
+                            INTERFACE
+                                CSS_ASPEN_VARIANT_FVP=0
+-                               CSS_ASPEN_VARIANT_RTL=1)
++                               CSS_ASPEN_VARIANT_RTL=1
++                               CSS_ASPEN_RTL_VARIANT_FPGA=0
++                               CSS_ASPEN_RTL_VARIANT_EMU=1)
+ 
+ if (TFM_PLATFORM_VARIANT STREQUAL "fvp")
+       target_compile_definitions(platform_common_interface
+@@ -19,6 +21,19 @@ if (TFM_PLATFORM_VARIANT STREQUAL "fvp")
+ elseif (TFM_PLATFORM_VARIANT STREQUAL "rtl")
+       target_compile_definitions(platform_common_interface
+                                  INTERFACE TFM_PLATFORM_VARIANT=1)
++
++    if (NOT DEFINED TFM_RTL_VARIANT)
++        message(FATAL_ERROR "Please set TFM_RTL_VARIANT when TFM_PLATFORM_VARIANT is rtl\n")
++    elseif (TFM_RTL_VARIANT STREQUAL "fpga")
++        target_compile_definitions(platform_common_interface
++                                    INTERFACE TFM_RTL_VARIANT=CSS_ASPEN_RTL_VARIANT_FPGA)
++    elseif (TFM_RTL_VARIANT STREQUAL "emu")
++        target_compile_definitions(platform_common_interface
++                                    INTERFACE TFM_RTL_VARIANT=CSS_ASPEN_RTL_VARIANT_EMU)
++    else()
++        message(FATAL_ERROR "TFM_RTL_VARIANT must be set to either fpga or emu\n")
++    endif()
++    
+ else()
+       message(FATAL_ERROR "Please set TFM_PLATFORM_VARIANT\n")
+ endif()
+diff --git a/platform/ext/target/arm/rse/automotive_rd/css-aspen/config_tfm_target.h b/platform/ext/target/arm/rse/automotive_rd/css-aspen/config_tfm_target.h
+index 9e994de2a..f66fd436d 100644
+--- a/platform/ext/target/arm/rse/automotive_rd/css-aspen/config_tfm_target.h
++++ b/platform/ext/target/arm/rse/automotive_rd/css-aspen/config_tfm_target.h
+@@ -71,6 +71,16 @@
+ /* Default RSE SYSCLK/CPU0CLK value in Hz */
+ #define SYSCLK         100000000UL /* 100 MHz */
+ 
++/*
++ * Aspen RTL FPGA uses a lower peripheral clock than other Aspen variants.
++ * Override the common default for this target only.
++ */
++#if (TFM_PLATFORM_VARIANT == CSS_ASPEN_VARIANT_RTL) && \
++    (TFM_RTL_VARIANT == CSS_ASPEN_RTL_VARIANT_FPGA)
++#undef PERIPHERAL_CLOCK
++#define PERIPHERAL_CLOCK  (10000000UL) /* 10 MHz */
++#endif
++
+ /* Clock configuration value to write to CLK_CFG1.SYSCLKCFG to drive SYSCLKCFG signal */
+ #define SYSCLKCFG_VAL  0
+ 
+-- 
+2.34.1
+

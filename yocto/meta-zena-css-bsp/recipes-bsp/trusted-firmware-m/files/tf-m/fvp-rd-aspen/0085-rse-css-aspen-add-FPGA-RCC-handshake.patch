@@ -1,4 +1,4 @@
-From 05d5afaa37af17da1e4e21e3624229b34eb439cf Mon Sep 17 00:00:00 2001
+From 3a005c68cfe6b34aa89712d8e050d159f1dd03fe Mon Sep 17 00:00:00 2001
 From: Niranjan S <niranjan.s@arm.com>
 Date: Wed, 11 Mar 2026 16:19:35 +0530
 Subject: [PATCH] rse: css-aspen: add FPGA RCC handshake

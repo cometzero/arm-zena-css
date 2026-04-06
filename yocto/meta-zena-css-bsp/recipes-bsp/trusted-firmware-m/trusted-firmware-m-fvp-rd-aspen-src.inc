@@ -141,8 +141,9 @@ SRC_URI:append = " \
     file://0080-rse-css-aspen-Split-AP-ATU-regions-for-MHU-into-S-an.patch \
     file://0081-rse-css-aspen-Load-runtime-KEK-from-KMU-for-builtin-.patch \
     file://0082-rse-automotive_rd-css-aspen-Enable-startup-delay-for.patch \
-    file://0083-rse-css-aspen-change-the-peripheral-to-10Mhz.patch \
-    file://0084-rse-css-aspen-add-FPGA-RCC-handshake.patch \
+    file://0083-rse-css-aspen-change-the-peripheral-clock-to-10Mhz.patch \
+    file://0084-rse-css-aspen-Avoid-default-peripheral-clock-for-RTL.patch \
+    file://0085-rse-css-aspen-add-FPGA-RCC-handshake.patch \
 "
 
 # cSpell:enable
