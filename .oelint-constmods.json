@@ -35,6 +35,7 @@
       "MODEL",
       "NR_PAYLOAD",
       "RE_WRAPPER_SECURITY_COUNTER",
+      "SRCREV_psatest",
       "TFA_FIP_IMAGE_LOAD_ADDRESS",
       "TFA_FIP_SIGN_BIN_SIZE",
       "TFM_IMAGE_SIGN_ARGS",

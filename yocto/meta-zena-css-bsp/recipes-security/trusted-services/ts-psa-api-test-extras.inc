@@ -22,7 +22,6 @@ SRC_URI:append:fvp-rd-aspen = " \
     file://0005-rdaspen-Skip-failing-psa-crypto-tests.patch;patchdir=../psatest \
     "
 
-# nooelint: oelint.append.protvars.SRCREV
 SRCREV_psatest:fvp-rd-aspen = "b3ab8b598326fe704c2583a7e97d0cb9a5b8ae8a"
 
 RDEPENDS:${PN}:append:fvp-rd-aspen = " libpsats"
