@@ -59,7 +59,7 @@
     - export KAS_ROOT="$KAS_WORK_DIR/arm-zena-css"
     - echo "Building target $KAS_ROOT -> $KAS_CONFIGS"
     - >
-      python3 .gitlab/scripts/generate_kas_config.py ${CI_PROJECT_DIR}
+      python3 .gitlab/scripts/generate_kas_config.py ${KAS_ROOT}
       ${KAS_CONFIGS} > ${KAS_WORK_DIR}/.config.yaml
     - export BB_NUMBER_THREADS="${KUBERNETES_CPU_REQUEST}"
     - export PARALLEL_MAKE="-j ${KUBERNETES_CPU_REQUEST}"
@@ -273,7 +273,7 @@ Bsp-Image-Build-systemready-devicetree-acs:
     - !reference [".kas_checkout_repos_ci", script]
     - export KAS_ROOT="$KAS_WORK_DIR/arm-zena-css"
     - >
-      python3 .gitlab/scripts/generate_kas_config.py ${CI_PROJECT_DIR}
+      python3 .gitlab/scripts/generate_kas_config.py ${KAS_ROOT}
       ${KAS_CONFIGS} > ${KAS_WORK_DIR}/.config.yaml
     - >
       kas shell --update --force-checkout ${KAS_WORK_DIR}/.config.yaml
