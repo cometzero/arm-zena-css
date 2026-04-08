@@ -112,6 +112,8 @@ SRC_URI:append = " \
     file://0094-prod-rdaspen-Add-FPGA-RTL-variant-defines-and-UART-rates.patch \
     file://0095-prod-rdaspen-Set-FPGA-RTL-REFCLK-and-syscnt-increment.patch \
     file://0096-prod-rdaspen-add-fvp-specific-guardrails-for-PFDI.patch \
+    file://0097-prod-rdaspen-Rename-NI-710AE-config-names.patch \
+    file://0098-prod-rdaspen-Adjust-the-FMU-Error-test-sequence.patch \
     "
 # cSpell:enable
 

@@ -1,0 +1,80 @@
+From 0ba247d6cc36677b234577765b18cc2a8cb3f6a9 Mon Sep 17 00:00:00 2001
+From: Rama Krishna Katta <ramakrishna.katta@arm.com>
+Date: Wed, 8 Apr 2026 21:36:47 +0100
+Subject: [PATCH] prod/rdaspen: Adjust the FMU Error test sequence
+
+In the current FMU implementation, the critical error is triggered before
+the non-critical error, preventing observation of the transition to ERRN.
+Ideally, the sequence should begin with ERRN, followed by ERRC, and then
+return to ERRN.
+
+Therefore, the execution order of the critical and non-critical error tests
+for the system FMU has been updated.
+
+Upstream-Status: Pending
+
+Signed-off-by: Rama Krishna Katta <ramakrishna.katta@arm.com>
+---
+ .../module/test_fmu/src/mod_test_fmu.c         | 18 +++++++++---------
+ 1 file changed, 9 insertions(+), 9 deletions(-)
+
+diff --git a/product/automotive-rd/module/test_fmu/src/mod_test_fmu.c b/product/automotive-rd/module/test_fmu/src/mod_test_fmu.c
+index 14bfc40e6..bba2b73a5 100644
+--- a/product/automotive-rd/module/test_fmu/src/mod_test_fmu.c
++++ b/product/automotive-rd/module/test_fmu/src/mod_test_fmu.c
+@@ -1,6 +1,6 @@
+ /*
+  * Arm SCP/MCP Software
+- * Copyright (c) 2025, Arm Limited and Contributors. All rights reserved.
++ * Copyright (c) 2025-2026, Arm Limited and Contributors. All rights reserved.
+  *
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+@@ -90,12 +90,12 @@ static int test_inject(unsigned int step_idx, const struct fwk_event *event)
+     switch (step_idx) {
+     case STEP_START:
+         fault.device_idx = fwk_id_get_element_idx(root_fmu);
+-        fault.node_idx = 0;
++        fault.node_idx = 1;
+         fault.sm_idx = MOD_FMU_SM_ALL;
+         status = fmu_api->set_enabled(&fault, true);
+         TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
+ 
+-        /* Inject a critical fault */
++        /* Inject a non critical fault */
+         fault.sm_idx = MOD_FMU_SM_SYSTEM_INPUT_ERROR;
+         status = fmu_api->inject(&fault);
+         fmu_inject_flag = true;
+@@ -108,13 +108,13 @@ static int test_inject(unsigned int step_idx, const struct fwk_event *event)
+                      event_params->fmu_params;
+         TEST_ASSERT_EQUAL(
+             fwk_id_get_element_idx(root_fmu), params->fault.device_idx);
+-        TEST_ASSERT_EQUAL(0, params->fault.node_idx);
++        TEST_ASSERT_EQUAL(1, params->fault.node_idx);
+         TEST_ASSERT_EQUAL(MOD_FMU_SM_SYSTEM_INPUT_ERROR, params->fault.sm_idx);
+-        TEST_ASSERT_TRUE(params->critical);
++        TEST_ASSERT_FALSE(params->critical);
+ 
+-        /* Inject a non-critical fault */
++        /* Inject a critical fault */
+         fault.device_idx = 0;
+-        fault.node_idx = 1;
++        fault.node_idx = 0;
+         fault.sm_idx = MOD_FMU_SM_ALL;
+         status = fmu_api->set_enabled(&fault, true);
+         TEST_ASSERT_EQUAL(FWK_SUCCESS, status);
+@@ -130,9 +130,9 @@ static int test_inject(unsigned int step_idx, const struct fwk_event *event)
+                      event_params->fmu_params;
+         TEST_ASSERT_EQUAL(
+             fwk_id_get_element_idx(root_fmu), params->fault.device_idx);
+-        TEST_ASSERT_EQUAL(1, params->fault.node_idx);
++        TEST_ASSERT_EQUAL(0, params->fault.node_idx);
+         TEST_ASSERT_EQUAL(MOD_FMU_SM_SYSTEM_INPUT_ERROR, params->fault.sm_idx);
+-        TEST_ASSERT_FALSE(params->critical);
++        TEST_ASSERT_TRUE(params->critical);
+ 
+         /* Inject a non-critical fault to an upstream FMU */
+         fault.device_idx = fwk_id_get_element_idx(fmu1);
+-- 
+2.34.1
+
