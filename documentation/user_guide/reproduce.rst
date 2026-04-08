@@ -2659,10 +2659,8 @@ Distro unattended installation
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 In this test we have modified the installation ISO image to add the kickstart
-configuration file inside it. This required editing the ``grub.cfg`` file inside
-the ISO image to locate the kickstart configuration file (:meta-arm-repo:`meta\
--arm-systemready/recipes-test/arm-systemready-linux-distros/files/\
-unattended-boot-conf/Rocky/ks.cfg`).
+configuration file ``ks.cfg`` inside it. This required editing the ``grub.cfg`` file inside
+the ISO image to locate the kickstart configuration file.
 
 Distro installation
 ~~~~~~~~~~~~~~~~~~~
