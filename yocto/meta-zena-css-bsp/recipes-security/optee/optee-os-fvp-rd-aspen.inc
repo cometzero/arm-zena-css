@@ -14,9 +14,10 @@ FILESEXTRAPATHS:prepend := "${THISDIR}/files/fvp-rd-aspen:"
 
 # cSpell:disable
 SRC_URI:append = " \
-    file://0001-core-lsp-add-LSP-for-RAS-error-injection-via-FF-A.patch \
-    file://0002-core-kernel-add-LSP-handling-for-SPs.patch \
-    file://0003-plat-automotive_rd-gate-FPGA-UART-settings.patch \
+    file://0001-core-kernel-add-LSP-handling-for-SPs.patch \
+    file://0002-core-lsp-add-LSP-for-RAS-error-injection-via-FF-A.patch \
+    file://0003-core-arm-add-build-rules-for-LSP-RAS-injection.patch \
+    file://0004-plat-automotive_rd-gate-FPGA-UART-settings.patch \
     "
 # cSpell:enable
 

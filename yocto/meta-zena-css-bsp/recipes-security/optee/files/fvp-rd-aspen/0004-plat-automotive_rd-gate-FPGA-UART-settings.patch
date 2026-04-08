@@ -1,4 +1,4 @@
-From d6deac6fc99d0ab191ab8a16259d0e9b7f0481f5 Mon Sep 17 00:00:00 2001
+From 802601ab65ec06f6c5d443de7c2d2b2eb99cd069 Mon Sep 17 00:00:00 2001
 From: Niranjan S <niranjan.s@arm.com>
 Date: Thu, 26 Feb 2026 13:23:00 +0530
 Subject: [PATCH] plat: automotive_rd: gate FPGA UART settings
@@ -40,5 +40,5 @@ index 92184020d..ae16c759f 100644
  /* GIC related constants */
  #define GICD_BASE			UL(0x20000000)
 -- 
-2.34.1
+2.43.0
 

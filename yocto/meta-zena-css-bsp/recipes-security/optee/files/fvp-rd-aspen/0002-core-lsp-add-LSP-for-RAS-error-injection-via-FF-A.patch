@@ -1,6 +1,6 @@
-From 40ba4b0865cf41d9f66e30880f1561d5637c8d3c Mon Sep 17 00:00:00 2001
+From 98e975ae2256097f98f296643e438e1cac058020 Mon Sep 17 00:00:00 2001
 From: Ahmed Tiba <ahmed.tiba@arm.com>
-Date: Fri, 17 Oct 2025 10:47:41 +0100
+Date: Wed, 8 Apr 2026 11:25:08 +0100
 Subject: [PATCH] core:lsp: add LSP for RAS error injection via FF-A
 
 This commit introduces a new Logical Secure Partition (LSP) in OP-TEE
@@ -18,35 +18,16 @@ Upstream-Status: Pending
 
 Signed-off-by: Ahmed Tiba <ahmed.tiba@arm.com>
 ---
- core/arch/arm/arm.mk                          |   4 +
  core/arch/arm/include/lsp/ras_inject.h        |  92 ++++++++++++
  core/arch/arm/lsp/ras/lsp_ras_inject.c        |  86 ++++++++++++
  .../arch/arm/lsp/ras/lsp_ras_inject_helpers.S | 106 ++++++++++++++
- core/arch/arm/lsp/sub.mk                      |   2 +
  .../rdaspen_lsp_ras_inject_helpers.S          | 132 ++++++++++++++++++
- core/arch/arm/plat-automotive_rd/sub.mk       |   4 +
- 7 files changed, 426 insertions(+)
+ 4 files changed, 416 insertions(+)
  create mode 100644 core/arch/arm/include/lsp/ras_inject.h
  create mode 100644 core/arch/arm/lsp/ras/lsp_ras_inject.c
  create mode 100644 core/arch/arm/lsp/ras/lsp_ras_inject_helpers.S
- create mode 100644 core/arch/arm/lsp/sub.mk
  create mode 100644 core/arch/arm/plat-automotive_rd/rdaspen_lsp_ras_inject_helpers.S
 
-diff --git a/core/arch/arm/arm.mk b/core/arch/arm/arm.mk
-index 1bf01063e..3369be39e 100644
---- a/core/arch/arm/arm.mk
-+++ b/core/arch/arm/arm.mk
-@@ -221,6 +221,10 @@ ifneq ($(CFG_TEE_CORE_EMBED_INTERNAL_TESTS),y)
- core-platform-subdirs += $(arch-dir)/tests
- endif
- 
-+ifeq ($(CFG_CORE_SEL1_SPMC),y)
-+core-platform-subdirs += $(arch-dir)/lsp
-+endif
-+
- arm64-platform-cppflags += -DARM64=1 -D__LP64__=1
- arm32-platform-cppflags += -DARM32=1 -D__ILP32__=1
- 
 diff --git a/core/arch/arm/include/lsp/ras_inject.h b/core/arch/arm/include/lsp/ras_inject.h
 new file mode 100644
 index 000000000..503e8ccfa
@@ -349,14 +330,6 @@ index 000000000..b6622ef54
 +/* Clear DAIF.A (enable async abort exceptions) */
 +clear_daif_async:
 +	ret
-diff --git a/core/arch/arm/lsp/sub.mk b/core/arch/arm/lsp/sub.mk
-new file mode 100644
-index 000000000..56cdd17df
---- /dev/null
-+++ b/core/arch/arm/lsp/sub.mk
-@@ -0,0 +1,2 @@
-+srcs-$(CFG_RAS_LSP) += ras/lsp_ras_inject.c
-+srcs-$(CFG_RAS_LSP) += ras/lsp_ras_inject_helpers.S
 diff --git a/core/arch/arm/plat-automotive_rd/rdaspen_lsp_ras_inject_helpers.S b/core/arch/arm/plat-automotive_rd/rdaspen_lsp_ras_inject_helpers.S
 new file mode 100644
 index 000000000..acd4f1a12
@@ -495,18 +468,6 @@ index 000000000..acd4f1a12
 +clear_daif_async:
 +	msr	DAIFClr, #0x4
 +	ret
-diff --git a/core/arch/arm/plat-automotive_rd/sub.mk b/core/arch/arm/plat-automotive_rd/sub.mk
-index f5775626c..da7a32f8a 100644
---- a/core/arch/arm/plat-automotive_rd/sub.mk
-+++ b/core/arch/arm/plat-automotive_rd/sub.mk
-@@ -4,3 +4,7 @@ srcs-y += main.c
- ifeq ($(PLATFORM_FLAVOR),rd1ae)
- srcs-y	+= rd1ae_core_pos.S
- endif
-+
-+ifeq ($(CFG_RAS_LSP_PLAT_RDASPEN),y)
-+srcs-y += rdaspen_lsp_ras_inject_helpers.S
-+endif
 -- 
 2.43.0
 

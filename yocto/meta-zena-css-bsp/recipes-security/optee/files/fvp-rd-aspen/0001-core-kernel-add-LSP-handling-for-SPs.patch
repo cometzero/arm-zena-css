@@ -1,4 +1,4 @@
-From 7aca74fb15657f288bb8c83930b5262235788cdf Mon Sep 17 00:00:00 2001
+From 1611516f1c87793b98861c587974dcc7510146ab Mon Sep 17 00:00:00 2001
 From: Ahmed Tiba <ahmed.tiba@arm.com>
 Date: Fri, 17 Oct 2025 10:41:09 +0100
 Subject: [PATCH] core:kernel: add LSP handling for SPs
