@@ -731,3 +731,166 @@ The script that implements the test is
    MBPP tests are executed. Brings all CPU cores online, and updates each CPU’s
    governor to ``schedutil``. Ensures that the test environment returns to a clean
    and consistent state for subsequent test runs or validation cycles.
+
+.. _rd_aspen_hipc_baremetal_test_validation:
+
+HIPC Baremetal Network Tests
+============================
+
+The HIPC mid baremetal test suite validates end-to-end communication,
+shared memory layout, Linux enablement, and functional networking between
+Linux (PC) and Safety Island CL1.
+
+It covers device-tree validation, remoteproc enablement, memory layout,
+ICMP connectivity, UDP/TCP flows, and boundary conditions.
+
+* ``test_01_mid_sanity_dt_and_shared_memory``
+  Validates CL1 presence and shared memory configuration in device tree.
+  It:
+  Validates si-cl1 node presence
+  Extracts memory-region information
+  Matches reserved-memory nodes
+  Verifies phandle mapping
+  Calculates total reserved SRAM
+
+  The test passes if:
+  CL1 node is present and total reserved memory equals 512 KB.
+
+* ``test_02_enablement_linux_stack``
+  Validates Linux-side HIPC enablement and runtime state.
+  It:
+  Checks dmesg logs for mailbox, remoteproc and rpmsg
+  Verifies required kernel modules are present
+  Validates remoteproc state
+  Verifies ethsi1 and brsi1 interfaces are UP
+  Confirms IP configuration
+
+  The test passes if:
+  Required modules are present, remoteproc is active, and interfaces are configured correctly.
+
+* ``test_03_memory_layout``
+  Validates reserved-memory layout for IPC.
+  It:
+  Identifies required reserved-memory nodes
+  Validates each region size is 128 KB
+  Ensures regions are contiguous
+  Confirms total memory equals 512 KB
+  Verifies remoteproc runtime state
+
+  The test passes if:
+  All regions are contiguous, correctly sized, and total memory is 512 KB.
+
+* ``test_04_icmp_bidirectional``
+  Validates ICMP connectivity between Linux and CL1.
+  It:
+  Executes ping from Zephyr to Linux
+  Executes ping from Linux to Zephyr
+
+  The test passes if:
+  Both directions complete with 0 percent packet loss.
+
+* ``test_05_udp_pc_to_cl1``
+  Validates UDP transfer from PC to CL1.
+  It:
+  Starts UDP server on CL1
+  Runs iperf UDP client on Linux
+  Verifies packet transmission and session statistics
+
+  The test passes if:
+  No packet loss is observed and Zephyr reports valid session statistics.
+
+* ``test_06_tcp_pc_to_cl1``
+  Validates TCP data transfer from PC to CL1.
+  It:
+  Starts TCP server on CL1
+  Runs iperf TCP client on Linux
+  Verifies bandwidth output and session completion
+
+  The test passes if:
+  Bandwidth is reported and Zephyr confirms successful session completion.
+
+* ``test_07_udp_cl1_to_pc``
+  Validates UDP transfer from CL1 to PC.
+  It:
+  Starts UDP server on Linux
+  Executes UDP upload from CL1
+  Verifies packet count, order, and loss
+
+  The test passes if:
+  No packets are lost or reordered and Linux reports zero packet loss.
+
+* ``test_08_tcp_cl1_to_pc``
+  Validates TCP transfer from CL1 to PC.
+  It:
+  Starts TCP server on Linux
+  Executes TCP upload from CL1
+  Verifies packet transmission and server output
+
+  The test passes if:
+  Linux reports valid throughput and Zephyr reports zero errors.
+
+* ``test_09_boundary_payload_sizes``
+  Validates UDP payload boundary handling.
+  It:
+  Tests valid payload sizes
+  Tests oversized payload handling
+  Verifies system stability
+
+  The test passes if:
+  Valid payloads complete with zero packet loss and no kernel crash occurs.
+
+* ``test_10_boundary_multistream``
+  Validates UDP multistream behavior.
+  It:
+  Runs parallel streams with P=2 and P=4
+  Verifies aggregated transmission statistics
+
+  The test passes if:
+  All streams complete successfully with zero packet loss.
+
+.. _rd_aspen_smcf_test_validation:
+
+SMCF Integration Tests
+======================
+
+The SMCF test suite validates SCP-side SMCF client functionality,
+integration execution, and sensor monitoring behavior.
+
+* ``test_01_smcf_client_start``
+  Verifies SMCF client startup via SCP logs.
+
+  The test passes if:
+  Expected startup messages are present in logs.
+
+* ``test_02_execute_smcf_test``
+  Executes SMCF integration test via SCP CLI.
+
+  The test passes if:
+  Test start, summary with zero failures, and completion markers are present.
+
+* ``test_03_run_smcf_3x``
+  Executes SMCF test three times to validate stability.
+
+  The test passes if:
+  All runs complete successfully without failures.
+
+* ``test_04_smcf_client_sensor_monitor``
+  Validates sensor monitoring output.
+
+  The test passes if:
+  Sensor values are reported correctly in expected format.
+
+
+.. _rd_aspen_pfdi_monitor_on_si_test_validation:
+
+PFDI Monitoring on Safety Island Tests
+======================================
+
+The PFDI SI monitoring test validates monitoring behavior of PFDI on the Safety Island.
+
+* ``test_si_pfdi_monitoring``
+  Validates monitoring across all supported clusters and cores.
+
+  The test passes if:
+  All cluster and core combinations for pfdi-monitor
+  complete without failure.
