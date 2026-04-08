@@ -111,8 +111,7 @@ as its remote processor. The Safety Island CL1 behaves as an independent
 entity and has its own resources to establish the connection to the Primary
 Compute.
 
-The Safety Island CL1 cannot be booted by the Primary Compute processor because
-it has to monitor the other hardware, including the Primary Compute. Therefore,
+The Safety Island CL1 is not booted by the Primary Compute processor. Therefore,
 the initial status of the Safety Island CL1 in the driver is ``RPROC_DETACHED``
 , which means the Safety Island CL1 has been booted independently from the
 Primary Compute processor. This driver implements the notification handler
