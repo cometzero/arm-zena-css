@@ -3662,7 +3662,9 @@ RTL variants supported are 'Emulation' and 'FPGA'.
 .. note::
 
    RTL builds are intended for execution on real hardware. Do not attempt to
-   run RTL builds on FVP.
+   run RTL builds on FVP. 
+   RTL variants are supported for ARM's internal hardware options - 'Emulation' and 'FPGA'.
+   Please contact Arm for more information regarding RTL platforms.
 
 Build
 -----
@@ -3671,7 +3673,7 @@ Run the configuration menu:
 
 .. code-block:: text
 
-  kas menu sw-ref-stack/Kconfig
+  kas menu arm-zena-css/Kconfig
 
 1. Select ``Platform Variant`` > ``RD-Aspen RTL``
 2. Select ``RD-Aspen RTL Variant`` > ``Emulation`` or ``FPGA``
