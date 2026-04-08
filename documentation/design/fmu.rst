@@ -83,7 +83,7 @@ Each FMU is declared as a firmware element:
        SI0_FMU4,
        SI0_GIC_FMU,
        SI0_MHU_FMU,
-       SI0_CL0_NI710AE_FMU,
+       AP_CL0_NI710AE_FMU,
        SI0_FMU_COUNT
    };
 
@@ -127,8 +127,8 @@ The configuration example:
                .parent_ncr_index = 1,
            }),
        },
-      [SI0_CL0_NI710AE_FMU] = {
-        .name = "SI0_CL0_NI710AE_FMU",
+      [AP_CL0_NI710AE_FMU] = {
+        .name = "AP_CL0_NI710AE_FMU",
         .data = &((struct mod_fmu_dev_config) {
             .base = SI0_ATW6_NI710AE_CLUSTER0_BASE,
             .parent = SI0_FMU_1,
@@ -337,11 +337,14 @@ The meaning of the node index is specific to the FMU implementation type:
  * For MHU FMUs: The node index corresponds to the block type. There are three
    types of blocks: Sender block, Receiver block and FMU block.
    MHU FMU uses FMU block type identifier as its block type.
+ * For NI FMUs: The node index corresponds to the FMU ERRGSR register index.
+
 
 For the System FMU, threshold-based escalation is configured using the
 ``set_threshold()`` and ``set_upgrade_enabled()`` APIs. When the number of fault
-occurrences exceeds the defined threshold and escalation is enabled, the FMU
-automatically promotes the fault to critical.
+occurrences exceeds the defined threshold and escalation is enabled, the next
+non-critical error will be upgraded to a critical error and use critical error
+control.
 
 
 ===================
