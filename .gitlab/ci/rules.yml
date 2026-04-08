@@ -112,7 +112,6 @@ workflow:
   ($CI_JOB_NAME =~ /(?i)(Bsp-Image-(Build|Test)-base)/ ||
    $CI_JOB_NAME =~ /(?i)(docs-build|check-layers)/ ||
    $CI_JOB_NAME =~ /(?i)(tftf-image|tbb-image)/ ||
-   $CI_JOB_NAME =~ /(?i)(cleanup-artifacts)/ ||
    $CI_JOB_NAME =~ /^test-automation-tftf-tests/ ||
    $CI_JOB_NAME =~ /^test-automation-bsp-tests/ ||
    $CI_JOB_NAME =~ /^sw-ref-stack-with-zena-css/)

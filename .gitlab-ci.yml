@@ -69,7 +69,6 @@ include:
   - project: $CI_AUTOMATION_PROJECT
     ref: $CI_AUTOMATION_PROJECT_VERSION
     file:
-      - .gitlab/ci/cleanup-artifacts.yml
       - .gitlab/ci/baseline-quality-checks.yml
       - .gitlab/ci/docs-build.yml
       - .gitlab/ci/yocto-kas-template.yml
