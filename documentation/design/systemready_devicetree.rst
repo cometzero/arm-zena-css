@@ -38,12 +38,20 @@ comply with SystemReady Devicetree band, refer to
 Support in Arm Automotive Solutions
 ***********************************
 
-This Reference Software Stack is aligned with Arm SystemReady Devicetree ACS
+This Reference Software Stack is aligned with Arm SystemReady Devicetree
 version |SystemReady Devicetree ACS version|.
 
-The support for running the Linux distribution installations and Architectural
-Compliance Tests (ACS) is included in the Reference Software Stack. For more
-details on how to run it, see the
+The following waivers are applied to the Architecture Compliance Suite (ACS)
+results:
+
+ * Devicetree validation missing schema errors: The ACS validates the Devicetree
+   against a fixed version (v6.18) of Linux which predates the schemas being
+   upstreamed.
+ * Ping errors: The ping protocol is an accepted limitation of the Fixed Virtual
+   Platform.
+
+The support for running the Linux distribution installations and ACS is included
+in the Reference Software Stack. For more details on how to run it, see the
 :ref:`rd-aspen_user_guide_reproduce_sr_devicetree_acs` section of this
 documentation.
 
