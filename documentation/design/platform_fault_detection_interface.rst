@@ -269,7 +269,6 @@ the Platform Fault Detection Interface.
 PFDI on R82AE follows the standard PFDI architecture semantics. The PFDI ACS
 compliance tests are not intended to be run on R82AE platforms
 
-****************************************************
 Platform Fault Detection Interface (PFDI) Monitoring
 ****************************************************
 
