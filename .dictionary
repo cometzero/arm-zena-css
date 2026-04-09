@@ -129,6 +129,7 @@ ENCKW
 endchoice
 endgroup
 endmenu
+ensurepath
 ERRC
 ERRCID
 ERRGSR
@@ -358,6 +359,7 @@ PFDI
 phandle
 physmap
 pipefail
+pipx
 pkcs
 PLTFM
 Posix

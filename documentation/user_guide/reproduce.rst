@@ -40,12 +40,27 @@ Install dependencies
     packages needed to build the Yocto Project documentation manuals are not
     required.
 
+  * Set up pipx to install Python tools in isolated environments:
+
+    .. code-block:: text
+
+      sudo apt install pipx
+      pipx ensurepath
+
+    After running the above commands, restart your shell or run
+    ``source ~/.bashrc`` to ensure that the pipx binary path is added to your
+    shell's PATH.
+
   * Install the kas tool and its optional dependency (to use the "menu" plugin):
 
     .. code-block:: text
       :substitutions:
 
-      sudo -H pip3 install -U pip && sudo -H pip3 install --upgrade kas==|kas version| && sudo apt install python3-newt python3-kconfiglib
+      sudo apt install python3-newt
+      pipx install "kas[tui]==|kas version|" --force --system-site-packages
+
+    .. note::
+      Other versions of kas are not supported.
 
     For more details on kas installation, see
 
