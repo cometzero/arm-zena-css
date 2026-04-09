@@ -96,31 +96,31 @@ Fault Reaction
 
    * - IERR Code
      - Affected Protection Unit
-   * - 0b00100
+   * - 0b00000
      - Data side (Dside)
-   * - 0b00101
+   * - 0b00001
      - Vector Unit (VX)
-   * - 0b00110
+   * - 0b00010
      - Memory Management Unit (MMU)
-   * - 0b00111
+   * - 0b00011
      - Level 2 Cache
-   * - 0b01000
+   * - 0b00100
      - GIC CPU Interface (INTC)
-   * - 0b01001
+   * - 0b00101
      - Debug Trace
-   * - 0b01010
+   * - 0b00110
      - Instruction side (Iside)
-   * - 0b01011
+   * - 0b00111
      - Decode
-   * - 0b01100
+   * - 0b01000
      - Rename
-   * - 0b01101
+   * - 0b01001
      - Commit
-   * - 0b01110
+   * - 0b01010
      - Issue
-   * - 0b01111
+   * - 0b01011
      - Iexecute
-   * - 0b10000
+   * - 0b01100
      - Axis Bridge
 
 .. note::
