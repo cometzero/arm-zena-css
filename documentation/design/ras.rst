@@ -134,8 +134,15 @@ receives the interrupt. The handler takes the following actions in sequence:
 - Reads the error record, logs the details, and clears the relevant registers.
 - Generates a report in Common Platform Error Record (CPER) format, and writes
   the report to a memory buffer that is shared with Linux.
-- Sets a pending SPI interrupt to notify Linux to handle the error report after
-  TF-A returns from EL3.
+- Sets a pending interrupt, SPI 89, to notify Linux to handle the error
+  report after TF-A returns from EL3.
+
+SPI 89 is used as a software notification interrupt between TF-A and Linux
+for Firmware-First Handling. It is a platform-reserved SPI rather than
+an interrupt line driven by a dedicated hardware device. This allows the
+notification path to avoid conflicting with SPIs that are already assigned to
+hardware blocks, while still giving Linux a dedicated interrupt for RAS error
+report processing.
 
 Linux
 -----
