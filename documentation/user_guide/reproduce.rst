@@ -2277,6 +2277,15 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
   Log into the Linux shell with the user created during the installation
   using the username ``user`` and the password ``unsafe``.
 
+.. note::
+
+  An SCMI related message may be observed when booting into the operating 
+  system after a successful installation. This message does not indicate 
+  a failure in the installation process or in the installed image. If the 
+  message is displayed before the login prompt, press Enter to return to 
+  the login prompt and continue logging in.
+
+
 * Terminate the FVP
 
   To shut down the FVP and terminate the emulation automatically, run the
@@ -2347,7 +2356,11 @@ installation process begins when you see the following:
     Grub Install Options Menu - Debian Linux Distro Installation
 
 
-Select ``Install`` to start the installation process.
+Select ``Install`` to start the installation process. After selecting 
+``Install``, a sequence of graphical installer windows is displayed, 
+prompting for installation preferences. You may choose the 
+appropriate options in these windows based on your requirements. 
+For more information, refer to :link_subs:common:deb-inst-guide.
 
 * Log in
 
@@ -2355,6 +2368,15 @@ Select ``Install`` to start the installation process.
   phase, you will need to wait some time to finish the remaining tasks,
   and then it will automatically reboot into the installed OS. You can log into
   the Linux shell with the user created during installation.
+
+.. note::
+
+  An SCMI related message may be observed when booting into the operating 
+  system after a successful installation. This message does not indicate 
+  a failure in the installation process or in the installed image. If the 
+  message is displayed before the login prompt, press Enter to return to 
+  the login prompt and continue logging in to the operating system.
+
 
 * Terminate the FVP
 
@@ -2531,17 +2553,14 @@ Select ``Install Leap 16.0 (aarch64)`` to start the installation process.
 
     Welcome to Agama Installer
 
-  When you see the login prompt as shown below, login as root using the randomly
-  generated password on your terminal.
+  When the login prompt appears, log in as ``root`` using the randomly generated 
+  password displayed in the terminal. The appearance of the following message 
+  after login indicates that the installation was successful:
 
-     .. figure:: ../images/sr-devicetree-linux-distro-opensuse-install-agama-login.*
-        :align: center
-        :alt: Agama Installer Root Login - openSUSE Linux Distro Installation
-
-        Agama Installer Root Login - openSUSE Linux Distro Installation
-
-|
-
+  .. code-block:: console
+    
+    Have a lot of fun... 
+    
 * Configuration profile
 
   You need to create a working configuration profile for installation. Refer to
