@@ -197,7 +197,7 @@ performs the appropriate action:
   only a diagnostic message.
 
 ****************
-Error simulation
+Error injection
 ****************
 
 Error injection uses detection and reporting registers to simulate errors for
