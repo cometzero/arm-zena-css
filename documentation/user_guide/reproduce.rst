@@ -531,6 +531,15 @@ To enter the SCP-Firmware debugger CLI while the system is running on the Safety
 Once inside the CLI prompt, integration tests can be
 triggered using test commands defined in SCP-firmware.
 
+.. note::
+
+  * Using the SCP CLI interrupts normal module event processing and may cause
+    timeouts (e.g., timeouts in PFDI monitoring).
+  * The SSU test case must be run before any other test case, which may interfere
+    with the SSU state.
+  * After running the test case, the FVP must be rebooted before running again
+    in order to reset the SSU state.
+
 Running SSU Integration Test
 ============================
 
@@ -556,31 +565,24 @@ UART console window. A successful test will print output similar to:
     > test ssu
     >
     [CLI_DEBUGGER_MODULE] Exiting CLI
-    [   15.046229] [INTEGRATION_TEST] Start: ssu
-    [   15.046236] [SSU] Setting SSU FSM to: SAFE (0x0)
-    [   15.046243] [SSU] SSU FSM status: SAFE (0x2)
-    [   15.046251] [SSU] Setting SSU FSM to: ERRN (0x1)
-    [   15.046259] [SSU] SSU FSM status: ERRN (0x4)
-    [   15.046266] [SSU] Setting SSU FSM to: SAFE (0x0)
-    [   15.046274] [SSU] SSU FSM status: SAFE (0x2)
-    [   15.046280] [SSU] Setting SSU FSM to: ERRC (0x2)
-    [   15.046288] [SSU] SSU FSM status: ERRC (0x8)
-    [   15.046296] [SSU] Setting SSU FSM to: SAFE (0x0)
-    [   15.046303] [SSU] SSU FSM status: ERRC (0x8)
-    /usr/src/debug/scp-firmware/2.14.0/module/integration_test/src/mod_integration_test.c:122:test_ssu_sys_api:PASS
-    /usr/src/debug/scp-firmware/2.14.0/module/integration_test/src/mod_integration_test.c:122:test_error_control_api:PASS
+    [   24.874716] [INTEGRATION_TEST] Start: ssu
+    [   24.874723] [SSU] Setting SSU FSM to: SAFE (0x0)
+    [   24.874731] [SSU] SSU FSM status: SAFE (0x2)
+    [   24.874737] [SSU] Setting SSU FSM to: ERRN (0x1)
+    [   24.874746] [SSU] SSU FSM status: ERRN (0x4)
+    [   24.874753] [SSU] Setting SSU FSM to: SAFE (0x0)
+    [   24.874761] [SSU] SSU FSM status: SAFE (0x2)
+    [   24.874767] [SSU] Setting SSU FSM to: ERRC (0x2)
+    [   24.874775] [SSU] SSU FSM status: ERRC (0x8)
+    [   24.874783] [SSU] Setting SSU FSM to: SAFE (0x0)
+    [   24.874791] [SSU] SSU FSM status: ERRC (0x8)
+    ./module/integration_test/src/mod_integration_test.c:111:test_ssu_sys_api:PASS
 
     -----------------------
-    2 Tests 0 Failures 0 Ignored
+    1 Tests 0 Failures 0 Ignored
     OK
-    [   15.046341] [INTEGRATION_TEST] End: ssu
+    [   24.874812] [INTEGRATION_TEST] End: ssu
 
-.. note::
-
-  * The SSU test case must be run before any other test case, which may interfere
-    with the SSU state.
-  * After running the test case, the FVP must be rebooting before running again
-    in order to reset the SSU state.
 
 See :ref:`rd_aspen_automated_validation` for more details on how to trigger the
 automated :ref:`validation <rd_aspen_ssu_fmu_tests_validation>`.
@@ -610,180 +612,174 @@ UART console window. A successful test will print output similar to:
     > test fmu
     >
     [CLI_DEBUGGER_MODULE] Exiting CLI
-    [  17.606923] [INTEGRATION_TEST] Start: fmu
-    [   14.841617] [FMU] Critical fault received: Device: 0x0, Node 0x0, SM 0x10
-    [   14.841629] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.841636] [SSU] Critical Error received from FMU module.
-    [   14.841646] [FMU] Non-critical fault received: Device: 0x0, Node 0x1, SM 0x1
-    [   14.841657] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.841664] [SSU] Non-Critical Error received from FMU module.
-    [   14.841674] [SSU] But SSU FSM failed to change state
-    [   14.841681] [FMU] Non-critical fault received: Device: 0x1, Node 0x0, SM 0x1
-    [   14.841694] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.841701] [SSU] Non-Critical Error received from FMU module.
-    [   14.841711] [SSU] But SSU FSM failed to change state
-    /usr/src/debug/scp-firmware/2.14.0/module/integration_test/src/mod_integration_test.c:122:test_inject:PASS
-    [   14.841731] [FMU] Critical fault received: Device: 0x5, Node 0x1, SM 0x2
-    [   14.841742] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.841750] [SSU] Critical Error received from FMU module.
-    [   14.841760] [FMU] Non-critical fault received: Device: 0x5, Node 0x1, SM 0x2
-    [   14.841771] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.841778] [SSU] Non-Critical Error received from FMU module.
-    [   14.841788] [SSU] But SSU FSM failed to change state
-    /usr/src/debug/scp-firmware/2.14.0/module/integration_test/src/mod_integration_test.c:122:test_inject_gic_fmu:PASS
-    [   14.841808] [FMU] Critical fault received: Device: 0x6, Node 0x2, SM 0x2
-    [   14.841820] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.841828] [SSU] Critical Error received from FMU module.
-    [   14.841838] [FMU] Non-critical fault received: Device: 0x6, Node 0x2, SM 0x2
-    [   14.841849] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.841857] [SSU] Non-Critical Error received from FMU module.
-    [   14.841865] [SSU] But SSU FSM failed to change state
-    /usr/src/debug/scp-firmware/2.14.0/module/integration_test/src/mod_integration_test.c:122:test_inject_rse_cl0_mhu_fmu:PASS
-    [   14.841888] [FMU] Critical fault received: Device: 0x7, Node 0x2, SM 0x2
-    [   14.841900] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.841907] [SSU] Critical Error received from FMU module.
-    [   14.841916] [FMU] Non-critical fault received: Device: 0x7, Node 0x2, SM 0x2
-    [   14.841927] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.841935] [SSU] Non-Critical Error received from FMU module.
-    [   14.841945] [SSU] But SSU FSM failed to change state
-    /usr/src/debug/scp-firmware/2.14.0/module/integration_test/src/mod_integration_test.c:122:test_inject_cl0_rse_mhu_fmu:PASS
-    [   14.841967] [FMU] Critical fault received: Device: 0x8, Node 0x2, SM 0x2
-    [   14.841979] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.841985] [SSU] Critical Error received from FMU module.
-    [   14.841995] [FMU] Non-critical fault received: Device: 0x8, Node 0x2, SM 0x2
-    [   14.842007] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.842015] [SSU] Non-Critical Error received from FMU module.
-    [   14.842023] [SSU] But SSU FSM failed to change state
-    /usr/src/debug/scp-firmware/2.14.0/module/integration_test/src/mod_integration_test.c:122:test_inject_pc0_cl0_mhu_fmu:PASS
-    [   14.842047] [FMU] Critical fault received: Device: 0x9, Node 0x2, SM 0x2
-    [   14.842058] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.842064] [SSU] Critical Error received from FMU module.
-    [   14.842074] [FMU] Non-critical fault received: Device: 0x9, Node 0x2, SM 0x2
-    [   14.842086] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.842094] [SSU] Non-Critical Error received from FMU module.
-    [   14.842103] [SSU] But SSU FSM failed to change state
-    /usr/src/debug/scp-firmware/2.14.0/module/integration_test/src/mod_integration_test.c:122:test_inject_cl0_pc0_mhu_fmu:PASS
-    [   14.842125] [FMU] Critical fault received: Device: 0xa, Node 0x2, SM 0x2
-    [   14.842136] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.842144] [SSU] Critical Error received from FMU module.
-    [   14.842153] [FMU] Non-critical fault received: Device: 0xa, Node 0x2, SM 0x2
-    [   14.842165] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.842173] [SSU] Non-Critical Error received from FMU module.
-    [   14.842182] [SSU] But SSU FSM failed to change state
-    /usr/src/debug/scp-firmware/2.14.0/module/integration_test/src/mod_integration_test.c:122:test_inject_pc1_cl0_mhu_fmu:PASS
-    [   14.842204] [FMU] Critical fault received: Device: 0xb, Node 0x2, SM 0x2
-    [   14.842216] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.842223] [SSU] Critical Error received from FMU module.
-    [   14.842233] [FMU] Non-critical fault received: Device: 0xb, Node 0x2, SM 0x2
-    [   14.842245] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.842252] [SSU] Non-Critical Error received from FMU module.
-    [   14.842261] [SSU] But SSU FSM failed to change state
-    /usr/src/debug/scp-firmware/2.14.0/module/integration_test/src/mod_integration_test.c:122:test_inject_cl0_pc1_mhu_fmu:PASS
-    [   14.842283] [FMU] Critical fault received: Device: 0xc, Node 0x2, SM 0x2
-    [   14.842295] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.842302] [SSU] Critical Error received from FMU module.
-    [   14.842312] [FMU] Non-critical fault received: Device: 0xc, Node 0x2, SM 0x2
-    [   14.842323] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.842330] [SSU] Non-Critical Error received from FMU module.
-    [   14.842340] [SSU] But SSU FSM failed to change state
-    /usr/src/debug/scp-firmware/2.14.0/module/integration_test/src/mod_integration_test.c:122:test_inject_pc2_cl0_mhu_fmu:PASS
-    [   14.842363] [FMU] Critical fault received: Device: 0xd, Node 0x2, SM 0x2
-    [   14.842374] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.842381] [SSU] Critical Error received from FMU module.
-    [   14.842391] [FMU] Non-critical fault received: Device: 0xd, Node 0x2, SM 0x2
-    [   14.842402] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.842410] [SSU] Non-Critical Error received from FMU module.
-    [   14.842418] [SSU] But SSU FSM failed to change state
-    /usr/src/debug/scp-firmware/2.14.0/module/integration_test/src/mod_integration_test.c:122:test_inject_cl0_pc2_mhu_fmu:PASS
-    [   14.842442] [FMU] Critical fault received: Device: 0xe, Node 0x2, SM 0x2
-    [   14.842454] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.842460] [SSU] Critical Error received from FMU module.
-    [   14.842469] [FMU] Non-critical fault received: Device: 0xe, Node 0x2, SM 0x2
-    [   14.842482] [SSU] SSU FSM status: ERRC (0x8)
-    [   14.842489] [SSU] Non-Critical Error received from FMU module.
-    [   14.842498] [SSU] But SSU FSM failed to change state
-    /usr/src/debug/scp-firmware/2.14.0/module/integration_test/src/mod_integration_test.c:122:test_inject_pc3_cl0_mhu_fmu:PASS
-    [    3.316353] [FMU] Critical fault received: Device: 0xf, Node 0x2, SM 0x2
-    [    3.316365] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.316372] [SSU] Critical Error received from FMU module.
-    [    3.316382] [FMU] Non-critical fault received: Device: 0xf, Node 0x2, SM 0x2
-    [    3.316395] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.316402] [SSU] By default, SSU FSM state is not changed for non-critical errors
+    [    6.216380] [INTEGRATION_TEST] Start: fmu
+    [    6.216387] [FMU] Non-critical fault received: Device: 0x0, Node 0x1, SM 0x10
+    [    6.216400] [SSU] SSU FSM status: ERRN (0x4)
+    [    6.216407] [SSU] Non-Critical Error received from FMU module
+    [    6.216417] [FMU] Critical fault received: Device: 0x0, Node 0x0, SM 0x10
+    [    6.216428] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.216435] [SSU] Critical Error received from FMU module.
+    [    6.216446] [FMU] Non-critical fault received: Device: 0x1, Node 0x0, SM 0x10
+    [    6.216458] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.216465] [SSU] By default, SSU FSM state is not changed for non-critical errors
+    ./module/integration_test/src/mod_integration_test.c:111:test_inject:PASS
+    [    6.216486] [FMU] Critical fault received: Device: 0x5, Node 0x1, SM 0x2
+    [    6.216498] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.216505] [SSU] Critical Error received from FMU module.
+    [    6.216516] [FMU] Non-critical fault received: Device: 0x5, Node 0x1, SM 0x2
+    [    6.216529] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.216535] [SSU] By default, SSU FSM state is not changed for non-critical errors
+    ./module/integration_test/src/mod_integration_test.c:111:test_inject_gic_fmu:PASS
+    [    6.216558] [FMU] Critical fault received: Device: 0x6, Node 0x2, SM 0x2
+    [    6.216569] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.216576] [SSU] Critical Error received from FMU module.
+    [    6.216587] [FMU] Non-critical fault received: Device: 0x6, Node 0x2, SM 0x2
+    [    6.216600] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.216607] [SSU] By default, SSU FSM state is not changed for non-critical errors
+    ./module/integration_test/src/mod_integration_test.c:111:test_inject_rse_cl0_mhu_fmu:PASS
+    [    6.216629] [FMU] Critical fault received: Device: 0x7, Node 0x2, SM 0x2
+    [    6.216641] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.216648] [SSU] Critical Error received from FMU module.
+    [    6.216659] [FMU] Non-critical fault received: Device: 0x7, Node 0x2, SM 0x2
+    [    6.216672] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.216678] [SSU] By default, SSU FSM state is not changed for non-critical errors
+    ./module/integration_test/src/mod_integration_test.c:111:test_inject_cl0_rse_mhu_fmu:PASS
+    [    6.216702] [FMU] Critical fault received: Device: 0x8, Node 0x2, SM 0x2
+    [    6.216714] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.216720] [SSU] Critical Error received from FMU module.
+    [    6.216731] [FMU] Non-critical fault received: Device: 0x8, Node 0x2, SM 0x2
+    [    6.216744] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.216750] [SSU] By default, SSU FSM state is not changed for non-critical errors
+    ./module/integration_test/src/mod_integration_test.c:111:test_inject_pc0_cl0_mhu_fmu:PASS
+    [    6.216774] [FMU] Critical fault received: Device: 0x9, Node 0x2, SM 0x2
+    [    6.216785] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.216792] [SSU] Critical Error received from FMU module.
+    [    6.216803] [FMU] Non-critical fault received: Device: 0x9, Node 0x2, SM 0x2
+    [    6.216815] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.216822] [SSU] By default, SSU FSM state is not changed for non-critical errors
+    ./module/integration_test/src/mod_integration_test.c:111:test_inject_cl0_pc0_mhu_fmu:PASS
+    [    6.216846] [FMU] Critical fault received: Device: 0xa, Node 0x2, SM 0x2
+    [    6.216858] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.216865] [SSU] Critical Error received from FMU module.
+    [    6.216875] [FMU] Non-critical fault received: Device: 0xa, Node 0x2, SM 0x2
+    [    6.216887] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.216894] [SSU] By default, SSU FSM state is not changed for non-critical errors
+    ./module/integration_test/src/mod_integration_test.c:111:test_inject_pc1_cl0_mhu_fmu:PASS
+    [    6.216918] [FMU] Critical fault received: Device: 0xb, Node 0x2, SM 0x2
+    [    6.216930] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.216938] [SSU] Critical Error received from FMU module.
+    [    6.216947] [FMU] Non-critical fault received: Device: 0xb, Node 0x2, SM 0x2
+    [    6.216960] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.216966] [SSU] By default, SSU FSM state is not changed for non-critical errors
+    ./module/integration_test/src/mod_integration_test.c:111:test_inject_cl0_pc1_mhu_fmu:PASS
+    [    6.216990] [FMU] Critical fault received: Device: 0xc, Node 0x2, SM 0x2
+    [    6.217002] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217009] [SSU] Critical Error received from FMU module.
+    [    6.217019] [FMU] Non-critical fault received: Device: 0xc, Node 0x2, SM 0x2
+    [    6.217032] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217038] [SSU] By default, SSU FSM state is not changed for non-critical errors
+    ./module/integration_test/src/mod_integration_test.c:111:test_inject_pc2_cl0_mhu_fmu:PASS
+    [    6.217062] [FMU] Critical fault received: Device: 0xd, Node 0x2, SM 0x2
+    [    6.217074] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217081] [SSU] Critical Error received from FMU module.
+    [    6.217091] [FMU] Non-critical fault received: Device: 0xd, Node 0x2, SM 0x2
+    [    6.217104] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217111] [SSU] By default, SSU FSM state is not changed for non-critical errors
+    ./module/integration_test/src/mod_integration_test.c:111:test_inject_cl0_pc2_mhu_fmu:PASS
+    [    6.217134] [FMU] Critical fault received: Device: 0xe, Node 0x2, SM 0x2
+    [    6.217146] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217153] [SSU] Critical Error received from FMU module.
+    [    6.217163] [FMU] Non-critical fault received: Device: 0xe, Node 0x2, SM 0x2
+    [    6.217177] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217183] [SSU] By default, SSU FSM state is not changed for non-critical errors
+    ./module/integration_test/src/mod_integration_test.c:111:test_inject_pc3_cl0_mhu_fmu:PASS
+    [    6.217205] [FMU] Critical fault received: Device: 0xf, Node 0x2, SM 0x2
+    [    6.217218] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217225] [SSU] Critical Error received from FMU module.
+    [    6.217235] [FMU] Non-critical fault received: Device: 0xf, Node 0x2, SM 0x2
+    [    6.217249] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217255] [SSU] By default, SSU FSM state is not changed for non-critical errors
     ./module/integration_test/src/mod_integration_test.c:111:test_inject_cl0_pc3_mhu_fmu:PASS
-    [    3.316425] [FMU] Critical fault received: Device: 0x10, Node 0xb, SM 0x2
-    [    3.316438] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.316445] [SSU] Critical Error received from FMU module.
-    [    3.316455] [FMU] Non-critical fault received: Device: 0x10, Node 0xb, SM 0xe
-    [    3.316467] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.316474] [SSU] By default, SSU FSM state is not changed for non-critical errors
-    [    3.316487] [FMU] Critical fault received: Device: 0x10, Node 0xb, SM 0xd
-    [    3.316500] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.316506] [SSU] Critical Error received from FMU module.
+    [    6.217279] [FMU] Critical fault received: Device: 0x10, Node 0xb, SM 0x2
+    [    6.217291] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217297] [SSU] Critical Error received from FMU module.
+    [    6.217308] [FMU] Non-critical fault received: Device: 0x10, Node 0xb, SM 0xe
+    [    6.217321] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217328] [SSU] By default, SSU FSM state is not changed for non-critical errors
+    [    6.217342] [FMU] Critical fault received: Device: 0x10, Node 0xb, SM 0xd
+    [    6.217353] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217360] [SSU] Critical Error received from FMU module.
     ./module/integration_test/src/mod_integration_test.c:111:test_inject_cl0_ni710ae_fmu:PASS
-    [    3.316528] [FMU] Critical fault received: Device: 0x11, Node 0xb, SM 0x2
-    [    3.316540] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.316547] [SSU] Critical Error received from FMU module.
-    [    3.316556] [FMU] Non-critical fault received: Device: 0x11, Node 0xb, SM 0xe
-    [    3.316568] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.316577] [SSU] By default, SSU FSM state is not changed for non-critical errors
-    [    3.316590] [FMU] Critical fault received: Device: 0x11, Node 0xb, SM 0xd
-    [    3.316601] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.316608] [SSU] Critical Error received from FMU module.
+    [    6.217381] [FMU] Critical fault received: Device: 0x11, Node 0xb, SM 0x2
+    [    6.217393] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217400] [SSU] Critical Error received from FMU module.
+    [    6.217410] [FMU] Non-critical fault received: Device: 0x11, Node 0xb, SM 0xe
+    [    6.217424] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217430] [SSU] By default, SSU FSM state is not changed for non-critical errors
+    [    6.217444] [FMU] Critical fault received: Device: 0x11, Node 0xb, SM 0xd
+    [    6.217455] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217462] [SSU] Critical Error received from FMU module.
     ./module/integration_test/src/mod_integration_test.c:111:test_inject_cl1_ni710ae_fmu:PASS
-    [    3.316630] [FMU] Critical fault received: Device: 0x12, Node 0xb, SM 0x2
-    [    3.316642] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.316649] [SSU] Critical Error received from FMU module.
-    [    3.316659] [FMU] Non-critical fault received: Device: 0x12, Node 0xb, SM 0xe
-    [    3.316672] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.316679] [SSU] By default, SSU FSM state is not changed for non-critical errors
-    [    3.316693] [FMU] Critical fault received: Device: 0x12, Node 0xb, SM 0xd
-    [    3.316704] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.316711] [SSU] Critical Error received from FMU module.
+    [    6.217483] [FMU] Critical fault received: Device: 0x12, Node 0xb, SM 0x2
+    [    6.217495] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217502] [SSU] Critical Error received from FMU module.
+    [    6.217513] [FMU] Non-critical fault received: Device: 0x12, Node 0xb, SM 0xe
+    [    6.217526] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217532] [SSU] By default, SSU FSM state is not changed for non-critical errors
+    [    6.217546] [FMU] Critical fault received: Device: 0x12, Node 0xb, SM 0xd
+    [    6.217558] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217565] [SSU] Critical Error received from FMU module.
     ./module/integration_test/src/mod_integration_test.c:111:test_inject_cl2_ni710ae_fmu:PASS
-    [    3.316732] [FMU] Critical fault received: Device: 0x13, Node 0xb, SM 0x2
-    [    3.316745] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.316751] [SSU] Critical Error received from FMU module.
-    [    3.316762] [FMU] Non-critical fault received: Device: 0x13, Node 0xb, SM 0xe
-    [    3.316774] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.316781] [SSU] By default, SSU FSM state is not changed for non-critical errors
-    [    3.316795] [FMU] Critical fault received: Device: 0x13, Node 0xb, SM 0xd
-    [    3.316807] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.316814] [SSU] Critical Error received from FMU module.
+    [    6.217585] [FMU] Critical fault received: Device: 0x13, Node 0xb, SM 0x2
+    [    6.217597] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217604] [SSU] Critical Error received from FMU module.
+    [    6.217615] [FMU] Non-critical fault received: Device: 0x13, Node 0xb, SM 0xe
+    [    6.217628] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217634] [SSU] By default, SSU FSM state is not changed for non-critical errors
+    [    6.217648] [FMU] Critical fault received: Device: 0x13, Node 0xb, SM 0xd
+    [    6.217660] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217667] [SSU] Critical Error received from FMU module.
     ./module/integration_test/src/mod_integration_test.c:111:test_inject_cl3_ni710ae_fmu:PASS
-    [    3.316835] [FMU] Critical fault received: Device: 0x14, Node 0x11, SM 0x2
-    [    3.316847] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.316853] [SSU] Critical Error received from FMU module.
-    [    3.316864] [FMU] Non-critical fault received: Device: 0x14, Node 0x11, SM 0xe
-    [    3.316877] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.316884] [SSU] By default, SSU FSM state is not changed for non-critical errors
-    [    3.316898] [FMU] Critical fault received: Device: 0x14, Node 0x11, SM 0xd
-    [    3.316909] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.316917] [SSU] Critical Error received from FMU module.
+    [    6.217688] [FMU] Critical fault received: Device: 0x14, Node 0x14, SM 0x2
+    [    6.217700] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217707] [SSU] Critical Error received from FMU module.
+    [    6.217718] [FMU] Non-critical fault received: Device: 0x14, Node 0x14, SM 0xe
+    [    6.217731] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217738] [SSU] By default, SSU FSM state is not changed for non-critical errors
+    [    6.217752] [FMU] Critical fault received: Device: 0x14, Node 0x14, SM 0xd
+    [    6.217764] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217771] [SSU] Critical Error received from FMU module.
     ./module/integration_test/src/mod_integration_test.c:111:test_inject_sys_ctl_ni710ae_fmu:PASS
-    [    3.316939] [FMU] Critical fault received: Device: 0x15, Node 0x17, SM 0x2
-    [    3.316951] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.316958] [SSU] Critical Error received from FMU module.
-    [    3.316968] [FMU] Non-critical fault received: Device: 0x15, Node 0x17, SM 0xe
-    [    3.316982] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.316989] [SSU] By default, SSU FSM state is not changed for non-critical errors
-    [    3.317002] [FMU] Critical fault received: Device: 0x15, Node 0x17, SM 0xd
-    [    3.317015] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.317022] [SSU] Critical Error received from FMU module.
+    [    6.217793] [FMU] Critical fault received: Device: 0x15, Node 0x17, SM 0x2
+    [    6.217804] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217811] [SSU] Critical Error received from FMU module.
+    [    6.217823] [FMU] Non-critical fault received: Device: 0x15, Node 0x17, SM 0xe
+    [    6.217836] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217842] [SSU] By default, SSU FSM state is not changed for non-critical errors
+    [    6.217856] [FMU] Critical fault received: Device: 0x15, Node 0x17, SM 0xd
+    [    6.217868] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217875] [SSU] Critical Error received from FMU module.
     ./module/integration_test/src/mod_integration_test.c:111:test_inject_smb_ni710ae_fmu:PASS
-    [    3.317041] [FMU] Critical fault received: Device: 0x0, Node 0x0, SM 0x10
-    [    3.317054] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.317060] [SSU] Critical Error received from FMU module.
+    [    6.217895] [FMU] Critical fault received: Device: 0x0, Node 0x0, SM 0x10
+    [    6.217907] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217914] [SSU] Critical Error received from FMU module.
     ./module/integration_test/src/mod_integration_test.c:111:test_set_enabled:PASS
-    [    3.317079] [FMU] Non-critical fault received: Device: 0x0, Node 0x1, SM 0x10
-    [    3.317092] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.317099] [SSU] By default, SSU FSM state is not changed for non-critical errors
-    [    3.317111] [FMU] Non-critical fault received: Device: 0x0, Node 0x1, SM 0x10
-    [    3.317124] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.317131] [SSU] By default, SSU FSM state is not changed for non-critical errors
-    [    3.317143] [FMU] Critical fault received: Device: 0x0, Node 0x1, SM 0x10
-    [    3.317155] [SSU] SSU FSM status: ERRC (0x8)
-    [    3.317163] [SSU] Critical Error received from FMU module.
+    [    6.217933] [FMU] Non-critical fault received: Device: 0x0, Node 0x1, SM 0x10
+    [    6.217946] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217952] [SSU] By default, SSU FSM state is not changed for non-critical errors
+    [    6.217965] [FMU] Non-critical fault received: Device: 0x0, Node 0x1, SM 0x10
+    [    6.217978] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.217984] [SSU] By default, SSU FSM state is not changed for non-critical errors
+    [    6.217997] [FMU] Critical fault received: Device: 0x0, Node 0x1, SM 0x10
+    [    6.218009] [SSU] SSU FSM status: ERRC (0x8)
+    [    6.218016] [SSU] Critical Error received from FMU module.
     ./module/integration_test/src/mod_integration_test.c:111:test_upgrade:PASS
+
+    -----------------------
+    20 Tests 0 Failures 0 Ignored
+    OK
+    [    6.218040] [INTEGRATION_TEST] End: fmu
+
 
   -----------------------
   20 Tests 0 Failures 0 Ignored
