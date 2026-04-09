@@ -2237,8 +2237,6 @@ Distro unattended installation
 In this test we have modified the installation ISO image to add the preconfiguration file
 ``preseed.cfg`` inside it. This required editing the ``grub.cfg`` file inside the ISO
 image to select starting the unattended installation from the preconfiguration file.
-(:meta-arm-repo:`meta-arm-systemready/recipes-test/arm-systemready-linux-distros/\
-files/unattended-boot-conf/Debian/preseed.cfg`)
 
 Distro installation
 ~~~~~~~~~~~~~~~~~~~
