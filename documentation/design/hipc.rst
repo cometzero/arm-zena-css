@@ -20,7 +20,7 @@ Unit (MHUv3) and shared Static Random Access Memory (SRAM). The MHUv3 is a
 mailbox controller used for signal transmission and the shared memory is used
 for data exchange.
 
-On RD-Aspen platform, Zephyr is deployed on Safety Island Cluster 1 (CL1) in
+On RD-Aspen platform, Zephyr is deployed on Safety Island Cluster 1 (SI CL1) in
 RD-Aspen CFG2 variant.
 
 HIPC communication is implemented between the Primary Compute and Safety Island

@@ -3471,7 +3471,7 @@ Heterogeneous Inter-Processor Communication (HIPC) Demo
 =======================================================
 
 The HIPC demo validates the networking implementation between the Primary
-Compute and Safety Island Cluster 1 (CL1), following the design described in
+Compute and Safety Island Cluster 1 (SI CL1), following the design described in
 :ref:`design_hipc`.
 
 Build
