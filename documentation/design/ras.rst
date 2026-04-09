@@ -186,8 +186,13 @@ Safety Island error processing
 ==============================
 
 When an uncorrected error occurs, the Safety Island Cluster 0 receives an ERI
-notification. The handler reads the error record, assesses the impact, and
-performs the appropriate action:
+notification on its GIC SPI path. This is separate from the Primary Compute
+path, where TF-A handles CPU faults using the FHI delivered on AP GIC PPIs.
+Although both the AP and the Safety Island implement RAS fault and error
+interrupt handling, they do so through different GIC interrupt paths. As a
+result, the Safety Island can process the uncorrected error independently,
+without requiring a handshake with the AP. The handler reads the error record,
+assesses the impact, and performs the appropriate action:
 
 - If the error is uncorrected but containable, signal the SSU as a non-critical
   error.
