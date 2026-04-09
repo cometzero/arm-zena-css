@@ -170,8 +170,10 @@ takes the following actions in sequence:
 rasdaemon
 ---------
 
-rasdaemon is a Linux user-space daemon that collects, decodes, and logs hardware
-RAS error events from the kernel.
+rasdaemon is an upstream Linux user-space daemon that collects, decodes, and
+logs hardware RAS error events from the kernel. It is integrated
+into the reference design. See
+:link_subs:`rasdaemon-repo`.
 
 rasdaemon listens to hardware error notifications reported by the kernel via the
 event tracing interface. By decoding and persisting these events in a database,

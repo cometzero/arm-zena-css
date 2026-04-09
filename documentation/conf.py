@@ -351,6 +351,7 @@ link_subs = {
         'ebbr-specification-uefi-runtime-services': ('EBBR Specification - UEFI Runtime Services', 'https://arm-software.github.io/ebbr/index.html#uefi-runtime-services'),
         'embedded-base-boot-requirements': ('Embedded Base Boot Requirements (EBBR)', 'https://developer.arm.com/architectures/platform-design/embedded-systems'),
         'op-tee-api-spec': ('OP-TEE API specification', 'https://globalplatform.org/specs-library/?filter-committee=tee'),
+        'rasdaemon-repo': ('rasdaemon upstream project', 'https://github.com/mchehab/rasdaemon'),
         'smm-variable-service': ('SMM Variable Service', 'https://trusted-services.readthedocs.io/en/integration/services/uefi-smm-services.html#smm-variable-service'),
         'trustzone-doc': ('TrustZone', 'https://www.arm.com/technologies/trustzone-for-cortex-a/tee-reference-documentation'),
         'ts-rpc': ('TS RPC', 'https://trusted-services.readthedocs.io/en/integration/developer/service-access-protocols.html'),
