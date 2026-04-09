@@ -132,8 +132,10 @@ When a corrected or deferred error occurs, the TF-A RAS handler (running at EL3)
 receives the interrupt. The handler takes the following actions in sequence:
 
 - Reads the error record, logs the details, and clears the relevant registers.
-- Generates a report in Common Platform Error Record (CPER) format, and writes
-  the report to a memory buffer that is shared with Linux.
+- Generates a Common Platform Error Record (CPER) and writes it to a memory
+  buffer shared with Linux. CPER is the standardized UEFI format for hardware
+  error information. See :link_subs:`cper-specification` for the CPER format
+  definition.
 - Sets a pending interrupt, SPI 89, to notify Linux to handle the error
   report after TF-A returns from EL3.
 

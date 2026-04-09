@@ -345,6 +345,7 @@ link_subs = {
         'base-boot-requirements': ('Base Boot Requirements (BBR)', 'https://developer.arm.com/documentation/den0044/latest'),
         'base-boot-security-requirements': ('Base Boot Security Requirements (BBSR)', 'https://developer.arm.com/documentation/den0107/latest'),
         'base-system-architecture': ('Base System Architecture (BSA)', 'https://developer.arm.com/documentation/den0094/latest'),
+        'cper-specification': ('UEFI Common Platform Error Record (CPER)', 'https://uefi.org/specs/UEFI/2.10/Apx_N_Common_Platform_Error_Record.html'),
         'devicetree-specification': ('Devicetree specification', 'https://www.devicetree.org/'),
         'ebbr-specification-required-platform-specific-elements': ('EBBR Specification - Required Platform Specific Elements', 'https://arm-software.github.io/ebbr/index.html#required-platform-specific-elements'),
         'ebbr-specification-uefi-runtime-services': ('EBBR Specification - UEFI Runtime Services', 'https://arm-software.github.io/ebbr/index.html#uefi-runtime-services'),
