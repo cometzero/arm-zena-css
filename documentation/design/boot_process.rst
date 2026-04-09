@@ -559,6 +559,10 @@ reset the Primary Compute without resetting the entire system. During
 this process, Safety Island and RSE remain operational. The reset
 requires coordination between the Primary Compute, RSE, and SI CL0.
 
+.. note::
+
+  Primary Compute domain reset is supported for baremetal use cases only.
+
 |
 
 .. figure:: ../images/pc_domain_reset.*

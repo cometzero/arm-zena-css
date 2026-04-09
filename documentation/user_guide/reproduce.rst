@@ -150,6 +150,9 @@ List of Demos
    * - Mission-based power profile demo
      - Yes
      - No
+   * - Primary Compute domain reset
+     - Yes
+     - No
    * - Virtualization Demo
      - No
      - Yes
@@ -1998,21 +2001,30 @@ Primary Compute domain reset
 Primary Compute domain reset can be used to reset the Primary Compute domain
 without resetting the entire system.
 
-Reset of the Primary Compute domain can be triggered from U-Boot or Linux
-consoles.
+Reset of the Primary Compute domain can be triggered from either the U-Boot
+console or the Linux console.
 
-From U-Boot:
+Option 1: U-Boot console
+------------------------
 
-.. code-block:: console
+1. Run the FVP and wait for the U-Boot autoboot countdown.
+2. Press any key to stop autoboot.
+3. At the U-Boot prompt, run:
 
-   reset -w
+   .. code-block:: console
 
-From Linux:
+      reset -w
 
-.. code-block:: console
+Option 2: Linux console
+-----------------------
 
-   echo warm > /sys/kernel/reboot/mode
-   reboot
+1. Run the FVP and wait for the Linux login prompt, then log in as ``root``.
+2. At the Linux prompt, run:
+
+   .. code-block:: console
+
+      echo warm > /sys/kernel/reboot/mode
+      reboot
 
 
 The following logs from the RSE console logs illustrate the Primary Compute
@@ -2051,19 +2063,23 @@ Primary Compute domain reset request:
 .. cspell:disable
 .. code-block:: console
 
-   [    1.194957] [SI0 PLATFORM][SCMI] Performing power state notification request
-   [    1.194969] [SI0 PLATFORM] Powering down CLUS0CORE0
-   [    1.194977] [SI0 PLATFORM] Powering down CLUS0CORE1
-   [    1.194986] [SI0 PLATFORM] Powering down CLUS0CORE2
-   [    1.194993] [SI0 PLATFORM] Powering down CLUS0CORE3
-   [    1.195105] [SI0 PLATFORM] CLUS0CORE0 not yet powered down
-   [    1.195116] [SI0 PLATFORM] Notifying RSE and waiting for image load...
-   [    1.213897] [TRANSPORT] Mailbox ownership error on completer channel 0
-   [    1.213906] [TRANSPORT] Mailbox ownership error on completer channel 2
-   [    1.213917] [SI0_PLATFORM] Received doorbell event from RSE
-   [    1.213926] [SI0 PLATFORM] RSE doorbell received, proceeding with warm reset
-   [    1.213939] [SI0_PLATFORM] AP-facing SCMI mailboxes reset for warm reboot
-   [    1.213950] [SI0 PLATFORM] Warm reset complete. Powering up boot cpu...
+   [   15.192048] [SI0 PLATFORM][SCMI] Performing power state notification request
+   [   15.192060] [SI0 PLATFORM] Powering down CLUS0CORE0
+   [   15.192069] [SI0 PLATFORM] Powering down CLUS0CORE1
+   [   15.192076] [SI0 PLATFORM] Powering down CLUS0CORE2
+   [   15.192084] [SI0 PLATFORM] Powering down CLUS0CORE3
+   .
+   .
+   .
+   [   15.192198] [SI0 PLATFORM] CLUS0CORE0 not yet powered down
+   [   15.192210] [SI0 PLATFORM] Notifying RSE and waiting for image load...
+   [   15.277803] [TRANSPORT] Mailbox ownership error on completer channel 0
+   [   15.277812] [TRANSPORT] Mailbox ownership error on completer channel 2
+   [   15.277823] [SI0_PLATFORM] Received doorbell event from RSE
+   [   15.277832] [SI0 PLATFORM] RSE doorbell received, proceeding with warm reset
+   [   15.277846] [SI0_PLATFORM] AP-facing SCMI mailboxes reset for warm reboot
+   [   15.277857] [SI0 PLATFORM] SDS reset syndrome updated successfully
+   [   15.277866] [SI0 PLATFORM] Warm reset complete. Powering up boot cpu...
 
 
 After a successful reset, the Linux console becomes available
