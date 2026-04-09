@@ -150,15 +150,12 @@ List of Demos
    * - Platform Fault Detection Interface
      - Yes
      - No
+   * - Platform Fault Detection Interface (PFDI) in Safety Island Cluster 1
+     - Yes (on CFG2)
+     - No
    * - RAS error processing demo
      - Yes
      - No
-   * - Arm SystemReady Devicetree validation
-     - Not Applicable
-     - Not Applicable
-   * - Linux distribution installation (Debian, openSUSE and Rocky Linux)
-     - Not Applicable
-     - Not Applicable
    * - Arm Cryptographic Extension demo
      - Yes
      - No
@@ -167,19 +164,28 @@ List of Demos
      - No
    * - Primary Compute domain reset
      - Yes
-     - No
+     - Yes
    * - Virtualization Demo
      - No
      - Yes
-   * - Safety Island Cluster 1 Zephyr Hello World
-     - Yes (on CFG2)
-     - Yes (on CFG2)
+   * - Linux distribution installation (Debian, openSUSE and Rocky Linux)
+     - Not Applicable
+     - Not Applicable
+   * - Arm SystemReady Devicetree validation
+     - Not Applicable
+     - Not Applicable
    * - Automated validation
      - Yes
      - Yes
    * - Secure Firmware Update
      - Yes
      - Yes
+   * - Support for Arm Zena CSS Cfg0 RTL
+     - RTL Only
+     - RTL Only
+   * - Heterogeneous Inter-Processor Communication (HIPC) Demo
+     - Yes (on CFG2)
+     - No
 
 .. _rd_aspen_kas_build:
 
