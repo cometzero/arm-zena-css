@@ -14,7 +14,7 @@ LIC_FILES_CHKSUM = "file://license_terms/license_agreement.txt;md5=${LICENSE_AGR
                     file://license_terms/third_party_licenses/third_party_licenses.txt;md5=${THIRD_PARTY_LICENSE_MD5} \
                     file://license_terms/third_party_licenses/arm_license_management_utilities/third_party_licenses.txt;md5=${ARM_LICENSE_MANAGEMENT_MD5}"
 
-FVP_BUILD_NUMBER ?= "11.31.29"
+FVP_BUILD_NUMBER ?= "11.31.25"
 PV = "${FVP_BUILD_NUMBER}"
 
 MODEL = "RD-Aspen"
@@ -29,10 +29,10 @@ ARTIFACTORY_KEY ?= ""
 ASPEN_FVP_PATH ?= ""
 
 # SHA256 checksums for each platform and variant
-AARCH64_FVP_CHECKSUM:native-cfg1 = "17ba771110568937beb87964ae19c154a07cf8b35766f4931defa3371a70da16"
-AARCH64_FVP_CHECKSUM:native-cfg2 = "b948592225ed0ce671a594d66c38f207cfbf869392c9d1cab8362f27696373fe"
-X86_64_FVP_CHECKSUM:native-cfg1 = "7604b922c5f01c985cce8166ad1e73bd7cc2500c15313cc96ada7499dc7d82cf"
-X86_64_FVP_CHECKSUM:native-cfg2 = "d1597cc2a35ab7549194dde252552cf6ae43dad90e5e9e8dffcc1e3297c1a6e2"
+AARCH64_FVP_CHECKSUM:native-cfg1 = "30f91ddf953b018b780bcd5ff15eef0064d6cada9dea042cb8491f965a180602"
+AARCH64_FVP_CHECKSUM:native-cfg2 = "71990f7148152b58f02b80faa133a06abc1911dc7e955c34e031615b412d6432"
+X86_64_FVP_CHECKSUM:native-cfg1 = "f178a873c9c1c0e1229d19e06380a6bce1b1f75cf97cc26d8ab4e2f1753877b9"
+X86_64_FVP_CHECKSUM:native-cfg2 = "45218539f83f6fb29b7eddd1f22c380419ab949997091c59261427c5a75044b1"
 
 # Download URL contains ${PV_URL}, not ${PV}
 SRC_URI = "${ARTIFACTORY_URL}/${MODEL_CODE}_${PV_URL}_${FVP_ARCH}.tar.gz;user=${ARTIFACTORY_USER};striplevel=1;pswd=${ARTIFACTORY_KEY};name=${BUILD_ARCH}"
