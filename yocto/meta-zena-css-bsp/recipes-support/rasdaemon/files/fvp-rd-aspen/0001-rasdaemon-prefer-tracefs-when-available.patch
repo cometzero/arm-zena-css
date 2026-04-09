@@ -1,4 +1,4 @@
-From 56c27214b564b9ecb3e0d4c92180ee054f5b6cf4 Mon Sep 17 00:00:00 2001
+From 7e9471bb6cd8d76463b81b86c443640ca2461ee3 Mon Sep 17 00:00:00 2001
 From: Ahmed Tiba <ahmed.tiba@arm.com>
 Date: Tue, 25 Nov 2025 13:34:33 +0000
 Subject: [PATCH] rasdaemon: prefer tracefs when available
@@ -8,52 +8,16 @@ layout remains only for legacy systems. Teach get_debugfs_dir() to scan
 /proc/mounts, remember the tracefs mount first, and fall back to the
 debugfs mount only when tracefs is absent. Track whether we ended up on
 tracefs so get_tracing_dir() avoids appending /tracing unnecessarily,
-reuse that information when creating instances, and refresh NEWS/README
-to describe the new lookup order and example paths.
+reuse that information when creating instances.
 
 Upstream-Status: Pending
 
 Signed-off-by: Ahmed Tiba <ahmed.tiba@arm.com>
 Signed-off-by: Meet Patel <meet.patel2@arm.com>
 ---
- NEWS         |  4 +++-
- README.md    |  7 ++++---
  ras-events.c | 50 +++++++++++++++++++++++++++++++++++++-------------
- 3 files changed, 44 insertions(+), 17 deletions(-)
+ 1 file changed, 37 insertions(+), 13 deletions(-)
 
-diff --git a/NEWS b/NEWS
-index c99ce54..bfef3df 100644
---- a/NEWS
-+++ b/NEWS
-@@ -31,7 +31,9 @@ library. I'd like to thanks Steven for the help he gave me to write this
- initial version.
- 
- The current version of the tool enables the ras:mc_event log, and reads
--it via the raw trace debugfs node:
-+it via the raw trace node exposed by tracefs (or debugfs on older systems):
-+	/sys/kernel/tracing/per_cpu/cpu*/trace_pipe_raw
-+or
- 	/sys/kernel/debug/tracing/per_cpu/cpu*/trace_pipe_raw
- 
- It also has a code that allows recording the errors via an sqlite3 database.
-diff --git a/README.md b/README.md
-index f562f09..cb64634 100644
---- a/README.md
-+++ b/README.md
-@@ -164,9 +164,10 @@ RUNNING
- =======
- 
- The daemon generally requires root permission, in order to read the
--needed debugfs trace nodes, with needs to be previously mounted.
--The rasdaemon will check at /proc/mounts where the debugfs partition
--is mounted and use it while running.
-+needed tracefs trace nodes (or legacy debugfs ones), which need to be
-+previously mounted. The rasdaemon will check /proc/mounts for a tracefs
-+mount first and will fall back to a debugfs mount if tracefs is not
-+available.
- 
- To run the rasdaemon in background, just call it without any parameters:
- 
 diff --git a/ras-events.c b/ras-events.c
 index 6692a31..4a71bc7 100644
 --- a/ras-events.c
@@ -171,5 +135,5 @@ index 6692a31..4a71bc7 100644
  	}
  
 -- 
-2.34.1
+2.43.0
 

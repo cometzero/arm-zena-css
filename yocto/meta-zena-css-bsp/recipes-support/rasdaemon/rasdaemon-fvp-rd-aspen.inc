@@ -7,7 +7,10 @@
 
 # Allow this layer to ship additional rasdaemon assets.
 FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
-SRC_URI:append = " file://0001-rasdaemon-prefer-tracefs-when-available.patch"
+SRC_URI:append = " \
+    file://0001-rasdaemon-prefer-tracefs-when-available.patch \
+    file://0002-README-update-README-and-NEWS-with-new-lookup-order.patch \
+"
 
 # Build rasdaemon with support for decoding Arm-specific RAS records so that
 # user-space logging on RD-Aspen captures injected events correctly. The Arm
