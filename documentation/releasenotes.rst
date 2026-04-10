@@ -98,6 +98,18 @@ Limitations
    (IP and UDP overhead) in the case of Zephyr running as a UDP server since it
    does not support IP fragmentation.
 
+ * FMU software module uses only aggregated outputs from the
+   Fault Management Unit (FMU). The system connects this fault signal to the
+   interrupt controller. When the interrupt controller receives the signal, the
+   FMU software parses the FMU tree. It then locates the corresponding error
+   record. The parsing logic assumes that each leaf FMU provides one critical
+   signal and one non-critical signal. This assumption does not hold for the
+   NI-710AE FMU. This FMU can generate two non-critical faults: corrected errors
+   (CE) and uncorrected errors (UE). The parsing tree supports only one
+   non-critical signal. The system discards the second fault. As a result, the
+   driver cannot identify the fault source or access the error record for the
+   second non-critical fault.
+
 Known issues
 ------------
 
