@@ -56,13 +56,13 @@ The MLI connected to the SMD Expansion MGI models a sensor interface. The MLIs
 connected to the MGIs in the AP clusters model Activity Monitoring Unit (AMU)
 counter interfaces.
 
-All MGIs route interrupts to SI Cl0. These interrupts signal either the
+All MGIs route interrupts to SI CL0. These interrupts signal either the
 availability of new sample data or an MGI error.
 
 SMCF software flow
 ==================
 
-SI Cl0 manages SMCF and receives measurement data. During startup, SI Cl0
+SI CL0 manages SMCF and receives measurement data. During startup, SI CL0
 firmware configures all MGIs with the same settings:
 
 - Periodic sampling mode with a period of 8,000,000 ``REFCLK`` cycles
@@ -73,7 +73,7 @@ transition to ON. When this transition occurs, SCP firmware starts sampling on
 all MGIs.
 
 When an MGI generates a new sample, it writes the data to RAM using DMA. The MGI
-then raises an interrupt. SI Cl0 firmware handles the interrupt and logs the
+then raises an interrupt. SI CL0 firmware handles the interrupt and logs the
 received data samples when logging is enabled.
 
 For information about enabling SMCF data logging, see
@@ -85,10 +85,10 @@ For information about enabling SMCF data logging, see
 SMCF sample data logging
 ========================
 
-You can enable or disable SMCF sample data logging to the SI Cl0 terminal by
+You can enable or disable SMCF sample data logging to the SI CL0 terminal by
 completing the following steps:
 
-- Switch to the tmux pane ``SI C0 - terminal_uart_si_cluster0``
+- Switch to the tmux pane ``SI CL0 - terminal_uart_si_cluster0``
 - Enter ``Ctrl + e`` and press enter
 - Enter ``test smcf`` and press enter
 - Enter ``Ctrl + d`` and press enter
