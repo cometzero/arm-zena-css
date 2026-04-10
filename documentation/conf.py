@@ -484,6 +484,7 @@ link_subs = {
         'crypto-extension-support': ('Arm Cryptographic Extension support in the Cortex®‑A720AE core', 'https://developer.arm.com/documentation/102830/0001/Cryptographic-Extension-support-in-the-Cortex-A720AE--core--?lang=en'),
         'security-library-projects': ('Security Library Projects', 'https://developer.arm.com/Tools%20and%20Software/Security%20Library%20Projects#Components'),
         'cpu-idle-management': ('CPU Idle Time Management', 'https://www.kernel.org/doc/html/latest/admin-guide/pm/cpuidle.html'),
+        'system-control-register': ('System control register', 'https://developer.arm.com/documentation/110125/0001/Programmer-s-model-for-Zena-CSS/Register-descriptions-for-Safety-Island/System-Control-register-summary'),
     },
 }
 

@@ -35,7 +35,7 @@ Runtime Security Engine (RSE).
 
 Two boot modes are supported for the Safety Island:
 
-- RSE-controlled boot
+- RSE-oriented boot
     RSE executes the complete Safety Island boot sequence.
 
 - ROM-based boot
@@ -44,7 +44,7 @@ Two boot modes are supported for the Safety Island:
 
 In both boot modes, RSE is responsible for starting the boot process.
 
-Aspen supports RSE-controlled boot.
+Aspen supports RSE-oriented boot.
 
 RSE Safety Considerations
 =========================
@@ -142,17 +142,24 @@ The test is executed by RSE BL2 before SI CL0 and SI CL1 images are loaded.
 Image Integrity
 ---------------
 
-It is necessary during boot to verify the image integrity after the image
-is loaded into RAM.
+Verifying image integrity after the image has been loaded into RAM is an
+essential safety measure during boot. Although the image may have been
+generated correctly and transferred by the Runtime Security Engine (RSE),
+faults can still be introduced while the image is being copied into memory.
+For example, transient or random hardware failures on the transfer path or
+memory interface since RSE is Quality Managed.
 
-This acts as a mitigation to detect any integrity failures
-(due to random hardware failure) that may occur during the image loading
-operation from RSE.
+Performing an integrity check at this stage helps detect such corruption
+before execution begins. In other words, the check confirms that the image
+present in RAM is identical to the image that was intended to be loaded.
+This provides a mitigation against random hardware failures during the
+loading operation and prevents the Safety Island from booting from a
+corrupted software image.
 
 **Build-Time Process**
 
 - Calculate the checksum during the post-build stage.
-- Store the calculated checksum as part of the image footer.
+- Append the calculated checksum to the end of the compiled image binary.
 - This is done using a post-build script within SCP firmware (SI CL0) and
   Zephyr (SI CL1).
 
@@ -162,6 +169,10 @@ operation from RSE.
 - Calculate the software CRC32 of the binary loaded in RAM.
 - Compare the calculated CRC32 with the CRC appended at build/compile time.
 - Halt the boot if the comparison fails.
+
+Because the ``.data`` section is part of the RAM image covered by the
+integrity check, CRC verification must complete before software execution
+modifies any memory location within that section.
 
 ------------------------------
 ATU configuration verification
@@ -183,6 +194,8 @@ SCR configuration verification
 The Safety Island (SI) verifies that the System Control Register (SCR)
 configuration matches the expected register values defined for the
 safety boot sequence.
+The SCR summary can be found here:
+:link_subs:`rd-aspen:system-control-register`.
 
 - If the configuration does not match the expected value:
 
