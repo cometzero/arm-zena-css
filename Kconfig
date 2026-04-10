@@ -114,6 +114,10 @@ comment "BSP Build"
 
 config ARCHITECTURE_BSP
     bool "BSP"
+    help
+      Build the minimal Arm Zena CSS Linux bring-up image for
+      platform validation, using nodistro and core-image-minimal
+      without the demo packages or virtualization software stack.
 
 endchoice
 

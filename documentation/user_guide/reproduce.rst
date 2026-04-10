@@ -120,10 +120,16 @@ General
 =======
 
 This section explains different supported use cases and how to reproduce them.
-Note that the software can be built for two different platform configurations -
-CFG1 and CFG2. See
+For FVP builds, the software can be built for two different platform
+configurations - CFG1 and CFG2. RTL is described later in this section. See
 :ref:`components-system-management-block-safety-island-block-configuration`
 for more information.
+
+The Board Support Package (BSP) use case provides the minimal base Linux
+bring-up and validation build for Arm Zena CSS. It uses the ``nodistro``
+configuration and generates the ``core-image-minimal`` image. Unlike the Arm
+Automotive Solutions Demo use cases, it does not include the demo applications
+or the virtualization software stack.
 
 List of Demos
 -------------
@@ -375,6 +381,75 @@ To build a Virtualization Architecture image:
 1. Select ``Use Case`` > ``Arm Automotive Solutions Demo``.
 2. Select ``Reference Software Stack Architecture`` > ``Virtualization``.
 3. Select ``Build``.
+
+.. _rd-aspen_user_guide_reproduce_bsp:
+
+Board Support Package (BSP)
+===========================
+
+The BSP use case builds the minimal Arm Zena CSS Linux software stack required
+to boot the platform into Linux for bring-up and validation. It uses the
+``nodistro`` configuration and generates the ``core-image-minimal`` image. It
+does not enable the Arm Automotive Solutions demo packages or
+virtualization-specific software.
+
+Build and Run
+-------------
+
+Build
+^^^^^
+
+To run the configuration menu:
+
+.. code-block:: console
+
+  kas menu arm-zena-css/Kconfig
+
+To build a BSP image:
+
+1. Select ``Use Case`` > ``BSP``.
+2. Select ``Platform Variant`` as appropriate:
+
+   * ``RD-Aspen CFG1``, or
+   * ``RD-Aspen CFG2``.
+
+   For ``RD-Aspen RTL``, see :ref:`rd_aspen_user_guide_reproduce_rtl`.
+
+3. Optionally adjust ``Number of Primary Compute CPUs``.
+4. Select ``Build``.
+
+.. figure:: ../images/build_config_bsp.*
+   :align: center
+   :alt: Arm Zena CSS Build Configuration Menu - BSP
+
+   Arm Zena CSS Build Configuration Menu - BSP
+
+|
+
+Run the FVP
+^^^^^^^^^^^
+
+.. note::
+  If the FVP has already been launched with the specified build configuration and
+  is connected to the Primary Compute terminal (running Linux), there is no need
+  to stop and relaunch. For first-time launch, follow the instructions below.
+
+To start the FVP and connect to the Primary Compute terminal:
+
+.. code-block:: console
+
+  kas shell -c "../layers/meta-arm/scripts/runfvp -t tmux --verbose"
+
+Wait for the system to boot and for the Linux login prompt to appear, then log
+in with the username ``root`` without password.
+
+When the Linux login prompt appears, the BSP boot flow has completed.
+
+The BSP image provides the base platform boot flow and Linux shell environment
+only. It does not include the Arm Automotive Solutions demo applications or the
+virtualization software stack.
+
+See :ref:`rd-aspen_validation` for more details on BSP automated validation.
 
 .. _rd_aspen_user_guide_reproduce_psa_apis_tests_in_pc:
 
@@ -3139,10 +3214,12 @@ Automated validation
 
 .. note::
   When automated validation runs with RD-Aspen CFG1, all Safety Island Cluster 1
-  related tests are skipped; as a result, the Baremetal and Virtualization suites
-  are smaller than in CFG2, which includes those Safety Island Cluster 1 checks.
-  ``test_10_safety_island.SafetyIslandTestBase.test_cluster1`` will not be executed
-  in RD-Aspen CFG1 config.
+  related tests are skipped; as a result, the Baremetal, Virtualization, and BSP
+  suites are smaller than in CFG2, which includes those Safety Island Cluster 1
+  checks. For example,
+  ``test_10_safety_island.SafetyIslandTestBase.test_cluster1`` and
+  ``test_00_aspen_boot.AspenBootTest.test_safety_island_cl1`` will not be
+  executed in RD-Aspen CFG1 config.
 
 Baremetal Architecture
 ----------------------
@@ -3345,6 +3422,63 @@ To start Automated Validation
   virtualization-image () - Ran 18 tests in 1081.765s
   virtualization-image - OK - All required tests passed (successes=12, skipped=6, failures=0, errors=0)
 
+BSP Use Case
+------------
+
+Run the following to open the configuration menu:
+
+.. code-block:: console
+
+  kas menu arm-zena-css/Kconfig
+
+.. figure:: ../images/build_config_bsp-automated-validation.*
+   :align: center
+   :alt: Arm Zena CSS Run Automated Validation Menu
+
+   Arm Zena CSS Run Automated Validation Menu
+
+|
+
+To start Automated Validation
+
+1. Select ``BSP``
+2. Select ``RD-Aspen CFG2``
+3. Select ``Run Automated Validation``
+4. Select ``Build`` option and press enter.
+
+.. code-block:: text
+
+  RESULTS:
+  RESULTS - test_00_aspen_boot.AspenBootTest.test_safety_island_cl1: PASSED (0.00s)
+  RESULTS - test_00_aspen_boot.AspenBootTest.test_scp: PASSED (7.37s)
+  RESULTS - test_00_aspen_boot.AspenBootTest.test_uboot_boot: PASSED (8.10s)
+  RESULTS - test_00_rse.RseTest.test_measured_boot: PASSED (11.27s)
+  RESULTS - test_00_rse.RseTest.test_normal_boot: PASSED (0.00s)
+  RESULTS - test_00_rse.RseTest.test_scmi_poweroff: PASSED (61.99s)
+  RESULTS - test_00_rse.RseTest.test_scmi_reboot: PASSED (117.39s)
+  RESULTS - test_00_secure_partition.OpteeTest.test_optee_normal: PASSED (9.08s)
+  RESULTS - test_01_systemd_boot.AspenSystemdBootTest.test_systemd_boot_message: PASSED (17.37s)
+  RESULTS - test_02_safety_boot.TestSafetyBoot.test_lbist: PASSED (0.00s)
+  RESULTS - test_02_safety_boot.TestSafetyBoot.test_mbist: PASSED (0.00s)
+  RESULTS - test_20_aspen_ap_dsu.APDSUClusterTest.test_dsu_cluster: PASSED (17.81s)
+  RESULTS - test_30_configurable_pc_cores.ConfiguredPCCPUSTest.test_configured_pc_cpus_in_linux: PASSED (63.73s)
+  RESULTS - test_30_configurable_pc_cores.ConfiguredPCCPUSTest.test_configured_pc_cpus_in_tf_a: PASSED (29.71s)
+  RESULTS - fvp_boot.FVPBootTest.test_fvp_boot: PASSED (54.42s)
+  RESULTS - fvp_devices.FvpDevicesTest.test_cpu_hotplug: PASSED (49.12s)
+  RESULTS - fvp_devices.FvpDevicesTest.test_networking: PASSED (8.08s)
+  RESULTS - fvp_devices.FvpDevicesTest.test_rtc: PASSED (4.23s)
+  RESULTS - fvp_devices.FvpDevicesTest.test_virtiorng: PASSED (4.44s)
+  RESULTS - fvp_devices.FvpDevicesTest.test_watchdog: PASSED (2.80s)
+  RESULTS - ping.PingTest.test_ping: PASSED (0.00s)
+  RESULTS - ssh.SSHTest.test_ssh: PASSED (29.28s)
+  SUMMARY:
+  core-image-minimal () - Ran 22 tests in 496.190s
+  core-image-minimal - OK - All required tests passed (successes=22, skipped=0, failures=0, errors=0)
+
+  NOTE: Tasks Summary: Attempted 4376 tasks of which 4326 didn't need to be rerun and all succeeded.
+
+For an overview of the BSP OEQA tests, see :ref:`rd-aspen_validation`.
+
 Secure Firmware Update
 ======================
 
@@ -3512,6 +3646,8 @@ Run the demo
      .. code-block:: text
 
         INFO:    Booting with partition FIP_B
+
+.. _rd_aspen_user_guide_reproduce_rtl:
 
 Support for Arm Zena CSS Cfg0 RTL
 =================================
