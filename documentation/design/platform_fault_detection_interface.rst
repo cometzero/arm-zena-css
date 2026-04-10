@@ -202,6 +202,17 @@ Operating System, which contains the following blocks:
       #. Enable or disable the online test.
       #. Query the number of PFDI blocks and parts.
 
+.. note::
+
+   The :link_subs:`rd-aspen:pfdi-spec` defines an SMCCC/SMC-based firmware
+   interface. The Safety Island Cluster 1 Cortex-R82AE implementation in this
+   software stack does not expose PFDI through SMC, because the Armv8-R
+   AArch64 execution model used by Cortex-R82AE has no EL3 Secure Monitor and
+   EL2 is the highest exception level. In addition, Cortex-R82AE operates in
+   Secure state at all implemented exception levels, so the SI CL1 PFDI runs
+   as a local secure EL1 firmware service within Zephyr rather than as a Secure
+   Monitor service.
+
 Interaction Flow
 ================
 
