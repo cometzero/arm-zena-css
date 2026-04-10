@@ -82,13 +82,13 @@ following steps:
      ``CAPSULE_EXTRA_ARGS`` and path to the private key for signing the capsule
      can be set using ``CAPSULE_PRIV_KEY_FILE`` as described in
      :ref:`build_env_vars`.
-  2. The capsule file is stored in VirtIO block 1. VirtIO block 1 has
-     been GPT formatted and contains an EFI System Partition (ESP).
-     After the capsule file is copied to the ``EFI/UpdateCapsule`` directory on
-     VirtIO block 1, U-Boot will detect this capsule file in the next reboot.
+  2. The capsule file is stored in VirtIO block 1. After the capsule file is
+     copied to the ``EFI/UpdateCapsule`` directory on VirtIO block 0, U-Boot
+     will detect this capsule file in the next reboot.
   3. For each image payload in the capsule, U-Boot verifies the image using the
-     public key certificate and transfers the image data to the Trusted
-     Services SE-Proxy Firmware Update proxy using the
+     public key certificate which is built-in into U-boot and is provided by
+     ``CONFIG_EFI_CAPSULE_CRT_FILE`` and transfers the image data to the
+     Trusted Services SE-Proxy Firmware Update proxy using the
      :link_subs:`common:plat-sec-fu` ABI.
   4. Trusted Services FWU Proxy forwards the request to RSE, using the API
      defined in :link_subs:`common:psa-cert-fwu-api`.

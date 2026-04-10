@@ -2043,14 +2043,32 @@ domain reset sequence:
    [INF] AP BL2: load+validate succeeded
    [INF] BL2: AP BL2 post load start
    [INF] BL2: AP ATU region 0:
-         [0x40000000 - 0x4001ffff] ->
+         [0x40000000 - 0x4001ffff]->
          [0x20000_d0100000 - 0x20000_d011ffff]
    [INF] BL2: AP ATU region 1:
-         [0x40020000 - 0x4061ffff] ->
-         [0x40000_3b000000 - 0x40000_3b5fffff]
+         [0x40020000 - 0x4004ffff]->
+         [0x40000_3b000000 - 0x40000_3b02ffff]
    [INF] BL2: AP ATU region 2:
-         [0x40680000 - 0x4073ffff] ->
-         [0x30000_1b600000 - 0x30000_1b6bffff]
+         [0x40050000 - 0x4007ffff]->
+         [0x40000_3b040000 - 0x40000_3b06ffff]
+   [INF] BL2: AP ATU region 3:
+         [0x40080000 - 0x400affff]->
+         [0x40000_3b080000 - 0x40000_3b0affff]
+   [INF] BL2: AP ATU region 4:
+         [0x400b0000 - 0x400dffff]->
+         [0x40000_3b100000 - 0x40000_3b12ffff]
+   [INF] BL2: AP ATU region 5:
+         [0x400e0000 - 0x4010ffff]->
+         [0x40000_3b140000 - 0x40000_3b16ffff]
+   [INF] BL2: AP ATU region 6:
+         [0x40110000 - 0x4013ffff]->
+         [0x40000_3b380000 - 0x40000_3b3affff]
+   [INF] BL2: AP ATU region 7:
+         [0x40680000 - 0x406dffff]->
+         [0x30000_1b600000 - 0x30000_1b65ffff]
+   [INF] BL2: AP ATU region 8:
+         [0x40740000 - 0x40741fff]->
+         [0x20000_60000000 - 0x20000_60001fff]
    [INF] BL2: AP BL2 post load complete
    [INF][SCMI] Shared memory initialized
    [INF][SCMI] Warm reset notify: signalling doorbell to SCP
@@ -2063,24 +2081,32 @@ Primary Compute domain reset request:
 .. cspell:disable
 .. code-block:: console
 
-   [   15.192048] [SI0 PLATFORM][SCMI] Performing power state notification request
-   [   15.192060] [SI0 PLATFORM] Powering down CLUS0CORE0
-   [   15.192069] [SI0 PLATFORM] Powering down CLUS0CORE1
-   [   15.192076] [SI0 PLATFORM] Powering down CLUS0CORE2
-   [   15.192084] [SI0 PLATFORM] Powering down CLUS0CORE3
-   .
-   .
-   .
-   [   15.192198] [SI0 PLATFORM] CLUS0CORE0 not yet powered down
-   [   15.192210] [SI0 PLATFORM] Notifying RSE and waiting for image load...
-   [   15.277803] [TRANSPORT] Mailbox ownership error on completer channel 0
-   [   15.277812] [TRANSPORT] Mailbox ownership error on completer channel 2
-   [   15.277823] [SI0_PLATFORM] Received doorbell event from RSE
-   [   15.277832] [SI0 PLATFORM] RSE doorbell received, proceeding with warm reset
-   [   15.277846] [SI0_PLATFORM] AP-facing SCMI mailboxes reset for warm reboot
-   [   15.277857] [SI0 PLATFORM] SDS reset syndrome updated successfully
-   [   15.277866] [SI0 PLATFORM] Warm reset complete. Powering up boot cpu...
-
+   [    1.310656] [SI0 PLATFORM][SCMI] Performing power state notification request
+   [    1.310671] [SI0 PLATFORM] Powering down CLUS0CORE0
+   [    1.310678] [SI0 PLATFORM] Powering down CLUS0CORE1
+   [    1.310687] [SI0 PLATFORM] Powering down CLUS0CORE2
+   [    1.310695] [SI0 PLATFORM] Powering down CLUS0CORE3
+   [    1.310703] [SI0 PLATFORM] Powering down CLUS1CORE0
+   [    1.310711] [SI0 PLATFORM] Powering down CLUS1CORE1
+   [    1.310719] [SI0 PLATFORM] Powering down CLUS1CORE2
+   [    1.310728] [SI0 PLATFORM] Powering down CLUS1CORE3
+   [    1.310735] [SI0 PLATFORM] Powering down CLUS2CORE0
+   [    1.310744] [SI0 PLATFORM] Powering down CLUS2CORE1
+   [    1.310752] [SI0 PLATFORM] Powering down CLUS2CORE2
+   [    1.310760] [SI0 PLATFORM] Powering down CLUS2CORE3
+   [    1.310769] [SI0 PLATFORM] Powering down CLUS3CORE0
+   [    1.310777] [SI0 PLATFORM] Powering down CLUS3CORE1
+   [    1.310785] [SI0 PLATFORM] Powering down CLUS3CORE2
+   [    1.310793] [SI0 PLATFORM] Powering down CLUS3CORE3
+   [    1.310806] [SI0 PLATFORM] CLUS0CORE0 not yet powered down
+   [    1.310817] [SI0 PLATFORM] Notifying RSE and waiting for image load...
+   [    1.408395] [TRANSPORT] Mailbox ownership error on completer channel 0
+   [    1.408404] [TRANSPORT] Mailbox ownership error on completer channel 2
+   [    1.408415] [SI0_PLATFORM] Received doorbell event from RSE
+   [    1.408424] [SI0 PLATFORM] RSE doorbell received, proceeding with warm reset
+   [    1.408438] [SI0_PLATFORM] AP-facing SCMI mailboxes reset for warm reboot
+   [    1.408448] [SI0 PLATFORM] SDS reset syndrome updated successfully
+   [    1.408458] [SI0 PLATFORM] Warm reset complete. Powering up boot cpu...
 
 After a successful reset, the Linux console becomes available
 again and presents the standard login prompt.
@@ -3371,6 +3397,11 @@ Run the demo
        root@fvp-rd-aspen:~# mkdir -p /boot/EFI/UpdateCapsule
        root@fvp-rd-aspen:~# cp -rf /mnt/fw.cap /boot/EFI/UpdateCapsule/
 
+    vdb1 is a small partition that is used to demonstrate the Secure FWU.
+    vdb1 emulates a removable disk that contains the capsule. Storing the
+    capsule in a separate disk is required to demonstrate capsule-on-disk
+    update.
+
 2. Reboot the system to apply update.
 
    .. code-block:: text
@@ -3399,6 +3430,8 @@ Run the demo
         FWU: Updating 5 payload(s)
         Applying capsule fw.cap succeeded.
         Reboot after firmware update.
+
+   It can take a few minutes while the payloads are being updated.
 
 3. After the capsule is applied, the system will reboot and attempt to boot
    with the updated firmware images.
