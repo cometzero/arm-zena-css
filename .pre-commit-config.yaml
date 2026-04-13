@@ -74,6 +74,50 @@ repos:
             echo "ERROR: Found FIXME/TODO in repository files"
             exit 1
           fi'
+      - id: check-dictionary-sorted
+        name: check .dictionary is sorted
+        language: system
+        pass_filenames: false
+        entry: |
+          bash -euo pipefail -c '
+          rm -f .dictionary.codequality.json
+          if [ ! -f .dictionary ]; then
+            echo "No .dictionary file found, skipping check"
+            exit 0
+          fi
+
+          tmp=$(mktemp)
+          trap "rm -f \"$tmp\"" EXIT
+
+          awk '"'"'
+            BEGIN { in_header=1 }
+            in_header && (/^#/ || /^$/) { print; next }
+            { in_header=0; print | "LC_ALL=C sort -uf" }
+          '"'"' .dictionary > "$tmp"
+
+          if ! diff -u .dictionary "$tmp"; then
+            cat > .dictionary.codequality.json <<'"'"'EOF'"'"'
+          [
+            {
+              "description": ".dictionary entries must be sorted and unique",
+              "check_name": "dictionary-sort-order",
+              "fingerprint": "dictionary-sort-order-.dictionary",
+              "severity": "minor",
+              "location": {
+                "path": ".dictionary",
+                "lines": {
+                  "begin": 1
+                }
+              }
+            }
+          ]
+          EOF
+            echo "ERROR: .dictionary must be sorted and " \
+                        "contain no duplicate entries"
+            exit 1
+          fi
+          '
+
   - repo: https://github.com/streetsidesoftware/cspell-cli
     rev: e9e99299668237689dbfbebfcd13c919158f58e5  # v9.3.0
     hooks:
