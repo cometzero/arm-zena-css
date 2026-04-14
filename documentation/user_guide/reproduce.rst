@@ -3751,10 +3751,6 @@ Linux as UDP server
      Jitter:                 10.10 ms
      Rate:                   128 Kbps        (99 Kbps)
 
-3. Stop the UDP server on Primary Compute (Linux).
-
-  Press ``Ctrl+C`` in the terminal running ``iperf``.
-
 Verify TCP communication
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -3800,6 +3796,10 @@ Zephyr as TCP server
      [  1] local 192.168.1.2 port 33418 connected with 192.168.1.1 port 5001
      [ ID] Interval       Transfer     Bandwidth
      [  1] 0.00-1.00 sec   108 MBytes   906 Mbits/sec
+
+  .. note::
+
+     The TCP test can take a few minutes to complete.
 
 3. Run the following command on Safety Island CL1 (Zephyr) to stop the TCP
    server:
@@ -3864,10 +3864,9 @@ Linux as TCP server
      Num errors:     0 (retry or fail)
      Rate:           348.06 Mbps
 
-3. Stop the TCP server on Primary Compute (Linux).
+  .. note::
 
-  Press ``Ctrl+C`` in the terminal running ``iperf``.
+     The TCP test can take a few minutes to complete.
 
 See :ref:`rd_aspen_hipc_baremetal_test_validation`
 for more details on how to trigger the automated validation.
-
