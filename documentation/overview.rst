@@ -203,9 +203,12 @@ compute platform:
   * Reliability, Availability, and Serviceability (RAS) error processing validation
   * Arm Cryptographic Extension demo
   * Mission-based power profile demo
+  * Primary Compute domain reset
   * Virtualization demo
   * Linux Distribution Installation
   * Firmware aiming to align with Arm SystemReady Devicetree
+  * Secure Firmware Update
+  * Heterogeneous Inter-Processor Communication (HIPC) Demo
 
 The :ref:`Reproduce <rd-aspen_user_guide_reproduce>` section of the
 User Guide contains all the instructions necessary to fetch and build the source
@@ -259,6 +262,12 @@ Mission-based power profile demo
 This demo is used to demonstrate system power and performance settings for different
 mission modes.
 
+Primary Compute domain reset
+============================
+
+Demonstrates how to reset the Primary Compute domain without resetting the
+entire system.
+
 Virtualization demo
 ===================
 
@@ -275,6 +284,17 @@ Firmware aiming to align with Arm SystemReady Devicetree
 
 The Arm SystemReady Devicetree Firmware Build option just builds the Arm SystemReady
 Devicetree firmware.
+
+Secure Firmware Update
+======================
+
+Demonstrates capsule-based secure firmware update on the Reference Software
+Stack.
+
+Heterogeneous Inter-Processor Communication (HIPC) Demo
+=======================================================
+
+Demonstrates networking between Primary Compute and Safety Island Cluster 1.
 
 
 **********************************
