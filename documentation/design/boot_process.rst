@@ -563,6 +563,8 @@ requires coordination between the Primary Compute, RSE, and SI CL0.
 
   Primary Compute domain reset is supported for baremetal use cases only.
 
+The following diagram shows the Primary Compute domain reset flow.
+
 |
 
 .. figure:: ../images/pc_domain_reset.*
@@ -573,7 +575,6 @@ requires coordination between the Primary Compute, RSE, and SI CL0.
 
 |
 
-The diagram shows the Primary Compute domain reset flow.
 The following steps describe the sequence of events involved in Primary
 Compute domain reset:
 

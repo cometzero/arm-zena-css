@@ -485,7 +485,7 @@ link_subs = {
         'rse-provisioning': ('_RSE provisioning', f'https://trustedfirmware-m.readthedocs.io/en/{rd_aspen_trusted_firmware_m_doc_version}/platform/arm/rse/rse_provisioning.html'),
         'uboot_repo': ('U-Boot repository', f'https://source.denx.de/u-boot/u-boot/-/tree/v{rd_aspen_uboot_version}'),
         'tf-m-secure': ('TF-M Secure Services', f'https://trustedfirmware-m.readthedocs.io/en/{rd_aspen_trusted_firmware_m_doc_version}/design_docs/services/index.html'),
-        'arm_zena_css': ('Arm Zena Compute Subsystem (CSS) on arm.com', f'https://www.arm.com/products/automotive/compute-subsystems/zena'),
+        'arm_zena_css': ('Arm Zena Compute Subsystem (CSS)', f'https://www.arm.com/products/automotive/compute-subsystems/zena'),
         'psa-certified-apis': ('PSA Certified APIs', f'https://arm-software.github.io/psa-api/'),
         'crypto-extension-support': ('Arm Cryptographic Extension support in the Cortex®‑A720AE core', 'https://developer.arm.com/documentation/102830/0001/Cryptographic-Extension-support-in-the-Cortex-A720AE--core--?lang=en'),
         'security-library-projects': ('Security Library Projects', 'https://developer.arm.com/Tools%20and%20Software/Security%20Library%20Projects#Components'),

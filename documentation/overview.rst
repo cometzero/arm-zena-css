@@ -27,7 +27,7 @@ elements and the runtime Secure Services.
 
 Throughout the following documentation, the name "RD-Aspen"
 is used in place of Arm Zena CSS due to historical reasons.
-For more information, visit :link_subs:`rd-aspen:arm_zena_css`.
+For more information, visit the :link_subs:`rd-aspen:arm_zena_css` on arm.com.
 
 A Fixed Virtual Platform (FVP) is available as part of the **Arm Zena CSS**
 Reference Design Package.
@@ -191,30 +191,13 @@ run real-time Linux with PREEMPT_RT patches.
 Use cases
 *********
 
-Arm Zena CSS demonstrates how the following features can be
-used to enhance the overall functional safety level of a high-performance
-compute platform:
-
-  * PSA APIs Tests in Primary Compute
-  * Safety Status Unit (SSU) integration test
-  * Fault Management Unit (FMU) integration test
-  * Software Built-In Self-Test Controller (SBISTC) integration test
-  * Platform Fault Detection Interface (PFDI) Integration
-  * Reliability, Availability, and Serviceability (RAS) error processing validation
-  * Arm Cryptographic Extension demo
-  * Mission-based power profile demo
-  * Primary Compute domain reset
-  * Virtualization demo
-  * Linux Distribution Installation
-  * Firmware aiming to align with Arm SystemReady Devicetree
-  * Secure Firmware Update
-  * Heterogeneous Inter-Processor Communication (HIPC) Demo
-
 The :ref:`Reproduce <rd-aspen_user_guide_reproduce>` section of the
 User Guide contains all the instructions necessary to fetch and build the source
 as well as to download the required FVP and launch the use cases.
 
-Following are the main use cases implemented by the Reference Software Stack.
+Arm Zena CSS demonstrates how the following features can be used to enhance 
+the overall functional safety level of a high-performance compute platform 
+through the use cases implemented by the Reference Software Stack.
 
 PSA APIs Tests in Primary Compute
 =================================
@@ -238,10 +221,17 @@ Software Built-In Self-Test Controller (SBISTC) integration test
 It performs self-diagnostics of hardware blocks (like CPUs, memories, or logic clusters)
 under software control.
 
-Platform Fault Detection Interface (PFDI) Integration
+Platform Fault Detection Interface (PFDI) integration
 =====================================================
 
 It is used to detect hardware faults by registering appropriate firmware test libraries.
+
+Platform Fault Detection Interface (PFDI) in Safety Island Cluster 1
+====================================================================
+
+Demonstrates the Safety Island Cluster 1 PFDI framework built on top of Zephyr
+to run fault-detection checks and report the results through the platform
+firmware integration.
 
 Reliability, Availability, and Serviceability (RAS) error processing validation
 ===============================================================================
@@ -273,17 +263,29 @@ Virtualization demo
 
 Demonstrates Xen hypervisor boot with two guest domains.
 
-Linux Distribution Installation
+Linux distribution installation
 ===============================
 
 Demonstrates the installation of three unmodified generic UEFI distribution
 images, Debian, openSUSE and Rocky Linux.
 
-Firmware aiming to align with Arm SystemReady Devicetree
-========================================================
+Arm SystemReady Devicetree validation
+=========================================
 
-The Arm SystemReady Devicetree Firmware Build option just builds the Arm SystemReady
-Devicetree firmware.
+The Arm SystemReady Devicetree Firmware Build option builds the Arm
+SystemReady Devicetree firmware.
+
+Secure Firmware Update
+======================
+
+Demonstrates capsule-on-disk based Secure Firmware Update for both baremetal
+and virtualization architectures.
+
+Heterogeneous Inter-Processor Communication (HIPC) Demo
+=======================================================
+
+Demonstrates networking communication between the Primary Compute and Safety
+Island Cluster 1 (SI CL1).
 
 Secure Firmware Update
 ======================
