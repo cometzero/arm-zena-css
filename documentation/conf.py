@@ -127,6 +127,7 @@ latex_copyright = copyright
 latex_elements = {
     'releasename': "Version",
     'classoptions': ',openany',
+    'figure_align': 'H',
     'tableofcontents': (
         r'\pagenumbering{roman}'
         r'\begingroup\parskip 0pt\sphinxtableofcontentshook\tableofcontents\endgroup'
@@ -134,6 +135,8 @@ latex_elements = {
         r'\renewcommand\clearpage{\sphinxsavedcp\global\let\clearpage\sphinxsavedcp\pagenumbering{arabic}}'
     ),
     'preamble': r'''
+% Load float package for H placement used by Sphinx figure_align
+\usepackage{float}
 \makeatletter
    \fancypagestyle{normal}{
 % this is the footer section in sphinx.sty
