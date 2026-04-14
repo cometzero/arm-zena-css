@@ -1056,7 +1056,8 @@ The tool supports several operations:
 
    .. code-block:: text
 
-     Usage: pfdi-cli [options]                                                                                                            -e, --force_error <cpu> <func> <err>   Inject error
+     Usage: pfdi-cli [options]
+       -e, --force_error <cpu> <func> <err>   Inject error
        -p, --pfdi_info <cpu>                  Show PFDI firmware version
        -i, --info                             Show user lib version
        -c, --count <cpu>                      Show PFDI firmware count
