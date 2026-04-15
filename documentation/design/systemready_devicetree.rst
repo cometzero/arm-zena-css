@@ -38,17 +38,25 @@ comply with SystemReady Devicetree band, refer to
 Support in Arm Automotive Solutions
 ***********************************
 
-This Reference Software Stack is aligned with Arm SystemReady Devicetree
-version |SystemReady Devicetree ACS version|.
+This Reference Software Stack is compliant with SystemReady Devicetree band
+v3.1 requirements.
 
 The following waivers are applied to the Architecture Compliance Suite (ACS)
 results:
 
- * Devicetree validation missing schema errors: The ACS validates the Devicetree
-   against a fixed version (v6.18) of Linux which predates the schemas being
-   upstreamed.
- * Ping errors: The ping protocol is an accepted limitation of the Fixed Virtual
-   Platform.
+ * Devicetree validation missing schema errors, due to the ACS validating the
+   Devicetree against a fixed version (v6.18) of Linux which predates the
+   schemas being upstreamed.
+ * Ping errors, due to the ping protocol being an accepted limitation of the
+   Fixed Virtual Platform.
+ * UpdateCapsule conformance error, due to U-Boot not checking all cases of
+   invalid input.
+ * SimpleTextInputEx protocol warning, due to U-Boot SetState() implementation
+   limitations.
+ * HII Database protocol conformance errors, functional error, and skipped
+   tests.
+ * QueryVariableInfo conformance error, due to U-Boot not checking all cases of
+   invalid input.
 
 The support for running the Linux distribution installations and ACS is included
 in the Reference Software Stack. For more details on how to run it, see the
@@ -70,9 +78,9 @@ variants of the architecture. The ACS is delivered as a prebuilt release image.
 The image is a bootable live OS image containing a collection of test suites.
 
 The ACS includes an optional :link_subs:`base-boot-security-requirements` test.
-This Reference Software Stack supports running the BBSR suite to test
-authenticated variables, UEFI Secure Boot variables, and UEFI Secure Boot image
-loading.
+RD-Aspen is not currently BBSR-compliant, but has a long-term goal to be. This
+Reference Software Stack supports running the BBSR suite to test authenticated
+variables, UEFI Secure Boot variables, and UEFI Secure Boot image loading.
 
 The
 :repo:`yocto/meta-arm-systemready-devicetree/classes/arm-systemready-acs.bbclass`
