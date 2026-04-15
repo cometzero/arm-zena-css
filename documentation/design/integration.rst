@@ -9,7 +9,7 @@ Integration
 ###########
 
 The Yocto Project version used by the Reference Software Stack
-is |yocto version|.
+is |yocto version|; see :link_subs:`common:yocto-prj` for more details.
 
 *****************************
 meta-zena-css-bsp Yocto layer

@@ -8,6 +8,11 @@
 Customize
 #########
 
+This section describes the supported customization options for Arm Zena CSS
+builds and how to apply them using build environment variables. It focuses on
+the configuration points exposed by the build system and highlights important
+constraints to consider when deviating from the default settings.
+
 .. note::
   The use of custom-built configurations is not automatically validated.
 
@@ -66,8 +71,8 @@ variables are as follows:
 Using build environment variables
 *********************************
 
-The Reference Software Stack image offers configuration via environment
-variables. To use these variables, when reproducing one of the
+The Reference Software Stack image offers customizations to build configurations
+via environment variables. To use these variables, when reproducing one of the
 :ref:`Use cases <rd-aspen_overview_use_cases>` using the
 :ref:`reproduce instructions<rd-aspen_user_guide_reproduce>`, follow these steps:
 
@@ -94,5 +99,5 @@ variables. To use these variables, when reproducing one of the
      export CASSINI_ROOTFS_EXTRA_SPACE=5242880
 
 2. From the ``kas menu``, choose the appropriate options then choose ``Build``.
-3. Remember to ``unset`` the environment variables for future builds not to
+3. Remember to ``unset`` the environment variables so future builds do not
    use them.

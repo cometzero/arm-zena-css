@@ -10,7 +10,7 @@
 Reproduce
 #########
 
-This section describes how to download, configure, build and execute the
+This section describes how to download, configure, build and execute
 the supported use cases.
 
 .. note::
@@ -101,7 +101,7 @@ To reconnect to an existing tmux session:
 
   tmux attach -t arm-auto-solutions
 
-Download the Arm Zena CSS repository using Git and checkout a
+Download the Arm Zena CSS repository using Git and checkout the
 release, via:
 
 .. code-block:: text

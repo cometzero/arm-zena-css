@@ -107,7 +107,7 @@ Arm Zena CSS overview
 Software components
 ===================
 
-The Zena CSS is composed of multiple Open Source components,
+The Arm Zena CSS is composed of multiple Open Source components,
 including:
 
   * The :link_subs:`rd-aspen:tf-m-doc`, running an instance of Trusted

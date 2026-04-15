@@ -103,7 +103,8 @@ In Arm Zena CSS, SCP-firmware is responsible for:
 
  * System Control and Management Interface (SCMI, platform-side)
 
-The ``rd-aspen`` platform is currently implemented as downstream patches at
+The ``rd-aspen`` platform is supported in upstream. Additional platform-specific features 
+and updates are provided through downstream patches located at
 :repo:`yocto/meta-zena-css-bsp/recipes-bsp/scp-firmware/files/fvp-rd-aspen`.
 
 GIC Multiple Views
@@ -244,7 +245,8 @@ the FIP image, which contains:
 Downstream changes - RD-Aspen
 -----------------------------
 
-The RD-Aspen platform is currently implemented in TF-A as downstream patches at
+The ``rd-aspen`` platform is supported in upstream. Additional platform-specific features 
+and updates are provided through downstream patches located at
 :repo:`yocto/meta-zena-css-bsp/recipes-bsp/trusted-firmware-a/files/fvp-rd-aspen`.
 
 * Implement the RD-Aspen platform port.
@@ -263,8 +265,8 @@ Trusted Firmware-A Tests
 Downstream changes - RD-Aspen
 -----------------------------
 
-The RD-Aspen platform is currently implemented in TF-A-Tests as downstream
-patches at
+The ``rd-aspen`` platform is supported in upstream. Additional platform-specific features 
+and updates are provided through downstream patches located at
 :repo:`yocto/meta-zena-css-bsp/recipes-bsp/trusted-firmware-a/files/fvp-rd-aspen/tests`.
 
 * Implement the RD-Aspen platform port.
@@ -286,9 +288,9 @@ and OP-TEE, OP-TEE and Secure Partitions uses :link_subs:`common:ff-a-doc`
 Downstream Changes - RD-Aspen
 -----------------------------
 
-Patch files can be found at
-:repo:`yocto/meta-zena-css-bsp/recipes-security/optee/files/fvp-rd-aspen/`
-to:
+The ``rd-aspen`` platform is supported in upstream. Additional platform-specific features 
+and updates are provided through downstream patches located at
+:repo:`yocto/meta-zena-css-bsp/recipes-security/optee/files/fvp-rd-aspen/`.
 
 * Implement the RD-Aspen platform port.
 * Boot OP-TEE as SPMC running at SEL1.
@@ -313,9 +315,9 @@ See :ref:`rd-aspen_design_primary_compute_secure_services` for more information.
 Downstream Changes - RD-Aspen
 -----------------------------
 
-Patch files can be found at
-:repo:`yocto/meta-zena-css-bsp/recipes-security/trusted-services/files/fvp-rd-aspen/`
-to:
+The ``rd-aspen`` platform is supported in upstream. Additional platform-specific features 
+and updates are provided through downstream patches located at
+:repo:`yocto/meta-zena-css-bsp/recipes-security/trusted-services/files/fvp-rd-aspen/`.
 
 * Implement the RD-Aspen platform port.
 * Support MHUv3 communication.
@@ -341,7 +343,8 @@ files can be found at
 Downstream changes - RD-Aspen
 -----------------------------
 
-The ``rd-aspen`` platform is currently implemented in U-Boot as downstream patches at
+The ``rd-aspen`` platform is supported in upstream. Additional platform-specific features and 
+updates are provided through downstream patches located at
 :repo:`yocto/meta-zena-css-bsp/recipes-bsp/u-boot/files/fvp-rd-aspen`.
 
 * Migrate ``sev`` and ``wfe`` definitions to common Arm headers.

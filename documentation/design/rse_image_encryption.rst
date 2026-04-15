@@ -18,7 +18,7 @@ This page provides an overview of RSE firmware image encryption and decryption.
 It explains the encryption keys hierarchy, image encryption flow and the
 boot-time decryption flow.
 
-The RSE platform loads multiple firmware images. These images include Trusted
+The RSE component loads multiple firmware images. These images include Trusted
 Firmware-M BL2, the Trusted Firmware-M runtime image, Safety Island images,
 and the Trusted Firmware-A BL2 image. The build system signs and encrypts all
 images to ensure authentication, confidentiality, and integrity.
@@ -104,8 +104,7 @@ The key hierarchy is:
 Encrypted image format example
 ******************************
 
-The following example shows the high-level structure of an encrypted image.
-The diagram represents the logical layout of the image.
+The following example shows the high-level structure and logical layout of an encrypted image.
 
 .. code-block:: text
 

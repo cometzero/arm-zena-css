@@ -16,8 +16,8 @@ Boot process
 RSE-oriented boot flow
 **********************
 
-The :ref:`rd-aspen_design_components_rse` is the root of trust chain. It is the
-first booting element when the system is powered up.
+The :ref:`rd-aspen_design_components_rse` establishes the initial Root of Trust.
+It is the first booting element when the system is powered up.
 
 The boot sequence is shown in the RSE-oriented Boot Flow diagram in the
 :ref:`rd-aspen design_boot_process_boot_flow` section.
@@ -95,9 +95,9 @@ For details about image encryption, see :ref:`rse_image_encryption`.
 Image signing
 =============
 
-An RSA private key is stored in TF-M's source code repository (the
-``bl2/ext/mcuboot/root-RSA-3072.pem`` file) for testing. The private key is used
-to sign the images listed above that RSE BL2 loads.
+The RSA private key is stored at location (``bl2/ext/mcuboot/root-RSA-3072.pem``
+file in TF-M's source code repository) for testing. The private key is used to sign
+the images listed in :ref:`storage-media-generated-images` that RSE BL2 loads.
 
 In the Yocto build stage of the platform, a shell function
 ``sign_host_image()`` is used to sign the images, which can be found at
@@ -603,4 +603,3 @@ Compute domain reset:
 
 Refer to the steps described in :ref:`reproduce section <rd-aspen_pc_domain_reset_reproduce>` section
 to exercise the Primary Compute domain reset.
-

@@ -14,13 +14,13 @@ Heterogeneous Inter-Processor Communication (HIPC)
 Introduction
 ************
 
-RD-Aspen contains Armv9-A (Primary Compute) and Armv8-R AArch64 (Safety Island)
+Arm Zena CSS contains Armv9-A (Primary Compute) and Armv8-R AArch64 (Safety Island)
 heterogeneous processing elements, which share data via the Message Handling
 Unit (MHUv3) and shared Static Random Access Memory (SRAM). The MHUv3 is a
 mailbox controller used for signal transmission and the shared memory is used
 for data exchange.
 
-On RD-Aspen platform, Zephyr is deployed on Safety Island Cluster 1 (SI CL1) in
+On Arm Zena CSS platform, Zephyr is deployed on Safety Island Cluster 1 (SI CL1) in
 RD-Aspen CFG2 variant.
 
 HIPC communication is implemented between the Primary Compute and Safety Island
