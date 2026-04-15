@@ -48,7 +48,9 @@ the baremetal use cases the file is named ``baremetal-image-fvp-rd-aspen.wic``.
 The following table summarizes the storage media into which each image is
 loaded by the FVP:
 
-.. list-table::
+.. _storage-media-generated-images:
+
+.. list-table:: Storage media for the generated images
    :widths: 100 100
    :header-rows: 1
 
@@ -164,8 +166,8 @@ Initial Attestation, see
 table shows the values that can be included into the measurement and a short
 description of their purpose:
 
-.. list-table::
-   :widths: 20 80 20 300
+.. list-table:: Measured Boot Metadata Values
+   :widths: 40 80 40 300
    :header-rows: 1
 
    * - Key ID
@@ -222,7 +224,7 @@ assumptions:
 - Measurements are performed only during boot. No runtime measurement is
   supported.
 
-.. list-table::
+.. list-table:: Measured Images and Hash Algorithms
    :widths: 100 100 100 100
    :header-rows: 1
 

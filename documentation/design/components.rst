@@ -55,7 +55,7 @@ In the current software stack, RSE offers:
 The following address range in the RSE memory map provides a window into system
 address space:
 
-.. list-table::
+.. list-table:: RSE Address Window Regions
    :widths: 50 50 25
    :header-rows: 1
 
@@ -371,7 +371,7 @@ from one region to another.
 
 The system-wide regions are as follows:
 
-.. list-table::
+.. list-table:: System-Wide Address Regions
    :widths: 50 50 25
    :header-rows: 1
 

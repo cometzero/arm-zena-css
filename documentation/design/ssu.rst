@@ -89,7 +89,7 @@ The diagram below shows SSU FSM state diagram.
 Module API Summary
 ==================
 
-.. list-table::
+.. list-table:: SSU Module APIs
    :widths: 30 50
    :header-rows: 1
 

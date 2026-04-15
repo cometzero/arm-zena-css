@@ -25,7 +25,7 @@ variables are as follows:
   by taking the 4096MB total and deducting 32MB for OP-TEE. For the
   Virtualization architecture, this is split between Xen, Dom0, DomU1 and DomU2.
 
-.. list-table::
+.. list-table:: Available Build Environment Variables
   :widths: 20 17 34 20
   :header-rows: 1
 

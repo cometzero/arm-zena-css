@@ -35,7 +35,7 @@ Hardware
 The SBISTC exposes the following set of memory-mapped registers per core,
 which facilitate control, status monitoring, and fault reporting for the STL.
 
-.. list-table::
+.. list-table:: SBISTC Registers
   :widths: 60 70
   :header-rows: 1
 
@@ -95,7 +95,7 @@ therefore allows the STL to observe the faults.
 The SBIST Controller outputs test status signals
 that represent its internal state, as listed below.
 
-.. list-table::
+.. list-table:: SBISTC Test Status Signals
   :widths: 20 10 70
   :header-rows: 1
 
@@ -156,7 +156,7 @@ Configuration
 The SBISTC module is configured with fault data specific to the platform.
 The fault configuration parameters include:
 
-.. list-table::
+.. list-table:: SBISTC Fault Configuration Parameters
   :widths: 30 70
   :header-rows: 1
 
@@ -239,7 +239,7 @@ Exported APIs
 Consumers of the SBISTC module can use the following APIs
 to interact with SBISTC faults.
 
-.. list-table::
+.. list-table:: SBISTC Exported APIs
   :widths: 30 70
   :header-rows: 1
 

@@ -144,7 +144,7 @@ The configuration example:
 FMU Register Table
 ==================
 
-.. list-table::
+.. list-table:: FMU Registers
    :widths: 25 55 10 10
    :header-rows: 1
 
@@ -268,7 +268,7 @@ The FMU driver provides a set of APIs for fault injection, status querying,
 threshold management, and fault escalation control. The table below summarizes
 the available functions and their intended usage.
 
-.. list-table::
+.. list-table:: FMU Driver APIs
    :widths: 25 45 10 20 10
    :header-rows: 1
 

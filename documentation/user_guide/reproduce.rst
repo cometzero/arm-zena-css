@@ -134,7 +134,7 @@ or the virtualization software stack.
 List of Demos
 -------------
 
-.. list-table::
+.. list-table:: Supported Use Cases by Architecture
    :widths: 100, 50, 50
    :header-rows: 1
 
@@ -282,7 +282,7 @@ element terminal.
 
 The following table lists the different tmux panes and their purpose:
 
-.. list-table::
+.. list-table:: FVP tmux Panes
    :widths: 100 100
    :header-rows: 1
 
@@ -2068,7 +2068,7 @@ is used to demonstrate system power and performance settings with different driv
 The following table describes governor and cluster selection with different
 modes.
 
-.. list-table::
+.. list-table:: Mission Modes, Governors, and Cluster Selection
    :widths: 100, 50, 50, 50, 50, 50
    :header-rows: 1
 
@@ -3656,6 +3656,14 @@ To build a Virtualization Architecture image:
 2. Select ``Virtualization`` from the ``Reference Software Stack Architecture``
    menu.
 3. Select ``Build``.
+
+.. figure:: ../images/aspen-baremetal-menu.*
+   :align: center
+   :alt: Arm Zena CSS Build Configuration Menu
+
+   Arm Zena CSS Build Configuration Menu
+
+|
 
 Start the FVP
 ^^^^^^^^^^^^^
