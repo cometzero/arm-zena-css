@@ -15,11 +15,11 @@ Release notes
    For common releases and shared content, refer to ``sw-ref-stack/documentation/releasenotes.rst``.
 
 **********
-Unreleased
+v2.2
 **********
 
-CSS-Aspen
-=========
+Arm Zena CSS
+=============
 
 New features
 ------------
@@ -32,8 +32,7 @@ New features
  * Introduced safety boot support for SI clusters.
  * RSE firmware images Encryption and Decryption.
  * Added support for Linux boot to shell on the Arm Zena CSS Cfg0 RTL.
-
-    * Disabled Fault Management Unit interrupts in the RTL build.
+ * Disabled Fault Management Unit interrupts in the RTL build.
       These interrupts are currently not enabled due to limitations in the RTL implementation.
  * Introduced Secure Firmware Update using capsule-on-disk mechanism.
  * Introduced a Platform Fault Detection Interface for Safety Island Cluster 1.
