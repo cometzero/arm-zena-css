@@ -80,37 +80,6 @@ plugins:
       - ".rubocop.yml"
       - "/public"
 
-  headercheck:
-    enabled: true
-    format_rule: format-1
-    original_works_licenses:
-      - "Apache-2.0"
-      - "GPL-2.0-only"
-      - "MIT"
-    external_works_licenses:
-      - "Apache-2.0"
-      - "BSD-3-Clause"
-      - "MIT"
-    exclude_patterns:
-      - GITIGNORE_CONTENTS
-      - "*.css"
-      - "*.git"
-      - "*.gitignore"
-      - "*.json"
-      - "*.log"
-      - "*.patch"
-      - "*.png"
-      - "*__init__.py"
-      - ".csslintrc"
-      - ".eslintignore"
-      - ".eslintrc.yml"
-      - ".rubocop.yml"
-      - "/license.rst"
-      - "coffeelint.json"
-      - "/public"
-      - "capsule_dev_priv_key.pem"
-      - "/LICENSES"
-
   oelint-adv:
     enabled: true
     suppressions:

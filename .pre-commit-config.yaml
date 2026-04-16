@@ -141,6 +141,7 @@ repos:
             .*\.S|
             public|
             .pre-commit-config\.yaml|
+            headercheck-config.yml|
             Dangerfile|
             documentation/conf\.py|
             LICENSES/.*
