@@ -2384,6 +2384,7 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
      Installation status: Installing GRUB...
      Installation status: Finishing the installation...
      Transitioned to linux
+     Installation status: Debian installation finished successfully.
      Transitioned to off
      RESULTS:
      RESULTS - arm_systemready_debian_unattended.SystemReadyDebianUnattendedTest.test_debian_unattended: PASSED (5512.47s)
@@ -2586,6 +2587,7 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
      RESULTS - arm_systemready_opensuse_unattended.SystemReadyOpenSUSEUnattendedTest.test_opensuse_unattended: PASSED (10064.97s)
      SUMMARY:
      arm-systemready-linux-distros-opensuse () - Ran 2 tests in 10172.055s
+     arm-systemready-linux-distros-opensuse - OK - All required tests passed (successes=2, skipped=0, failures=0, errors=0)
 
  * Log in
 
@@ -2804,11 +2806,13 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
      Installation status: Setting up the installation environment...
      Installation status: Installing the software packages...
      Installation status: Rocky installation finished successfully.
-     Transitioned to OEFVPTargetState.OFF
+     Transitioned to off
      RESULTS:
-     RESULTS - arm_systemready_rocky_unattended.SystemReadyRockyUnattendedTest.test_rocky_unattended: PASSED (24246.22s)
+     RESULTS - arm_systemready_rocky_unattended.SystemReadyRockyUnattendedTest.test_linux_sniff: PASSED (837.95s)
+     RESULTS - arm_systemready_rocky_unattended.SystemReadyRockyUnattendedTest.test_rocky_unattended: PASSED (27957.09s)
      SUMMARY:
-     arm-systemready-linux-distros-rocky () - Ran 1 test in 24246.22s
+     arm-systemready-linux-distros-rocky () - Ran 2 tests in 28795.040s
+     arm-systemready-linux-distros-rocky - OK - All required tests passed (successes=2, skipped=0, failures=0, errors=0)
 
 * Log in
 
@@ -2904,23 +2908,39 @@ Here are some tips for installing Rocky Linux:
    .. code-block:: text
 
       Starting installer, one moment...
+      libreport is not available in this environment - bug reporting disabled
       anaconda 40.22.3.33-1.el10.rocky.0.3 for Rocky Linux 10.1 started.
        * installation log files are stored in /tmp during the installation
-       * shell is available on TTY2 and in second TMUX pane (Ctrl-b, then press 2)
+       * shell is available on TTY2 and in second TMUX pane (ctrl+b, then press 2)
        * when reporting a bug add logs from /tmp as separate text/plain attachments
 
-      X or window manager startup failed, falling back to text mode.
+      Wayland did not start in the expected time, falling back to text mode.
+       There are multiple ways to avoid this issue:
+       * Do not load the stage2 image over a slow network link.
+       * Wait longer for Wayland startup with the inst.xtimeout=<SECONDS> boot option.The default is 60 seconds.
+       * Load the stage2 image into memory with the rd.live.ram boot option to decrease access time.
+       * Enforce text mode when installing from remote media with the inst.text boot option.
       ================================================================================
       ================================================================================
-      X was unable to start on your machine. Would you like to start VNC to connect to
-      this computer from another computer and perform a graphical installation or
-      continue with a text mode installation?
+      Wayland was unable to start on your machine. Would you like to start an RDP
+      session to connect to this computer from another computer and perform a
+      graphical installation or continue with a text mode installation?
 
-      1) Start VNC
+      1) Use graphical mode via Remote Desktop Protocol
       2) Use text mode
 
-      Please make a selection from the above ['c' to continue, 'h' to help, 'q' to
-      quit, 'r' to refresh]: 2
+      Please make a selection from the above ['c' to continue, 'q' to quit, 'r' to
+      refresh]: 2
+
+.. note::
+   The startup warning shown above may vary depending on the graphical
+   interface used on the system. Messages may be related to X11, Wayland,
+   or graphical environment startup. The first option presented may also
+   vary depending on the graphical interface. The exact graphical message is
+   not important for this step; simply select text mode.
+
+   For more information about Wayland, visit the
+   :link_subs:`common:wayland-website`.
 
 3. When reaching the installation menu, you will see several items marked as ``!``
    which shows that the item needs to be configured before proceeding.
@@ -2936,10 +2956,12 @@ Here are some tips for installing Rocky Linux:
       3) [!] Installation source               4) [!] Software selection
              (Setting up installation                 (Processing...)
              source...)
-      5) [!] Installation Destination          6) [x] Network configuration
-             (Processing...)                          (Connected: eth0)
-      7) [!] Root password                     8) [!] User creation
-             (Root account is disabled)               (No user will be created)
+      5) [!] Installation Destination          6) [x] Kdump
+             (Processing...)                          (Kdump is enabled)
+      7) [x] Network configuration             8) [!] Root password
+             (Connected: eth0)                        (Root account is disabled)
+      9) [!] User creation
+             (No user will be created)
 
       Please make a selection from the above ['b' to begin installation, 'h' to help,
       'q' to quit, 'r' to refresh]:
@@ -2966,12 +2988,10 @@ Here are some tips for installing Rocky Linux:
    For ``5) [!] Installation Destination``, enter ``5``, then ``c`` to select
    the default options.
 
-   For ``6) [!] Network configuration``, it will automatically change to ``x``.
-
-   For ``7) [!] Root password``, follow the prompts to enter the password and
+   For ``8) [!] Root password``, follow the prompts to enter the password and
    confirm.
 
-   After entering root password, ``8) [ ] User creation`` becomes optional and
+   After entering root password, ``9) [ ] User creation`` becomes optional and
    can be skipped.
 
    The final configuration will appear as follows:
@@ -2986,12 +3006,14 @@ Here are some tips for installing Rocky Linux:
       1) [x] Language settings                 2) [x] Time settings
              (English (United States))                (America/Chicago timezone)
       3) [x] Installation source               4) [x] Software selection
-             (Local media)                            (Rocky Linux 10.1)
-      5) [x] Installation Destination          6) [x] Network configuration
-             (Automatic partitioning                  (Connected: eth0)
+             (Local media)                            (Minimal Install)
+      5) [x] Installation Destination          6) [x] Kdump
+             (Automatic partitioning                  (Kdump is enabled)
              selected)
-      7) [x] Root password                     8) [ ] User creation
-             (Root password is set)                   (No user will be created)
+      7) [x] Network configuration             8) [x] Root password
+             (Connected: eth0)                        (Root password is set)
+      9) [ ] User creation
+             (No user will be created)
 
       Please make a selection from the above ['b' to begin installation, 'h' to help,
       'q' to quit, 'r' to refresh]:
@@ -3152,15 +3174,15 @@ A similar output to the following is printed out:
   ...
   ...
   ACS BBSR running
-  Test Group (VariableAttributes): FAILED
-  Test Group (VariableUpdates): FAILED
+  Test Group (VariableAttributes): PASSED WITH WARNINGS
+  Test Group (VariableUpdates): PASSED
   ...
   Test Group (virtio_blk virtio1): vda
   Test Group (virtio_blk virtio2): vdb
   Test Group (virtio_blk virtio3): vdc
   Test Group (virtio_blk virtio4): vdd
   Linux tests complete
-  Transitioned to OEFVPTargetState.OFF
+  Transitioned to off
   RESULTS:
   RESULTS - arm_systemready_devicetree_acs.SystemReadyACSTest.test_acs: PASSED (9258.72s)
   SUMMARY:

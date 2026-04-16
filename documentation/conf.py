@@ -434,6 +434,7 @@ link_subs = {
         'yocto-src-download': ('Set Up Yocto Source Download and Proxy', f'https://docs.yoctoproject.org/{yocto_version}/singleindex.html#how-does-openembedded-fetch-source-code-will-it-work-through-a-firewall-or-proxy-server'),
         'dsu-120AE-trm': ('DSU-120AE Technical Reference Manual', f'https://developer.arm.com/Processors/DSU-120AE'),
         'psa-cert-fwu-api':('PSA Certified Firmware Update API 1.0', f'https://arm-software.github.io/psa-api/fwu/1.0/'),
+        'wayland-website':('Wayland website', f'https://wayland.freedesktop.org/'),
     },
     'rd-aspen': {
         'tf-a-doc': ('Trusted Firmware-A (TF-A)', f'https://trustedfirmware-a.readthedocs.io/en/{rd_aspen_trusted_firmware_a_doc_version}'),
