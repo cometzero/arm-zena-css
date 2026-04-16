@@ -158,6 +158,10 @@ the Platform Fault Detection Interface.
 The PFDI ACS test suite is executed as part of the validation flow to
 verify compliance with the PFDI specification.
 
+Refer :pfdi-repo:`README.md`, :pfdi-repo:`libpfdi/README.md` and
+:pfdi-repo:`pfdi-demo/README.md` for further details on the PFDI project,
+the PFDI library, and the application.
+
 .. _si_aspen_design_platform_fault_detection_interface:
 
 Safety Island Cluster 1 PFDI Implementation

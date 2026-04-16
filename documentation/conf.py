@@ -326,7 +326,7 @@ meta_arm_url_repo_pattern = 'https://git.yoctoproject.org/meta-arm/tree/{path}?h
 meta_poky_url_repo_pattern = 'https://git.yoctoproject.org/poky/tree/{path}?h={ref}'  # noqa
 
 pfdi_url_repo_pattern = 'https://gitlab.arm.com/automotive-and-industrial/pfdi-platform-fault-detection-interface-reference-implementation/-/tree/{ref}/{path}'  # noqa
-pfdi_version = "v1.0"
+pfdi_version = "v1.2"
 
 extlinks = {
             'meta-arm-repo': (meta_arm_url_repo_pattern.format(path='%s', ref=yocto_version), '%s'),  # noqa
