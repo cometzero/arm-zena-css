@@ -11,24 +11,42 @@ Solution design
 .. toctree::
    :titlesonly:
    :maxdepth: 1
-   :caption: Contents
+   :caption: Platform architecture
 
+   components
+   integration
    boot_process
+
+.. toctree::
+   :titlesonly:
+   :maxdepth: 1
+   :caption: Security and firmware services
+
    secure_services
    secure_firmware_update
+   rse_image_encryption
    cryptographic_extension
-   power_and_performance_control
+
+.. toctree::
+   :titlesonly:
+   :maxdepth: 1
+   :caption: Safety and monitoring
+
    platform_fault_detection_interface
    ssu
    fmu
-   hipc
    sbistc
    tfp
    ras
    smcf
    safety_boot
-   components
-   integration
-   rse_image_encryption
+
+.. toctree::
+   :titlesonly:
+   :maxdepth: 1
+   :caption: Runtime and compliance
+
+   power_and_performance_control
+   hipc
    systemready_devicetree
    validation

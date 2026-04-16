@@ -340,6 +340,9 @@ To shut down the FVP and terminate the emulation, select the terminal titled
 
 .. _rd-aspen_user_guide_reproduce_use_cases:
 
+Safety and platform demos
+=========================
+
 Arm Automotive Solutions demo build
 -----------------------------------
 
@@ -454,7 +457,7 @@ See :ref:`rd-aspen_validation` for more details on BSP automated validation.
 .. _rd_aspen_user_guide_reproduce_psa_apis_tests_in_pc:
 
 PSA APIs Tests in Primary Compute
-=================================
+---------------------------------
 
 The demo can only be run on the Baremetal Architecture.
 
@@ -462,10 +465,10 @@ See :ref:`rd-aspen_design_primary_compute_secure_services` for more information 
 this application.
 
 Baremetal architecture
-----------------------
+^^^^^^^^^^^^^^^^^^^^^^
 
 Build
-^^^^^
+~~~~~
 
 .. note::
   If the Arm Automotive Solutions Demo for the Baremetal Architecture is the most
@@ -475,7 +478,7 @@ Build
 To configure and build a Baremetal Architecture image see :ref:`rd_aspen_kas_build`.
 
 Run the FVP
-^^^^^^^^^^^
+~~~~~~~~~~~
 
 .. note::
   If the FVP has already been launched with the specified build configuration and
@@ -502,7 +505,7 @@ to ensure that all the expected services have been initialized:
 Wait for it to return. The expected terminal output is ``running``.
 
 Run the demo
-^^^^^^^^^^^^
+~~~~~~~~~~~~
 
 The demo consists of simple tests run from the Linux terminal.
 
@@ -613,7 +616,7 @@ See :ref:`rd_aspen_automated_validation` for more details on how to trigger the
 automated :ref:`validation <rd_aspen_psa_crypt_api_tests_validation>`.
 
 Integration Test Using Debugger CLI
-===================================
+-----------------------------------
 
 SCP-firmware provides a built-in debugger CLI that can be used to run
 integration tests on the Safety Island firmware. This is especially useful
@@ -621,7 +624,7 @@ for validating fault-handling logic and verifying module-specific behavior
 in isolation.
 
 Debugger CLI Access
--------------------
+^^^^^^^^^^^^^^^^^^^
 
 To enter the SCP-Firmware debugger CLI while the system is running on the Safety Island:
 
@@ -640,7 +643,7 @@ triggered using test commands defined in SCP-firmware.
     in order to reset the SSU state.
 
 Running SSU Integration Test
-============================
+----------------------------
 
 To trigger the SSU integration test:
 
@@ -687,7 +690,7 @@ See :ref:`rd_aspen_automated_validation` for more details on how to trigger the
 automated :ref:`validation <rd_aspen_ssu_fmu_tests_validation>`.
 
 Running FMU Integration Test
-============================
+----------------------------
 
 To trigger the FMU integration test:
 
@@ -893,7 +896,7 @@ See :ref:`rd_aspen_automated_validation` for more details on how to trigger the
 automated :ref:`validation <rd_aspen_ssu_fmu_tests_validation>`.
 
 Running SBISTC Integration Test
-===============================
+-------------------------------
 
 To trigger the SBISTC integration test:
 
@@ -965,7 +968,7 @@ See :ref:`rd_aspen_automated_validation` for more details on how to trigger the
 automated :ref:`validation <rd_aspen_sbistc_integration_test_validation>`.
 
 Platform Fault Detection Interface (PFDI) in Primary Compute
-============================================================
+------------------------------------------------------------
 
 The Software Reference Stack currently supports the
 :link_subs:`rd-aspen:pfdi-spec`, which is used to detect hardware
@@ -1214,7 +1217,7 @@ See :ref:`rd_aspen_automated_validation` for more details on how to trigger the
 automated :ref:`validation <rd_aspen_pfdi_tests_validation>`.
 
 Platform Fault Detection Interface (PFDI) in Safety Island Cluster 1
-====================================================================
+--------------------------------------------------------------------
 
 The Software Reference Stack currently supports the Platform Fault Detection
 Interface on Safety Island Cluster 1. The interface detects hardware faults by
@@ -1604,14 +1607,14 @@ See :ref:`rd_aspen_pfdi_safety_island_cl1_test_validation`
 for more details on how to trigger the automated validation.
 
 RAS error processing demo
-=========================
+-------------------------
 
 The demo demonstrates how to simulate various RAS errors on Cortex-A720AE CPU
 cores and how to observe the error handling process via Linux kernel log and
 :ref:`rd-aspen_ras_rasdaemon` journal.
 
 Build
------
+^^^^^
 
 Run the configuration menu:
 
@@ -1624,7 +1627,7 @@ Run the configuration menu:
 3. Select ``Build``.
 
 Start the FVP
--------------
+^^^^^^^^^^^^^
 
 After the build is finished, run the following command to start the FVP and run
 the software reference stack:
@@ -1636,7 +1639,7 @@ the software reference stack:
 Log into the Linux shell with the username ``root`` without password.
 
 Test corrected error processing
--------------------------------
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 1. Inject a corrected error.
 
@@ -1700,7 +1703,7 @@ Test corrected error processing
       Jan 26 19:47:12 fvp-rd-aspen rasdaemon[301]:            <...>-92    [000] .....     0.000002 arm_event 2026-01-26 19:44:07 +0000 affinity: 3 MPIDR: 0x81000300 MIDR: 0x410fd890 running_state: 1 psci_state: 0
 
 Test deferred error processing
-------------------------------
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 1. Inject a deferred error.
 
@@ -1764,7 +1767,7 @@ Test deferred error processing
       Jan 26 19:47:12 fvp-rd-aspen rasdaemon[301]:            <...>-92    [000] .....     0.000003 arm_event 2026-01-26 19:44:18 +0000 affinity: 0 MPIDR: 0x81000000 MIDR: 0x410fd890 running_state: 1 psci_state: 0
 
 Test uncorrected error processing
----------------------------------
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 1. Inject an uncorrected error.
 
@@ -1794,7 +1797,7 @@ Test uncorrected error processing
    SSU Critical Error alarm has been raised.
 
 Terminate the FVP
------------------
+^^^^^^^^^^^^^^^^^
 
 To shut down the FVP and terminate the emulation, select the terminal titled
 ``python3`` where the ``runfvp`` was launched by pressing ``Ctrl-b w`` and press
@@ -1807,7 +1810,7 @@ the validation.
 .. _rd-aspen_user_guide_reproduce_crypto_extension_demo:
 
 Arm Cryptographic Extension demo
-================================
+--------------------------------
 
 The demo demonstrates how the Arm Cryptographic Extension can be utilized in an
 HTTPS connection.
@@ -1822,7 +1825,7 @@ The demo contains two test scenarios:
   * Another where the Arm Cryptographic Extension is not used.
 
 Build
------
+^^^^^
 
 Run the configuration menu:
 
@@ -1835,7 +1838,7 @@ Run the configuration menu:
 3. Select ``Build``.
 
 Start the FVP
--------------
+^^^^^^^^^^^^^
 
 After the build is finished, run the following command to start the FVP and run
 the software reference stack:
@@ -1847,7 +1850,7 @@ the software reference stack:
 Log into the Linux shell with the username ``root`` without password.
 
 Run the demo
-------------
+^^^^^^^^^^^^
 
 1. HTTPS server setup
 
@@ -1947,7 +1950,7 @@ See :ref:`rd_aspen_automated_validation` for more details on how to trigger the
 automated :ref:`validation <rd_aspen_crypto_extension_demo_test_validation>`.
 
 Mission-based power profile demo
-================================
+--------------------------------
 
 Mission-based power profile script (:sw-ref-stack-repo:`yocto/meta-arm-auto-solutions/recipes-demos/mbpp/files/mbpp.sh`)
 is used to demonstrate system power and performance settings with different driving modes.
@@ -1985,7 +1988,7 @@ modes.
      - ON
 
 Build
------
+^^^^^
 
 Run the following command to open the configuration menu:
 
@@ -2009,7 +2012,7 @@ Run the following command to open the configuration menu:
 6. Select ``Build`` and press enter.
 
 Start the FVP
--------------
+^^^^^^^^^^^^^
 
 After the build is finished, run the following command to start the FVP and run
 the software reference stack:
@@ -2021,7 +2024,7 @@ the software reference stack:
 Log into the Linux shell with the username ``root`` without password.
 
 Run the demo
-------------
+^^^^^^^^^^^^
 
 1. Go to ``/root`` directory.
 
@@ -2094,7 +2097,7 @@ automated :ref:`validation <rd_aspen_mbpp_test_validation>`.
 .. _rd-aspen_pc_domain_reset_reproduce:
 
 Primary Compute domain reset
-============================
+----------------------------
 Primary Compute domain reset can be used to reset the Primary Compute domain
 without resetting the entire system.
 
@@ -2209,16 +2212,19 @@ After a successful reset, the Linux console becomes available
 again and presents the standard login prompt.
 Users can log in normally once the login prompt appears.
 
+Virtualization and compliance
+=============================
+
 .. _rd-aspen_user_guide_reproduce_virtualization_demo:
 
 Virtualization Demo
-===================
+-------------------
 
 Build and Run
--------------
+^^^^^^^^^^^^^
 
 Build
-^^^^^
+~~~~~
 
 .. note::
   If the Arm Automotive Solutions Demo for the Virtualization
@@ -2238,7 +2244,7 @@ To build a Virtualization Architecture image:
 3. Select ``Build``.
 
 Run the FVP
-^^^^^^^^^^^
+~~~~~~~~~~~
 
 .. note::
   If the FVP has already been launched with the specified build configuration and
@@ -2281,7 +2287,7 @@ automated :ref:`validation <rd_aspen_virtualization_xen_test_validation>`.
 .. _user_guide_reproduce_arm_systemready_devicetree_linux:
 
 Linux distribution installation (Debian, openSUSE and Rocky Linux)
-==================================================================
+------------------------------------------------------------------
 
 An Arm SystemReady Devicetree firmware must boot at least three unmodified
 generic UEFI distribution images from an ISO image.
@@ -2326,17 +2332,17 @@ This Software Stack currently supports three Linux distributions:
 .. _user_guide_reproduce_arm_systemready_devicetree_debian:
 
 Debian
-------
+^^^^^^
 
 Distro unattended installation
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 In this test we have modified the installation ISO image to add the preconfiguration file
 ``preseed.cfg`` inside it. This required editing the ``grub.cfg`` file inside the ISO
 image to select starting the unattended installation from the preconfiguration file.
 
 Distro installation
-~~~~~~~~~~~~~~~~~~~
+"""""""""""""""""""
 
 The firmware flash images need to be recreated with the following command:
 
@@ -2425,12 +2431,12 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
   Subsequently running the FVP will boot into Debian.
 
 Distro manual installation
-^^^^^^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 To install Debian, see the :link_subs:`common:deb-inst-guide`.
 
 Distro installation media preparation
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+"""""""""""""""""""""""""""""""""""""
 
 The firmware flash images need to be recreated with the following command:
 
@@ -2459,7 +2465,7 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
 |
 
 Distro installation
-~~~~~~~~~~~~~~~~~~~
+"""""""""""""""""""
 
 Run the following command to start the installation:
 
@@ -2517,17 +2523,17 @@ For more information, refer to :link_subs:common:deb-inst-guide.
   Subsequently running the FVP will boot into Debian.
 
 openSUSE
---------
+^^^^^^^^
 
 Distro unattended installation
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 In this test we have modified the installation ISO image to add the profile 
 configuration file inside it. This required adding the ``profile.json`` file 
 inside the ISO image to locate the profile configuration file during installation.
 
 Distro installation
-~~~~~~~~~~~~~~~~~~~
+"""""""""""""""""""
 
 The firmware flash images need to be recreated with the following command:
 
@@ -2611,12 +2617,12 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
   Subsequently running the FVP will boot into openSUSE.
 
 Distro manual installation
-^^^^^^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 To install openSUSE, see the :link_subs:`common:opensuse-inst-guide`.
 
 Distro installation media preparation
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+"""""""""""""""""""""""""""""""""""""
 
 The firmware flash images need to be recreated with the following command:
 
@@ -2748,17 +2754,17 @@ Select ``Install Leap 16.0 (aarch64)`` to start the installation process.
   Subsequently running the FVP will boot into openSUSE.
 
 Rocky Linux
------------
+^^^^^^^^^^^
 
 Distro unattended installation
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 In this test we have modified the installation ISO image to add the kickstart
 configuration file ``ks.cfg`` inside it. This required editing the ``grub.cfg`` file inside
 the ISO image to locate the kickstart configuration file.
 
 Distro installation
-~~~~~~~~~~~~~~~~~~~
+"""""""""""""""""""
 
 The firmware flash images need to be recreated with the following command:
 
@@ -2835,12 +2841,12 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
   Subsequently running the FVP will boot into Rocky Linux.
 
 Distro manual installation
-^^^^^^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 To install Rocky Linux, see the :link_subs:`common:roc-inst-guide`.
 
 Distro installation media preparation
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+"""""""""""""""""""""""""""""""""""""
 
 The firmware flash images need to be recreated with the following command:
 
@@ -2871,7 +2877,7 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
 |
 
 Distro installation
-~~~~~~~~~~~~~~~~~~~
+"""""""""""""""""""
 
 Run the following command to start the installation:
 
@@ -3044,10 +3050,10 @@ Here are some tips for installing Rocky Linux:
 .. _rd-aspen_user_guide_reproduce_arm_systemready_devicetree_validation:
 
 Arm SystemReady Devicetree validation
-=====================================
+-------------------------------------
 
 Arm SystemReady Devicetree firmware build
------------------------------------------
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The Arm SystemReady Devicetree Firmware Build option just builds the
 Arm SystemReady Devicetree firmware.
@@ -3063,7 +3069,7 @@ See :ref:`rd-aspen_design_systemready_devicetree` for more details.
 |
 
 Build
-^^^^^
+~~~~~
 
 To run the configuration menu:
 
@@ -3089,7 +3095,7 @@ The firmware images listed below can be found in the directory
 .. _rd-aspen_user_guide_reproduce_sr_devicetree_acs:
 
 Arm SystemReady Devicetree Architecture Compliance Suite (ACS) tests
---------------------------------------------------------------------
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The ACS for the Arm SystemReady Devicetree compliance is delivered through a
 live OS image, which enables the basic automation to run the tests.
@@ -3109,7 +3115,7 @@ automatically after the system boots. See
    :ref:`rd-aspen_systemready_devicetree_acs_tests` for more information.
 
 Build and automated validation
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 To run the configuration menu:
 
@@ -3209,8 +3215,11 @@ ACS tests are set up and how they work in the Reference Software Stack.
 
 .. _rd_aspen_automated_validation:
 
+Maintenance and platform-specific flows
+=======================================
+
 Automated validation
-====================
+--------------------
 
 .. note::
   When automated validation runs with RD-Aspen CFG1, all Safety Island Cluster 1
@@ -3222,7 +3231,7 @@ Automated validation
   executed in RD-Aspen CFG1 config.
 
 Baremetal Architecture
-----------------------
+^^^^^^^^^^^^^^^^^^^^^^
 
 .. code-block:: console
 
@@ -3373,7 +3382,7 @@ To start Automated Validation
 .. _rd_aspen_virtualization_automated_validation:
 
 Virtualization Architecture
----------------------------
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Run the following to open the configuration menu:
 
@@ -3480,14 +3489,14 @@ To start Automated Validation
 For an overview of the BSP OEQA tests, see :ref:`rd-aspen_validation`.
 
 Secure Firmware Update
-======================
+----------------------
 
 Secure Firmware Update (Secure FWU) is a mechanism implemented in the Reference
 Software Stack to provide a means for securely updating firmware images. In
 RD-Aspen Secure FWU is demonstrated via the capsule-on-disk case.
 
 Build
------
+^^^^^
 
 The capsule for testing will be generated together with the image for the
 software stack when building. The capsule-on-disk update is supported for both
@@ -3517,7 +3526,7 @@ To build a Virtualization Architecture image:
 3. Select ``Build``.
 
 Start the FVP
--------------
+^^^^^^^^^^^^^
 
 After the build is finished, run the following command to start the FVP and run
 the software reference stack:
@@ -3537,7 +3546,7 @@ initialized.
 Wait for it to return. The expected terminal output is ``running``.
 
 Run the demo
-------------
+^^^^^^^^^^^^
 
 1. To start the Secure FWU, run the following commands to create
    the ``EFI/UpdateCapsule`` directory and copy the capsule into it.
@@ -3650,7 +3659,7 @@ Run the demo
 .. _rd_aspen_user_guide_reproduce_rtl:
 
 Support for Arm Zena CSS Cfg0 RTL
-=================================
+---------------------------------
 
 The Software Reference Stack enables builds for the Arm Zena CSS Cfg0 RTL.
 
@@ -3667,7 +3676,7 @@ RTL variants supported are 'Emulation' and 'FPGA'.
    Please contact Arm for more information regarding RTL platforms.
 
 Build
------
+^^^^^
 
 Run the configuration menu:
 
@@ -3691,15 +3700,18 @@ Run the configuration menu:
 
    Arm Auto Solutions Build Configuration Menu - RTL Emulation Build
 
+Connectivity demo
+=================
+
 Heterogeneous Inter-Processor Communication (HIPC) Demo
-=======================================================
+-------------------------------------------------------
 
 The HIPC demo validates the networking implementation between the Primary
 Compute and Safety Island Cluster 1 (SI CL1), following the design described in
 :ref:`design_hipc`.
 
 Build
------
+^^^^^
 
 To run the configuration menu:
 
@@ -3716,7 +3728,7 @@ To build a Baremetal Architecture image:
 4. Select ``Build``.
 
 Start the FVP
--------------
+^^^^^^^^^^^^^
 
 After the build is finished, run the following command to start the FVP and run
 the software reference stack:
@@ -3728,10 +3740,10 @@ the software reference stack:
 Log into the Linux shell with the username ``root`` without password.
 
 Test HIPC
----------
+^^^^^^^^^
 
 Verify HIPC connectivity
-^^^^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~~~~
 
 Verify basic network connectivity between the Primary Compute and Safety Island
 CL1 over HIPC.
@@ -3771,13 +3783,13 @@ CL1 over HIPC.
      28 bytes from 192.168.1.2 to 192.168.1.1: icmp_seq=1 ttl=64 time=0.11 ms
 
 Verify UDP communication
-^^^^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~~~~
 
 Verify UDP data transfer over HIPC between the Primary Compute and Safety
 Island CL1.
 
 Zephyr as UDP server
-~~~~~~~~~~~~~~~~~~~~
+""""""""""""""""""""
 
 1. Run the following command on Safety Island CL1 (Zephyr) to start the UDP
    server:
@@ -3835,7 +3847,7 @@ Zephyr as UDP server
      UDP server stopped
 
 Linux as UDP server
-~~~~~~~~~~~~~~~~~~~
+"""""""""""""""""""
 
 1. Run the following command on Primary Compute (Linux) to start the UDP server:
 
@@ -3890,13 +3902,13 @@ Linux as UDP server
      Rate:                   128 Kbps        (99 Kbps)
 
 Verify TCP communication
-^^^^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~~~~
 
 Verify TCP data transfer between Primary Compute and Safety Island CL1 over
 HIPC.
 
 Zephyr as TCP server
-~~~~~~~~~~~~~~~~~~~~
+""""""""""""""""""""
 
 1. Run the following command on Safety Island CL1 (Zephyr) to start the TCP
    server:
@@ -3953,7 +3965,7 @@ Zephyr as TCP server
      TCP server stopped
 
 Linux as TCP server
-~~~~~~~~~~~~~~~~~~~
+"""""""""""""""""""
 
 1. Run the following command on Primary Compute (Linux) to start the TCP
    server:
@@ -4002,9 +4014,13 @@ Linux as TCP server
      Num errors:     0 (retry or fail)
      Rate:           348.06 Mbps
 
-  .. note::
+3. Stop the TCP server on Primary Compute (Linux).
 
-     The TCP test can take a few minutes to complete.
+  Press ``Ctrl+C`` in the terminal running ``iperf``.
+
+.. note::
+
+   The TCP test can take a few minutes to complete.
 
 See :ref:`rd_aspen_hipc_baremetal_test_validation`
 for more details on how to trigger the automated validation.
