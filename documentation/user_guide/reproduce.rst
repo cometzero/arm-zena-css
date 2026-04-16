@@ -1793,10 +1793,22 @@ Test corrected error processing
 
    .. code-block:: text
 
-      Jan 26 19:47:12 fvp-rd-aspen rasdaemon[301]: rasdaemon: arm_event store: 0xaaaabb41aae8
-      Jan 26 19:47:12 fvp-rd-aspen rasdaemon[301]: rasdaemon: register inserted at db
-      Jan 26 19:47:12 fvp-rd-aspen rasdaemon[301]: Calling ras_mc_event_opendb()
-      Jan 26 19:47:12 fvp-rd-aspen rasdaemon[301]:            <...>-92    [000] .....     0.000002 arm_event 2026-01-26 19:44:07 +0000 affinity: 3 MPIDR: 0x81000300 MIDR: 0x410fd890 running_state: 1 psci_state: 0
+      Apr 16 16:20:49 fvp-rd-aspen rasdaemon[462]: rasdaemon: arm_event store: 0xaaaae60ea5d
+      Apr 16 16:20:49 fvp-rd-aspen rasdaemon[462]: rasdaemon: register inserted at db
+      Apr 16 16:20:49 fvp-rd-aspen rasdaemon[462]: Calling ras_mc_event_opendb()
+      Apr 16 16:20:49 fvp-rd-aspen rasdaemon[462]:            <...>-210   [000] .....     0.000003 arm_event 2026-04-16 16:12:23 +0000 affinity: 1 MPIDR: 0x81010300 MIDR: 0x410fd890 running_state: 1 psci_state: 0 ARM Processor Err Info data len: 32
+      Apr 16 16:20:49 fvp-rd-aspen rasdaemon[462]:   00000000: 00072000 00000002 0440007f 00000000
+      Apr 16 16:20:49 fvp-rd-aspen rasdaemon[462]:   00000010: 00000000 00000000 00000000 00000000
+      Apr 16 16:20:49 fvp-rd-aspen rasdaemon[462]:   00000020:
+      Apr 16 16:20:49 fvp-rd-aspen rasdaemon[462]: ARM processor error info:
+      Apr 16 16:20:49 fvp-rd-aspen rasdaemon[462]:  error_types: cache  error_count:1 error_flags: error_info: 0x000000000440007f transaction type:Instruction cache error, operation type:Generic error (type cannot be determined) cache level: 1 processor context not corrupted the error has been corrected PC is imprecise
+      Apr 16 16:20:49 fvp-rd-aspen rasdaemon[462]:  ARM Processor Err Context Info data len: 416
+      Apr 16 16:20:49 fvp-rd-aspen rasdaemon[462]:   00000000: 00040000 00000100 00000000 00000000
+      Apr 16 16:20:49 fvp-rd-aspen rasdaemon[462]:   00000010: 8941a180 ffff01ff 80c95698 ffff01ff
+      Apr 16 16:20:49 fvp-rd-aspen rasdaemon[462]:   00000020: 811d2000 ffff8000 88c28000 ffff01ff
+      ......
+      Apr 16 16:20:49 fvp-rd-aspen rasdaemon[462]:   000001a0:  Vendor Specific Err Info data len: 0
+      Apr 16 16:20:49 fvp-rd-aspen rasdaemon[462]:   00000000:
 
 Test deferred error processing
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1858,9 +1870,21 @@ Test deferred error processing
 
    .. code-block:: text
 
-      Jan 26 19:47:12 fvp-rd-aspen rasdaemon[301]: rasdaemon: arm_event store: 0xaaaabb41aae8
-      Jan 26 19:47:12 fvp-rd-aspen rasdaemon[301]: rasdaemon: register inserted at db
-      Jan 26 19:47:12 fvp-rd-aspen rasdaemon[301]:            <...>-92    [000] .....     0.000003 arm_event 2026-01-26 19:44:18 +0000 affinity: 0 MPIDR: 0x81000000 MIDR: 0x410fd890 running_state: 1 psci_state: 0
+      Apr 16 16:29:34 fvp-rd-aspen rasdaemon[462]: rasdaemon: arm_event store: 0xaaaae60ea5d8
+      Apr 16 16:29:34 fvp-rd-aspen rasdaemon[462]: rasdaemon: register inserted at db
+      Apr 16 16:29:34 fvp-rd-aspen rasdaemon[462]:            <...>-210   [000] .....     0.000023 arm_event 2026-04-16 16:15:43 +0000 affinity: 1 MPIDR: 0x81010300 MIDR: 0x410fd890 running_state: 1 psci_state: 0 ARM Processor Err Info data len: 32
+      Apr 16 16:29:34 fvp-rd-aspen rasdaemon[462]:   00000000: 00072000 00000002 0002007f 00000000
+      Apr 16 16:29:34 fvp-rd-aspen rasdaemon[462]:   00000010: 00000000 00000000 00000000 00000000
+      Apr 16 16:29:34 fvp-rd-aspen rasdaemon[462]:   00000020:
+      Apr 16 16:29:34 fvp-rd-aspen rasdaemon[462]: ARM processor error info:
+      Apr 16 16:29:34 fvp-rd-aspen rasdaemon[462]:  error_types: cache  error_count:1 error_flags: error_info: 0x000000000002007f transaction type:Generic cache error, operation type:Generic error (type cannot be determined) cache level: 0 processor context not corrupted the error has not been corrected PC is imprecise
+      Apr 16 16:29:34 fvp-rd-aspen rasdaemon[462]:  ARM Processor Err Context Info data len: 416
+      Apr 16 16:29:34 fvp-rd-aspen rasdaemon[462]:   00000000: 00040000 00000100 84000062 00000000
+      Apr 16 16:29:34 fvp-rd-aspen rasdaemon[462]:   00000010: 80050000 00000000 00000000 00000000
+      Apr 16 16:29:34 fvp-rd-aspen rasdaemon[462]:   00000020: 00000000 00000000 00000000 00000000
+      ......
+      Apr 16 16:29:34 fvp-rd-aspen rasdaemon[462]:   000001a0:  Vendor Specific Err Info data len: 0
+      Apr 16 16:29:34 fvp-rd-aspen rasdaemon[462]:   00000000:
 
 Test uncorrected error processing
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
