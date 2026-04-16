@@ -213,8 +213,11 @@ ewaol_version = "ewaol-2.0.0"
 linux_version = "6.6"
 linux_version_patch = "35"
 mbedtls_version = "1ec69067fa1351427f904362c1221b31538c8b57"
+meta_bluechi_revision = "f5f1f43f93939198d64124d85e61370df4fb2c77"
+meta_cassini_revision = "4dad481980fb8a700cce8402bece7cf1bebbdee3"
 meta_clang_revision = "c709a5196f1e8654425b43b478064395386c36d4"
 meta_ewaol_revision = "5fdd250897b123407c2d6e41311531111bcf2169"
+meta_mender_revision = "cbe7fa19997a5fb462a925552b92a1e19408ed63"
 meta_oe_revision = "5d54a52fbeb69dba7b8ae11db98af4813951fa61"
 meta_secure_core_revision = "59d7e90542947c342098863b9998693ac79352b0"
 meta_security_revision = "e2c44c8b5d02591ec0be3266d6667e16725bcb92"
@@ -271,12 +274,21 @@ rst_prolog = f"""
 .. |U-Boot version| replace:: {uboot_version}
 .. |Xen version| replace:: {xen_version}
 .. |Zephyr version| replace:: {zephyr_version}
+.. |meta-bluechi branch| replace:: {yocto_version}
+.. |meta-bluechi repository| replace:: https://github.com/eclipse-bluechi/bluechi-on-yocto
+.. |meta-bluechi revision| replace:: {meta_bluechi_revision}
+.. |meta-cassini branch| replace:: {yocto_version}
+.. |meta-cassini repository| replace:: https://gitlab.arm.com/cassini/meta-cassini
+.. |meta-cassini revision| replace:: {meta_cassini_revision}
 .. |meta-clang branch| replace:: {yocto_version}
 .. |meta-clang repository| replace:: https://github.com/kraj/meta-clang
 .. |meta-clang revision| replace:: {meta_clang_revision}
 .. |meta-ewaol branch| replace:: {yocto_version}
 .. |meta-ewaol repository| replace:: https://gitlab.com/soafee/ewaol/meta-ewaol
 .. |meta-ewaol revision| replace:: {meta_ewaol_revision}
+.. |meta-mender branch| replace:: {yocto_version}
+.. |meta-mender repository| replace:: https://gitlab.com/Linaro/cassini/meta-mender
+.. |meta-mender revision| replace:: {meta_mender_revision}
 .. |meta-secure-core branch| replace:: {yocto_version}
 .. |meta-secure-core repository| replace:: https://github.com/Wind-River/meta-secure-core
 .. |meta-secure-core revision| replace:: {meta_secure_core_revision}
