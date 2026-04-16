@@ -1,0 +1,81 @@
+From 880714c1c3f16cddf3fa19ab5d9bb9aace47bc85 Mon Sep 17 00:00:00 2001
+From: Ahmed Tiba <ahmed.tiba@arm.com>
+Date: Thu, 16 Apr 2026 12:57:15 +0100
+Subject: [PATCH] feat(arm): automotive_rd: fix ARM CPU CPER
+
+Fix ARM processor CPER generation to use the correct bit-encoded
+error_type values and add the missing padding between context
+records, so Linux decodes cache errors and the EL1 context correctly.
+
+Upstream-Status: Pending
+
+Signed-off-by: Ahmed Tiba <ahmed.tiba@arm.com>
+---
+ .../board/automotive_rd/platform/common/cper.c    | 15 +++++++--------
+ .../automotive_rd/platform/common/include/cper.h  |  5 +++--
+ 2 files changed, 10 insertions(+), 10 deletions(-)
+
+diff --git a/plat/arm/board/automotive_rd/platform/common/cper.c b/plat/arm/board/automotive_rd/platform/common/cper.c
+index 5b875d1ceb..361ed611a0 100644
+--- a/plat/arm/board/automotive_rd/platform/common/cper.c
++++ b/plat/arm/board/automotive_rd/platform/common/cper.c
+@@ -237,7 +237,7 @@ fill_ns_context_blocks(struct EFI_ARM_PROCESSOR_ERROR_RECORD_DATA *sec)
+  *   - 1 ARM CPU section payload containing:
+  *       * Section header (EFI_ARM_PROCESSOR_ERROR_SECTION_HEADER),
+  *       * One error info (EFI_ARM_PROCESSOR_ERROR_INFORMATION),
+- *       * One context info (EFI_ARM_PROCESSOR_ERROR_CONTEXT_INFORMATION), containing:
++ *       * One context info (EFI_ARM_PROCESSOR_CONTEXT_INFORMATION), containing:
+  *           Type-4 (GPRs) and Type-5 (EL1) registers.
+  */
+ 
+@@ -254,18 +254,17 @@ size_t cper_write_cpu_record(void *buf, size_t buf_size)
+ 
+ 	uint32_t context_header_size =
+ 		sizeof(struct EFI_ARM_PROCESSOR_ERROR_CONTEXT_INFO_HEADER);
+-	uint32_t context0_size = context_header_size +
+-				 sizeof(struct EFI_ARM_AARCH64_CONTEXT_GPR);
++	uint32_t context0_size =
++		(uint32_t)sizeof(struct EFI_ARM_PROCESSOR_CONTEXT_INFORMATION);
+ 	uint32_t context1_size =
+ 		context_header_size +
+-		sizeof(struct EFI_ARM_AARCH64_EL1_CONTEXT_SYSTEM_REGISTERS);
++		(uint32_t)sizeof(struct EFI_ARM_AARCH64_EL1_CONTEXT_SYSTEM_REGISTERS);
+ 	uint32_t contexts_total_size = context0_size + context1_size;
+ 
+ 	uint32_t section_size =
+-		(uint32_t)sizeof(
+-			struct EFI_ARM_PROCESSOR_ERROR_SECTION_HEADER) +
+-		(uint32_t)sizeof(struct EFI_ARM_PROCESSOR_ERROR_INFORMATION) *
+-			CPU_ERR_INFO_NUM + contexts_total_size;
++		(uint32_t)sizeof(struct EFI_ARM_PROCESSOR_ERROR_SECTION_HEADER) +
++		((uint32_t)sizeof(struct EFI_ARM_PROCESSOR_ERROR_INFORMATION) *
++		 CPU_ERR_INFO_NUM) + contexts_total_size;
+ 
+ 	/* Total size: ESB + DataEntry + CPU payload */
+ 	size_t size = sizeof(struct ACPI_GENERIC_ERROR_STATUS_BLOCK_HEADER) +
+diff --git a/plat/arm/board/automotive_rd/platform/common/include/cper.h b/plat/arm/board/automotive_rd/platform/common/include/cper.h
+index 1c9846d01e..e118ef8836 100644
+--- a/plat/arm/board/automotive_rd/platform/common/include/cper.h
++++ b/plat/arm/board/automotive_rd/platform/common/include/cper.h
+@@ -43,8 +43,8 @@
+ #define EFI_ARM_PROC_ERROR_INFO_PHYS_ADDR_VALID		(1U << 4)
+ 
+ /* Processor error types */
+-#define ARM_ERROR_TYPE_CACHE				U(0)
+-#define ARM_ERROR_TYPE_TLB				U(1)
++#define ARM_ERROR_TYPE_CACHE				U(2)
++#define ARM_ERROR_TYPE_TLB				U(4)
+ 
+ /* Cache error encoding */
+ #define ARM_CACHE_ERR_TX_INSTR				U(0)
+@@ -239,6 +239,7 @@ struct __packed EFI_ARM_PROCESSOR_CONTEXT_INFORMATION {
+ 		struct EFI_ARM_AARCH64_CONTEXT_GPR Type4Gpr;
+ 		struct EFI_ARM_AARCH64_EL1_CONTEXT_SYSTEM_REGISTERS Type5SysRegs;
+ 	} RegisterArray;
++	uint8_t Pad[8];
+ };
+ 
+ struct __packed EFI_ARM_PROCESSOR_ERROR_RECORD_DATA {
+-- 
+2.43.0
+

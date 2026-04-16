@@ -98,6 +98,7 @@ SRC_URI:append = " \
     file://0065-fix-adding-missing-curly-braces.patch \
     file://0066-fix-psci-system-off-ordering.patch \
     file://0067-feat-rdaspen-use-upstream-dts.patch \
+    file://0068-feat-arm-automotive_rd-fix-ARM-CPU-CPER.patch \
 "
 # cSpell:enable
 
