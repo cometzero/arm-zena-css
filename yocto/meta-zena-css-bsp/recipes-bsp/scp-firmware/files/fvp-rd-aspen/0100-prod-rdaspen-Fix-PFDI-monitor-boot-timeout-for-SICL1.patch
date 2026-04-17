@@ -1,0 +1,34 @@
+From e5051453323e13c08ea7292c877d71c875817ec8 Mon Sep 17 00:00:00 2001
+From: Akshay Godase <Akshay.Godase@arm.com>
+Date: Fri, 17 Apr 2026 11:36:44 +0000
+Subject: [PATCH] prod/rdaspen: Fix PFDI monitor boot timeout for SICL1
+
+Fixed boot timeout configured for SI CL1 PFDI Monitor.
+Previous value configured was 2 seconds but first online STL
+is ran after 7 seconds which was raising timeout issue when
+STL library is used instead of stub implementation.
+New boot timeout is configured to 10 seconds.
+
+Upstream-Status: Pending
+
+Signed-off-by: Akshay Godase <Akshay.Godase@arm.com>
+---
+ product/automotive-rd/rdaspen/si0_ramfw/config_pfdi_monitor.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/product/automotive-rd/rdaspen/si0_ramfw/config_pfdi_monitor.c b/product/automotive-rd/rdaspen/si0_ramfw/config_pfdi_monitor.c
+index 7582479f6..314da8761 100644
+--- a/product/automotive-rd/rdaspen/si0_ramfw/config_pfdi_monitor.c
++++ b/product/automotive-rd/rdaspen/si0_ramfw/config_pfdi_monitor.c
+@@ -26,7 +26,7 @@
+ 
+ /* Constant values for SICL1 */
+ #define SICL1_OOR_PFDI_PERIOD_US 1000000UL /* 1 second */
+-#define SICL1_BOOT_TIMEOUT_US    2000000UL /* 2 seconds */
++#define SICL1_BOOT_TIMEOUT_US    10000000UL /* 10 seconds */
+ 
+ /* Power domain table has a single static element (SYSTOP) for this product. */
+ #define PD_STATIC_ELEMENT_COUNT (1U)
+-- 
+2.43.0
+

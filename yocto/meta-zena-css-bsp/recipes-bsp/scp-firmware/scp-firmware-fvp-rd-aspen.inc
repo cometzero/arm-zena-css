@@ -115,6 +115,7 @@ SRC_URI:append = " \
     file://0097-prod-rdaspen-Rename-NI-710AE-config-names.patch \
     file://0098-prod-rdaspen-Adjust-the-FMU-Error-test-sequence.patch \
     file://0099-prod-rdaspen-Align-SI-ATU-region-verification-table.patch \
+    file://0100-prod-rdaspen-Fix-PFDI-monitor-boot-timeout-for-SICL1.patch \
     "
 # cSpell:enable
 
