@@ -168,14 +168,8 @@ Virtualization architecture
 The Primary Compute boots into a type-1 hypervisor (Xen) using Arm’s
 hardware virtualization support. There are three isolated, resource-managed
 virtual machines: Dom0 (privileged domain) and DomU1 and DomU2 (unprivileged
-domains). The Dom0 operates on a standard kernel, while DomU1 and DomU2
-run real-time Linux with PREEMPT_RT patches.
-
-.. note::
-
-   Here, the "standard kernel" is a terminology compared to a real-time kernel,
-   a term borrowed from :link_subs:`kernel-types` that are defined in the
-   :link_subs:`yocto-prj`.
+domains). Dom0, DomU1, and DomU2 all run real-time Linux with PREEMPT_RT
+patches.
 
 .. figure:: images/aspen-virtualization-arch.*
    :align: center
