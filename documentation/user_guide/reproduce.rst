@@ -1819,6 +1819,14 @@ Test deferred error processing
 
       ts-ras-inject DeferredCpuError
 
+   .. note::
+      For ``DeferredCpuError``, the kernel prints the error messages to the
+      console automatically when the error is injected, so it is expected to
+      see them even without running ``dmesg``. ``dmesg`` is the Linux utility
+      used to read the kernel log buffer afterwards. Since the messages are
+      printed live while the shell is still active, the kernel output can
+      appear mixed with the shell prompt or command output.
+
    Expected output:
 
    .. code-block:: text
