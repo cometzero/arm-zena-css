@@ -3573,18 +3573,21 @@ To start Automated Validation
 .. code-block:: text
 
   RESULTS:
-  RESULTS - test_10_linuxboot.LinuxBootTest.test_linux_boot: PASSED (329.20s)
-  RESULTS - test_10_linuxlogin.LinuxLoginTest.test_linux_login: PASSED (167.06s)
+  RESULTS - test_10_safetydiagnostics_ssu_fmu.SafetyDiagnosticsTestSSUFMU.test_safety_island_fmu: PASSED (6.08s)
+  RESULTS - test_10_safetydiagnostics_ssu_fmu.SafetyDiagnosticsTestSSUFMU.test_safety_island_ssu: PASSED (4.76s)
+  RESULTS - test_10_linuxboot.LinuxBootTest.test_linux_boot: PASSED (331.29s)
+  RESULTS - test_10_linuxlogin.LinuxLoginTest.test_linux_login: PASSED (126.89s)
   RESULTS - test_10_ping.ArmAutoSolutionsPingTest.test_ping: PASSED (0.00s)
   RESULTS - test_10_safety_island.SafetyIslandTestBase.test_cluster1: PASSED (0.00s)
-  RESULTS - test_10_ssh.ArmAutoSolutionsSSHTest.test_ssh: PASSED (1.62s)
-  RESULTS - test_40_virtualization.FvpDevicesTestDomU1.test_cpu_hotplug: PASSED (83.82s)
-  RESULTS - test_40_virtualization.FvpDevicesTestDomU1.test_networking: PASSED (37.25s)
-  RESULTS - test_40_virtualization.FvpDevicesTestDomU2.test_cpu_hotplug: PASSED (27.93s)
-  RESULTS - test_40_virtualization.FvpDevicesTestDomU2.test_networking: PASSED (41.70s)
-  RESULTS - test_40_virtualization.PtestRunnerDom0Test.test_ptestrunner: PASSED (346.60s)
-  RESULTS - test_10_safetydiagnostics_ssu_fmu.SafetyDiagnosticsTestSSUFMU.test_safety_island_fmu: PASSED (5.32s)
-  RESULTS - test_10_safetydiagnostics_ssu_fmu.SafetyDiagnosticsTestSSUFMU.test_safety_island_ssu: PASSED (1.55s)
+  RESULTS - test_10_ssh.ArmAutoSolutionsSSHTest.test_ssh: PASSED (1.80s)
+  RESULTS - test_40_virtualization.FvpDevicesTestDomU1.test_cpu_hotplug: PASSED (83.75s)
+  RESULTS - test_40_virtualization.FvpDevicesTestDomU1.test_networking: PASSED (28.46s)
+  RESULTS - test_40_virtualization.FvpDevicesTestDomU2.test_cpu_hotplug: PASSED (27.91s)
+  RESULTS - test_40_virtualization.FvpDevicesTestDomU2.test_networking: PASSED (28.31s)
+  RESULTS - test_40_virtualization.PtestRunnerDom0Test.test_ptestrunner: PASSED (326.47s)
+  RESULTS - test_41_rt_patch_presence.TestRTPresenceMultiDomU.test_rt_patch_presence_dom0: PASSED (9.98s)
+  RESULTS - test_41_rt_patch_presence.TestRTPresenceMultiDomU.test_rt_patch_presence_domu1: PASSED (44.40s)
+  RESULTS - test_41_rt_patch_presence.TestRTPresenceMultiDomU.test_rt_patch_presence_domu2: PASSED (29.66s)
   RESULTS - test_40_virtualization.FvpDevicesTestDomU1.test_rtc: SKIPPED (0.00s)
   RESULTS - test_40_virtualization.FvpDevicesTestDomU1.test_virtiorng: SKIPPED (0.00s)
   RESULTS - test_40_virtualization.FvpDevicesTestDomU1.test_watchdog: SKIPPED (0.00s)
@@ -3592,8 +3595,8 @@ To start Automated Validation
   RESULTS - test_40_virtualization.FvpDevicesTestDomU2.test_virtiorng: SKIPPED (0.00s)
   RESULTS - test_40_virtualization.FvpDevicesTestDomU2.test_watchdog: SKIPPED (0.00s)
   SUMMARY:
-  virtualization-image () - Ran 18 tests in 1081.765s
-  virtualization-image - OK - All required tests passed (successes=12, skipped=6, failures=0, errors=0)
+  virtualization-image () - Ran 21 tests in 1091.130s
+  virtualization-image - OK - All required tests passed (successes=15, skipped=6, failures=0, errors=0)
 
 BSP Use Case
 ------------
