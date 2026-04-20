@@ -415,6 +415,7 @@ rootfs
 rotpk
 rotprivk
 rpdev
+RPMC
 rpmsg
 rproc
 RRECOMMENDS

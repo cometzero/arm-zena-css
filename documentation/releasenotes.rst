@@ -49,7 +49,15 @@ Changed
  * Replaced Fedora Server with Rocky Linux 10.1.
  * SystemReady builds use upstream Linux device tree (zena-css-fvp.dts)
 
-
+Resolved issues
+---------------
+ * Fixed an intermittent timeout in the Platform Fault Detection Interface
+   (PFDI) Architecture Compliance Suite (ACS) when running on the Primary
+   Compute. The issue is resolved in version 3.1.1, which is used in this
+   release.
+ * Fixed the exclusion of the System Memory Management Unit (SMMU) node from
+   the Primary Compute device tree.
+  
 Dependencies
 ------------
 
@@ -232,6 +240,33 @@ Limitations
    non-critical signal. The system discards the second fault. As a result, the
    driver cannot identify the fault source or access the error record for the
    second non-critical fault.
+
+ * There are 4 unsupported test-cases out of 64 in PSA Crypto API test suite. 
+   Failed test cases are skipped.
+
+ * RSA is not supported by the current TF-M CryptoCell driver.
+  
+ * CSS-Aspen FVP doesn’t include a TrustZone Address Space Controller (TZC). 
+   Trusted Firmware-A doesn’t program TZC to set up security configurations for 
+   DRAM or peripherals.
+
+ * PCIe configuration is excluded.
+  
+ * The flash device of TF-M Protected Storage (PS) in CSS-Aspen does not support 
+   the Replay-Protected Monotonic Counter (RPMC) feature. Instead PS Non-Volatile 
+   Counters (NV Counters) are implemented with a limited size in RSE OTP memory. 
+   Exceeding 512 writes to PS will cause the PS NV Counters to overflow and may 
+   trigger a system panic. Supporting an increase in the number of writes will 
+   require an increase in the NV Counter size.
+
+ * RSE flash is implemented as part of the wider system rather than within the CSS. 
+   The Internal Trusted Storage (ITS) is located in this external flash memory and 
+   therefore requires confidentiality, integrity protection, and replay protection 
+   against attackers with physical access to the device. 
+   These protections are typically achieved through a combination of software-based 
+   encryption and authentication, along with hardware features such as flash devices 
+   that include replay protection mechanisms or by writing replay protection values 
+   through the PSA Internal Trusted Storage (ITS) API.
 
 Known issues
 ------------
