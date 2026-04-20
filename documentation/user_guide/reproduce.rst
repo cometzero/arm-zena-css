@@ -30,7 +30,7 @@ System requirements
   * Ubuntu Desktop or Server 22.04 Linux distribution
   * At least 500GiB of free disk for the download and builds
   * At least 32GiB of RAM memory
-  * At least 12GiB of swap memory
+  * At least 32GiB of swap memory
 
 Install dependencies
 ====================
