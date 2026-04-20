@@ -150,6 +150,9 @@ List of Demos
    * - Running FMU Integration Test
      - Yes
      - Yes
+   * - Running SMCF Integration Test
+     - Yes
+     - No
    * - Running SBISTC Integration Test
      - Yes
      - No
@@ -966,6 +969,81 @@ UART console window. A successful test will print output similar to:
 
 See :ref:`rd_aspen_automated_validation` for more details on how to trigger the
 automated :ref:`validation <rd_aspen_sbistc_integration_test_validation>`.
+
+
+  .. _rd-aspen_design_smcf_validation:
+
+  Running SMCF Integration Test
+  -----------------------------
+
+  To trigger the SMCF integration test and enable SMCF sample data logging:
+
+  1. Switch to the tmux pane ``SI CL0 - terminal_uart_si_cluster0``.
+  2. Enter the SCP-Firmware debugger CLI using ``Ctrl-e``.
+  3. At the ``>`` prompt, run the following command:
+
+    ::
+
+      test smcf
+
+  4. Exit the CLI using ``Ctrl-d``. This resumes normal firmware execution.
+
+  If the procedure completes successfully, the terminal prints a ``PASS`` message
+  and then starts logging SMCF sample data at regular intervals in the
+  ``terminal_uart_si_cluster0`` console.
+
+  .. note::
+
+    The SI CL0 console keeps printing sample data continuously after the test
+    completes. This is expected behavior.
+
+  The ``PASS`` message indicates that logging is enabled. It does not validate
+  data correctness. Sample values change each period because the data is randomly
+  generated.
+
+  Example output:
+
+  .. code-block:: text
+
+    [CLI_DEBUGGER_MODULE] Entering CLI
+    > test smcf
+    [CLI_DEBUGGER_MODULE] Exiting CLI
+    [    0.823712] [INTEGRATION_TEST] Start: smcf
+    [    0.823719] [TEST_SMCF] Set SMCF print to on
+    ./module/integration_test/src/mod_integration_test.c:111:test_smcf:PASS
+
+    -----------------------
+    1 Tests 0 Failures 0 Ignored
+    OK
+    [    1.359134] [SMCF_CLIENT] Values for MGI MGI_SMD_SMCF_MGI MLI 0 (Sensor)
+    [    1.359145] [SMCF_CLIENT] Value[0] data = 0x6b
+    [    1.359153] [SMCF_CLIENT] Value[1] data = 0xdc
+    [    1.359161] [SMCF_CLIENT] Value[2] data = 0x1
+    [    1.359168] [SMCF_CLIENT] Value[3] data = 0x5a
+    [    1.359174] [SMCF_CLIENT] Value[4] data = 0xce
+    [    1.359183] [SMCF_CLIENT] Value[5] data = 0x50
+    [    1.359190] [SMCF_CLIENT] Value[6] data = 0x3a
+    [    1.359198] [SMCF_CLIENT] Value[7] data = 0xcc
+    [    1.359205] [SMCF_CLIENT] Value[8] data = 0xde
+    [    1.359212] [SMCF_CLIENT] Value[9] data = 0x1
+    [    1.359220] [SMCF_CLIENT] Value[10] data = 0xfd
+    [    1.359227] [SMCF_CLIENT] Value[11] data = 0x8d
+    [    1.359236] [SMCF_CLIENT] Values for MGI MGI_AP_CLUSTER_MGI_0 MLI 0 (AMU)
+    [    1.359246] [SMCF_CLIENT] Value[0] data = 0x38
+    ...
+    [    1.359327] [SMCF_CLIENT] Value[11] data = 0x9e
+    [    1.359336] [SMCF_CLIENT] Values for MGI MGI_AP_CLUSTER_MGI_1 MLI 0 (AMU)
+    [    1.359346] [SMCF_CLIENT] Value[0] data = 0x29
+    ...
+    [    1.359428] [SMCF_CLIENT] Value[11] data = 0xa5
+    [    1.359437] [SMCF_CLIENT] Values for MGI MGI_AP_CLUSTER_MGI_2 MLI 0 (AMU)
+    [    1.359446] [SMCF_CLIENT] Value[0] data = 0xe9
+    ...
+    [    1.359528] [SMCF_CLIENT] Value[11] data = 0x5f
+    [    1.359537] [SMCF_CLIENT] Values for MGI MGI_AP_CLUSTER_MGI_3 MLI 0 (AMU)
+    [    1.359547] [SMCF_CLIENT] Value[0] data = 0xc3
+    ...
+    [    1.359628] [SMCF_CLIENT] Value[11] data = 0xb1
 
 Platform Fault Detection Interface (PFDI) in Primary Compute
 ------------------------------------------------------------
