@@ -923,83 +923,101 @@ UART console window. A successful test will print output similar to:
     > test sbistc
     >
     [CLI_DEBUGGER_MODULE] Exiting CLI
-    [  145.362545] [INTEGRATION_TEST] Start: sbistc
-    [  145.362553] [FMU] Non-critical fault received: Device: 0x1, Node 0x4, SM 0x1
-    [  145.362564] [TEST_SBISTC] Injected SBISTC_EQ_FAIL_CORE0 (FMU dev=1, node=4)
-    [  145.362576] [SBISTC] SBISTC_EQ_FAIL_CORE0 detected (FMU dev 1, node 4)
-    [  145.362586] [TEST_SBISTC]  [test_fault_handler] test_fault_handler called!
-    [  145.362597] [SSU] SSU FSM status: ERRN (0x4)
-    [  145.362604] [SSU] Non-Critical Error received from FMU module
-    [  145.362613] [SSU] SSU FSM status: ERRN (0x4)
-    [  145.362620] [TEST_SBISTC] fault:0: count:2, flag:true, ssu_state:0x4
-    /usr/src/debug/scp-firmware/2.14.0/module/integration_test/src/mod_integration_test.c:122:test_sbistc_inject:PASS
-    [  145.362645] [FMU] Non-critical fault received: Device: 0x1, Node 0x5, SM 0x1
-    [  145.362657] [TEST_SBISTC] Injected SBISTC_DEADLCK_CORE0 (FMU dev=1, node=5)
-    [  145.362668] [SBISTC] SBISTC_DEADLCK_CORE0 detected (FMU dev 1, node 5)
-    [  145.362678] [TEST_SBISTC]  [test_fault_handler] test_fault_handler called!
-    [  145.362690] [SSU] SSU FSM status: ERRN (0x4)
-    [  145.362696] [SSU] Non-Critical Error received from FMU module
-    [  145.362705] [SSU] SSU FSM status: ERRN (0x4)
-    [  145.362712] [TEST_SBISTC] fault:1: count:1, flag:true, ssu_state:0x4
-    /usr/src/debug/scp-firmware/2.14.0/module/integration_test/src/mod_integration_test.c:122:test_sbistc_inject:PASS
-    [  145.362737] [FMU] Non-critical fault received: Device: 0x1, Node 0x6, SM 0x1
-    [  145.362749] [TEST_SBISTC] Injected SBISTC_EQ_FAIL_CORE1 (FMU dev=1, node=6)
-    [  145.362759] [SBISTC] SBISTC_EQ_FAIL_CORE1 detected (FMU dev 1, node 6)
-    [  145.362770] [TEST_SBISTC]  [test_fault_handler] test_fault_handler called!
-    [  145.362782] [SSU] SSU FSM status: ERRN (0x4)
-    [  145.362788] [SSU] Non-Critical Error received from FMU module
-    [  145.362798] [SSU] SSU FSM status: ERRN (0x4)
-    [  145.362805] [TEST_SBISTC] fault:2: count:1, flag:true, ssu_state:0x4
-    /usr/src/debug/scp-firmware/2.14.0/module/integration_test/src/mod_integration_test.c:122:test_sbistc_inject:PASS
-    ....
-    [  145.365416] [FMU] Non-critical fault received: Device: 0x1, Node 0x2f, SM 0x
-    [  145.365429] [TEST_SBISTC] Injected SBISTC_DEADLCK_CORE15 (FMU dev=1, node=47
-    [  145.365440] [SBISTC] SBISTC_DEADLCK_CORE15 detected (FMU dev 1, node 47)
-    [  145.365450] [TEST_SBISTC]  [test_fault_handler] test_fault_handler called!
-    [  145.365462] [SSU] SSU FSM status: ERRN (0x4)
-    [  145.365469] [SSU] Non-Critical Error received from FMU module
-    [  145.365477] [SSU] SSU FSM status: ERRN (0x4)
-    [  145.365484] [TEST_SBISTC] fault:31: count:1, flag:true, ssu_state:0x4
-    /usr/src/debug/scp-firmware/2.14.0/module/integration_test/src/mod_integration_test.c:122:test_sbistc_inject:PASS
+    [   14.778398] [INTEGRATION_TEST] Start: sbistc
+    [   14.778407] [TEST_SBISTC] test_name called with case_idx=0
+    [   14.778416] [FMU] Critical fault received: Device: 0x1, Node 0xd2, SM 0x10
+    [   14.778429] [TEST_SBISTC] Injected SBISTC_EQ_FAIL_CORE0 (FMU dev=1, node=210)
+    [   14.778489] [SBISTC] SBISTC_EQ_FAIL_CORE0 detected (FMU dev 1, node 210)
+    [   14.778499] [TEST_SBISTC]  [test_fault_handler] test_fault_handler called!
+    [   14.778511] [SSU] SSU FSM status: ERRC (0x8)
+    [   14.778518] [SSU] Critical Error received from FMU module.
+    [   14.778527] [TEST_SBISTC] fault:0: count:1, flag:true, ssu_state:0x0
+    [   14.778538] [SSU] SSU FSM status: ERRC (0x8)
+    [   14.778545] [TEST_SBISTC] fault:0: count:1, flag:true, ssu_state:0x8
+    ./module/integration_test/src/mod_integration_test.c:111:test_sbistc_inject:PASS
+    [   14.778564] [TEST_SBISTC] test_name called with case_idx=1
+    [   14.778575] [FMU] Critical fault received: Device: 0x1, Node 0xbe, SM 0x10
+    [   14.778587] [TEST_SBISTC] Injected SBISTC_DEADLCK_CORE0 (FMU dev=1, node=190)
+    [   14.778602] [SBISTC] SBISTC_DEADLCK_CORE0 detected (FMU dev 1, node 190)
+    [   14.778613] [TEST_SBISTC]  [test_fault_handler] test_fault_handler called!
+    [   14.778623] [SSU] SSU FSM status: ERRC (0x8)
+    [   14.778631] [SSU] Critical Error received from FMU module.
+    [   14.778640] [TEST_SBISTC] fault:1: count:1, flag:true, ssu_state:0x0
+    [   14.778651] [SSU] SSU FSM status: ERRC (0x8)
+    [   14.778658] [TEST_SBISTC] fault:1: count:1, flag:true, ssu_state:0x8
+    ./module/integration_test/src/mod_integration_test.c:111:test_sbistc_inject:PASS
+    [   14.778677] [TEST_SBISTC] test_name called with case_idx=2
+    [   14.778688] [FMU] Critical fault received: Device: 0x1, Node 0xd3, SM 0x10
+    [   14.778699] [TEST_SBISTC] Injected SBISTC_EQ_FAIL_CORE1 (FMU dev=1, node=211)
+    [   14.778711] [SBISTC] SBISTC_EQ_FAIL_CORE1 detected (FMU dev 1, node 211)
+    [   14.778722] [TEST_SBISTC]  [test_fault_handler] test_fault_handler called!
+    [   14.778734] [SSU] SSU FSM status: ERRC (0x8)
+    [   14.778740] [SSU] Critical Error received from FMU module.
+    [   14.778749] [TEST_SBISTC] fault:2: count:1, flag:true, ssu_state:0x0
+    [   14.778760] [SSU] SSU FSM status: ERRC (0x8)
+    [   14.778767] [TEST_SBISTC] fault:2: count:1, flag:true, ssu_state:0x8
+    ./module/integration_test/src/mod_integration_test.c:111:test_sbistc_inject:PASS
+    [   14.778787] [TEST_SBISTC] test_name called with case_idx=3
+    [   14.778796] [FMU] Critical fault received: Device: 0x1, Node 0xbf, SM 0x10
+    [   14.778808] [TEST_SBISTC] Injected SBISTC_DEADLCK_CORE1 (FMU dev=1, node=191)
+    [   14.778820] [SBISTC] SBISTC_DEADLCK_CORE1 detected (FMU dev 1, node 191)
+    [   14.778830] [TEST_SBISTC]  [test_fault_handler] test_fault_handler called!
+    [   14.778842] [SSU] SSU FSM status: ERRC (0x8)
+    [   14.778848] [SSU] Critical Error received from FMU module.
+    [   14.778858] [TEST_SBISTC] fault:3: count:1, flag:true, ssu_state:0x0
+    [   14.778868] [SSU] SSU FSM status: ERRC (0x8)
+    [   14.778876] [TEST_SBISTC] fault:3: count:1, flag:true, ssu_state:0x8
+    ...
+    [   14.781823] [TEST_SBISTC] test_name called with case_idx=31
+    [   14.781833] [FMU] Critical fault received: Device: 0x1, Node 0xcd, SM 0x10
+    [   14.781845] [TEST_SBISTC] Injected SBISTC_DEADLCK_CORE15 (FMU dev=1, node=205)
+    [   14.781855] [SBISTC] SBISTC_DEADLCK_CORE15 detected (FMU dev 1, node 205)
+    [   14.781866] [TEST_SBISTC]  [test_fault_handler] test_fault_handler called!
+    [   14.781877] [SSU] SSU FSM status: ERRC (0x8)
+    [   14.781885] [SSU] Critical Error received from FMU module.
+    [   14.781894] [TEST_SBISTC] fault:31: count:1, flag:true, ssu_state:0x0
+    [   14.781905] [SSU] SSU FSM status: ERRC (0x8)
+    [   14.781912] [TEST_SBISTC] fault:31: count:1, flag:true, ssu_state:0x8
+    ./module/integration_test/src/mod_integration_test.c:111:test_sbistc_inject:PASS
 
     -----------------------
     32 Tests 0 Failures 0 Ignored
     OK
-    [   38.546374] [INTEGRATION_TEST] End: sbistc
+    [   14.781937] [INTEGRATION_TEST] End: sbistc
 
 See :ref:`rd_aspen_automated_validation` for more details on how to trigger the
 automated :ref:`validation <rd_aspen_sbistc_integration_test_validation>`.
 
 
-  .. _rd-aspen_design_smcf_validation:
+.. _rd-aspen_design_smcf_validation:
 
-  Running SMCF Integration Test
-  -----------------------------
+Running SMCF Integration Test
+-----------------------------
 
-  To trigger the SMCF integration test and enable SMCF sample data logging:
+To trigger the SMCF integration test and enable SMCF sample data logging:
 
-  1. Switch to the tmux pane ``SI CL0 - terminal_uart_si_cluster0``.
-  2. Enter the SCP-Firmware debugger CLI using ``Ctrl-e``.
-  3. At the ``>`` prompt, run the following command:
+1. Switch to the tmux pane ``SI CL0 - terminal_uart_si_cluster0``.
+2. Enter the SCP-Firmware debugger CLI using ``Ctrl-e``.
+3. At the ``>`` prompt, run the following command:
 
-    ::
+  ::
 
-      test smcf
+    test smcf
 
-  4. Exit the CLI using ``Ctrl-d``. This resumes normal firmware execution.
+4. Exit the CLI using ``Ctrl-d``. This resumes normal firmware execution.
 
-  If the procedure completes successfully, the terminal prints a ``PASS`` message
-  and then starts logging SMCF sample data at regular intervals in the
-  ``terminal_uart_si_cluster0`` console.
+If the procedure completes successfully, the terminal prints a ``PASS`` message
+and then starts logging SMCF sample data at regular intervals in the
+``terminal_uart_si_cluster0`` console.
 
-  .. note::
+.. note::
 
-    The SI CL0 console keeps printing sample data continuously after the test
-    completes. This is expected behavior.
+  The SI CL0 console keeps printing sample data continuously after the test
+  completes. This is expected behavior.
 
-  The ``PASS`` message indicates that logging is enabled. It does not validate
-  data correctness. Sample values change each period because the data is randomly
-  generated.
+The ``PASS`` message indicates that logging is enabled. It does not validate
+data correctness. Sample values change each period because the data is randomly
+generated.
 
   Example output:
 
@@ -1943,6 +1961,20 @@ Run the demo
       openssl req -x509 -newkey rsa:2048 -keyout server-key.pem -out \
       server-cert.pem -days 365 -nodes
 
+   OpenSSL prints key-generation progress and then prompts for certificate
+   subject details. The following interaction is expected; press Enter to
+   accept the defaults or leave fields blank as needed:
+
+   .. code-block:: text
+
+      Country Name (2 letter code) [AU]:
+      State or Province Name (full name) [Some-State]:
+      Locality Name (eg, city) []:
+      Organization Name (eg, company) [Internet Widgits Pty Ltd]:
+      Organizational Unit Name (eg, section) []:
+      Common Name (e.g. server FQDN or YOUR name) []:
+      Email Address []:
+
    Serve a 100MB data file on the server side:
 
    .. code-block:: text
@@ -2566,7 +2598,7 @@ Select ``Install`` to start the installation process. After selecting
 ``Install``, a sequence of graphical installer windows is displayed, 
 prompting for installation preferences. You may choose the 
 appropriate options in these windows based on your requirements. 
-For more information, refer to :link_subs:common:deb-inst-guide.
+For more information, refer to :link_subs:`common:deb-inst-guide`.
 
 * Log in
 
