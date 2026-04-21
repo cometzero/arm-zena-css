@@ -281,17 +281,6 @@ Heterogeneous Inter-Processor Communication (HIPC) Demo
 Demonstrates networking communication between the Primary Compute and Safety
 Island Cluster 1 (SI CL1).
 
-Secure Firmware Update
-======================
-
-Demonstrates capsule-based secure firmware update on the Reference Software
-Stack.
-
-Heterogeneous Inter-Processor Communication (HIPC) Demo
-=======================================================
-
-Demonstrates networking between Primary Compute and Safety Island Cluster 1.
-
 
 **********************************
 Safety and security considerations

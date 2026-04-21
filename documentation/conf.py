@@ -187,8 +187,15 @@ env_gitlab_ci = os.environ.get('CI_COMMIT_REF_NAME', 'main')
 
 env_rtd = os.environ.get('READTHEDOCS_GIT_IDENTIFIER', env_gitlab_ci)
 
-arm_zena_css_version = os.environ.get(
-    'RTD_ENV_ARM_ZENA_CSS_VERSION', env_rtd)
+def _normalize_docs_version(raw_version):
+    return raw_version.strip("'\"")
+
+
+env_arm_zena_css_version = os.environ.get('RTD_ENV_ARM_ZENA_CSS_VERSION')
+raw_arm_zena_css_version = (
+    env_rtd if env_rtd.startswith('v') else env_arm_zena_css_version or env_rtd
+)
+arm_zena_css_version = _normalize_docs_version(raw_arm_zena_css_version)
 
 # The following variables are mostly used for pdf generation
 version = arm_zena_css_version
