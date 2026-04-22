@@ -4037,10 +4037,6 @@ Linux as UDP server
      ------------------------------------------------------------
      Server listening on UDP port 5001
      UDP buffer size:  208 KByte (default)
-     ------------------------------------------------------------
-     [  1] local 192.168.1.2 port 5001 connected with 192.168.1.1 port 41418
-     [ ID] Interval       Transfer     Bandwidth        Jitter   Lost/Total Datagrams
-     [  1] 0.00-2.43 sec  38.1 KBytes   128 Kbits/sec  10.109 ms 0/39 (0%)
 
 2. Run the following command on Safety Island CL1 (Zephyr) to send UDP traffic:
 
@@ -4075,6 +4071,17 @@ Linux as UDP server
      Num packets lost:       0
      Jitter:                 10.10 ms
      Rate:                   128 Kbps        (99 Kbps)
+
+  Meanwhile, on the Primary Compute terminal, the following traffic information
+  will be seen:
+
+  .. code-block:: text
+
+     ------------------------------------------------------------
+     [  1] local 192.168.1.2 port 5001 connected with 192.168.1.1 port 41418
+     [ ID] Interval       Transfer     Bandwidth        Jitter   Lost/Total Datagrams
+     [  1] 0.00-2.43 sec  38.1 KBytes   128 Kbits/sec  10.109 ms 0/39 (0%)
+
 
 Verify TCP communication
 ~~~~~~~~~~~~~~~~~~~~~~~~
