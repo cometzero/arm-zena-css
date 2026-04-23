@@ -295,6 +295,10 @@ Known issues
    On subsequent boots, those SMM variable indexes are preserved in PS flash and
    therefore SE-Proxy does not report this error.
 
+ * Some automated tests may fail intermittently due to transient environment
+   conditions. This is not related to software functionality or test correctness.
+   Re-running the tests usually resolves the issue.
+
  * After a successful Secure Firmware Update (Secure FWU), any subsequent update
    attempt will fail. The following message is observed in the AP non-secure
    world terminal:
