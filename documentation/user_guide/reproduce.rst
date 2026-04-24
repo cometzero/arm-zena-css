@@ -4046,11 +4046,6 @@ Run the demo
        root@fvp-rd-aspen:~# mkdir -p /boot/EFI/UpdateCapsule
        root@fvp-rd-aspen:~# cp -rf /mnt/fw.cap /boot/EFI/UpdateCapsule/
 
-    vdb1 is a small partition that is used to demonstrate the Secure FWU.
-    vdb1 emulates a removable disk that contains the capsule. Storing the
-    capsule in a separate disk is required to demonstrate capsule-on-disk
-    update.
-
 2. Reboot the system to apply update.
 
    .. code-block:: text
@@ -4085,8 +4080,8 @@ Run the demo
 3. After the capsule is applied, the system will reboot and attempt to boot
    with the updated firmware images.
 
-   - Check the terminal logs of ``RSE - terminal_uart`` to confirm RSE is booting
-     with the update bank 1:
+   - Check the terminal logs of ``RSE - terminal_uart`` to confirm RSE is
+     booting with the update bank 1:
 
      .. code-block:: text
 
@@ -4095,14 +4090,15 @@ Run the demo
         [INF] Starting TF-M BL1_2
         [INF] Attempting to boot image 1
 
-   - Check the logs of ``PC Secure Console - terminal_sec_uart``. TF-A BL2 loads new images from the
-     update bank ``FIP_B``:
+   - Check the logs of ``PC Secure Console - terminal_sec_uart``. TF-A BL2 loads
+     new images from the update bank ``FIP_B``:
 
      .. code-block:: text
 
         INFO:    Booting with partition FIP_B
 
-   - In ``PC Console - terminal_ns_uart0`` U-Boot logs will show that system is now booting in ``Trial`` state:
+   - In ``PC Console - terminal_ns_uart0`` U-Boot logs will show that system is
+     now booting in ``Trial`` state:
 
      .. code-block:: text
 
@@ -4137,8 +4133,8 @@ Run the demo
         [INF] Starting TF-M BL1_2
         [INF] Attempting to boot image 1
 
-   - Similarly, ``PC Secure Console - terminal_sec_uart`` logs show that TF-A BL2 uses new image
-     persistently from ``FIP_B``:
+   - Similarly, ``PC Secure Console - terminal_sec_uart`` logs show that TF-A
+     BL2 uses new image persistently from ``FIP_B``:
 
      .. code-block:: text
 
@@ -4159,7 +4155,7 @@ RTL variants supported are 'Emulation' and 'FPGA'.
 .. note::
 
    RTL builds are intended for execution on real hardware. Do not attempt to
-   run RTL builds on FVP. 
+   run RTL builds on FVP.
    RTL variants are supported for ARM's internal hardware options - 'Emulation' and 'FPGA'.
    Please contact Arm for more information regarding RTL platforms.
 
