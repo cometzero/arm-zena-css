@@ -125,11 +125,6 @@ configurations - CFG1 and CFG2. RTL is described later in this section. See
 :ref:`components-system-management-block-safety-island-block-configuration`
 for more information.
 
-The Board Support Package (BSP) use case provides the minimal base Linux
-bring-up and validation build for Arm Zena CSS. It uses the ``nodistro``
-configuration and generates the ``core-image-minimal`` image. Unlike the Arm
-Automotive Solutions Demo use cases, it does not include the demo applications
-or the virtualization software stack.
 
 List of Demos
 -------------
@@ -150,16 +145,16 @@ List of Demos
    * - Running FMU Integration Test
      - Yes
      - Yes
-   * - Running SMCF Integration Test
-     - Yes
-     - No
    * - Running SBISTC Integration Test
      - Yes
      - No
-   * - Platform Fault Detection Interface
+   * - Running SMCF Integration Test
      - Yes
      - No
-   * - Platform Fault Detection Interface (PFDI) in Safety Island Cluster 1
+   * - PFDI in Primary Compute
+     - Yes
+     - No
+   * - PFDI in Safety Island Cluster 1
      - Yes (on CFG2)
      - No
    * - RAS error processing demo
@@ -183,6 +178,9 @@ List of Demos
    * - Arm SystemReady Devicetree validation
      - Not Applicable
      - Not Applicable
+   * - Heterogeneous Inter-Processor Communication (HIPC) Demo
+     - Yes (on CFG2)
+     - No
    * - Automated validation
      - Yes
      - Yes
@@ -192,9 +190,6 @@ List of Demos
    * - Support for Arm Zena CSS Cfg0 RTL
      - RTL Only
      - RTL Only
-   * - Heterogeneous Inter-Processor Communication (HIPC) Demo
-     - Yes (on CFG2)
-     - No
 
 .. _rd_aspen_kas_build:
 
@@ -302,7 +297,7 @@ The following table lists the different tmux panes and their purpose:
      - AP Non-secure world terminal
 
 Run the FVP
-^^^^^^^^^^^
+^^^^^^^^^^^^^
 
 .. note::
   During boot and runtime the user shall never issue more than two ``Ctrl-c``,
@@ -343,23 +338,20 @@ To shut down the FVP and terminate the emulation, select the terminal titled
 
 .. _rd-aspen_user_guide_reproduce_use_cases:
 
-Safety and platform demos
-=========================
-
 Arm Automotive Solutions demo build
------------------------------------
+====================================
 
 In general, it is not necessary to rebuild the Arm Automotive Solutions Demo
 for each use case, and it is not required to shut down and relaunch the FVP for
 every use case.
 
-See the following instructions for building images for both Baremetal and
+See the following instructions for building images for BSP, Baremetal and
 Virtualization architectures.
 
 .. _Build_Baremetal_Architecture:
 
 Build baremetal architecture
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+----------------------------
 To run the configuration menu:
 
 .. code-block:: console
@@ -375,7 +367,7 @@ To build a Baremetal Architecture image:
 .. _Build_Virtualization_Architecture:
 
 Build virtualization architecture
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+---------------------------------
 To run the configuration menu:
 
 .. code-block:: console
@@ -388,10 +380,12 @@ To build a Virtualization Architecture image:
 2. Select ``Reference Software Stack Architecture`` > ``Virtualization``.
 3. Select ``Build``.
 
+See :ref:`rd_aspen_automated_validation` for more details on automated validation.
+
 .. _rd-aspen_user_guide_reproduce_bsp:
 
-Board Support Package (BSP)
-===========================
+Build Board Support Package (BSP)
+==================================
 
 The BSP use case builds the minimal Arm Zena CSS Linux software stack required
 to boot the platform into Linux for bring-up and validation. It uses the
@@ -399,11 +393,8 @@ to boot the platform into Linux for bring-up and validation. It uses the
 does not enable the Arm Automotive Solutions demo packages or
 virtualization-specific software.
 
-Build and Run
--------------
-
 Build
-^^^^^
+-----
 
 To run the configuration menu:
 
@@ -424,16 +415,8 @@ To build a BSP image:
 3. Optionally adjust ``Number of Primary Compute CPUs``.
 4. Select ``Build``.
 
-.. figure:: ../images/build_config_bsp.*
-   :align: center
-   :alt: Arm Zena CSS Build Configuration Menu - BSP
-
-   Arm Zena CSS Build Configuration Menu - BSP
-
-|
-
 Run the FVP
-^^^^^^^^^^^
+-------------
 
 .. note::
   If the FVP has already been launched with the specified build configuration and
@@ -455,12 +438,13 @@ The BSP image provides the base platform boot flow and Linux shell environment
 only. It does not include the Arm Automotive Solutions demo applications or the
 virtualization software stack.
 
-See :ref:`rd-aspen_validation` for more details on BSP automated validation.
+See :ref:`rd_aspen_automated_validation` for more details on how to run the 
+BSP automated validation :ref:`rd-aspen_validation`
 
 .. _rd_aspen_user_guide_reproduce_psa_apis_tests_in_pc:
 
 PSA APIs Tests in Primary Compute
----------------------------------
+=================================
 
 The demo can only be run on the Baremetal Architecture.
 
@@ -468,10 +452,10 @@ See :ref:`rd-aspen_design_primary_compute_secure_services` for more information 
 this application.
 
 Baremetal architecture
-^^^^^^^^^^^^^^^^^^^^^^
+-----------------------
 
 Build
-~~~~~
+^^^^^^
 
 .. note::
   If the Arm Automotive Solutions Demo for the Baremetal Architecture is the most
@@ -481,7 +465,7 @@ Build
 To configure and build a Baremetal Architecture image see :ref:`rd_aspen_kas_build`.
 
 Run the FVP
-~~~~~~~~~~~
+^^^^^^^^^^^^^
 
 .. note::
   If the FVP has already been launched with the specified build configuration and
@@ -508,7 +492,7 @@ to ensure that all the expected services have been initialized:
 Wait for it to return. The expected terminal output is ``running``.
 
 Run the demo
-~~~~~~~~~~~~
+^^^^^^^^^^^^
 
 The demo consists of simple tests run from the Linux terminal.
 
@@ -619,7 +603,7 @@ See :ref:`rd_aspen_automated_validation` for more details on how to trigger the
 automated :ref:`validation <rd_aspen_psa_crypt_api_tests_validation>`.
 
 Integration Test Using Debugger CLI
------------------------------------
+===================================
 
 SCP-firmware provides a built-in debugger CLI that can be used to run
 integration tests on the Safety Island firmware. This is especially useful
@@ -627,7 +611,7 @@ for validating fault-handling logic and verifying module-specific behavior
 in isolation.
 
 Debugger CLI Access
-^^^^^^^^^^^^^^^^^^^
+-------------------
 
 To enter the SCP-Firmware debugger CLI while the system is running on the Safety Island:
 
@@ -1062,6 +1046,9 @@ generated.
     [    1.359547] [SMCF_CLIENT] Value[0] data = 0xc3
     ...
     [    1.359628] [SMCF_CLIENT] Value[11] data = 0xb1
+
+PFDI Demo
+==========
 
 Platform Fault Detection Interface (PFDI) in Primary Compute
 ------------------------------------------------------------
@@ -1703,14 +1690,14 @@ See :ref:`rd_aspen_pfdi_safety_island_cl1_test_validation`
 for more details on how to trigger the automated validation.
 
 RAS error processing demo
--------------------------
+=========================
 
 The demo demonstrates how to simulate various RAS errors on Cortex-A720AE CPU
 cores and how to observe the error handling process via Linux kernel log and
 :ref:`rd-aspen_ras_rasdaemon` journal.
 
 Build
-^^^^^
+-----
 
 Run the configuration menu:
 
@@ -1722,8 +1709,8 @@ Run the configuration menu:
 2. Select ``Use Case`` > ``Arm Automotive Solutions Demo``
 3. Select ``Build``.
 
-Start the FVP
-^^^^^^^^^^^^^
+Run the FVP
+-------------
 
 After the build is finished, run the following command to start the FVP and run
 the software reference stack:
@@ -1735,7 +1722,7 @@ the software reference stack:
 Log into the Linux shell with the username ``root`` without password.
 
 Test corrected error processing
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-------------------------------
 
 1. Inject a corrected error.
 
@@ -1811,7 +1798,7 @@ Test corrected error processing
       Apr 16 16:20:49 fvp-rd-aspen rasdaemon[462]:   00000000:
 
 Test deferred error processing
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+------------------------------
 
 1. Inject a deferred error.
 
@@ -1895,7 +1882,7 @@ Test deferred error processing
       Apr 16 16:29:34 fvp-rd-aspen rasdaemon[462]:   00000000:
 
 Test uncorrected error processing
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+---------------------------------
 
 1. Inject an uncorrected error.
 
@@ -1925,7 +1912,7 @@ Test uncorrected error processing
    SSU Critical Error alarm has been raised.
 
 Terminate the FVP
-^^^^^^^^^^^^^^^^^
+-----------------
 
 To shut down the FVP and terminate the emulation, select the terminal titled
 ``python3`` where the ``runfvp`` was launched by pressing ``Ctrl-b w`` and press
@@ -1938,7 +1925,7 @@ the validation.
 .. _rd-aspen_user_guide_reproduce_crypto_extension_demo:
 
 Arm Cryptographic Extension demo
---------------------------------
+================================
 
 The demo demonstrates how the Arm Cryptographic Extension can be utilized in an
 HTTPS connection.
@@ -1953,7 +1940,7 @@ The demo contains two test scenarios:
   * Another where the Arm Cryptographic Extension is not used.
 
 Build
-^^^^^
+-----
 
 Run the configuration menu:
 
@@ -1965,8 +1952,8 @@ Run the configuration menu:
 2. Select ``Use Case`` > ``Arm Automotive Solutions Demo``
 3. Select ``Build``.
 
-Start the FVP
-^^^^^^^^^^^^^
+Run the FVP
+-------------
 
 After the build is finished, run the following command to start the FVP and run
 the software reference stack:
@@ -1978,7 +1965,7 @@ the software reference stack:
 Log into the Linux shell with the username ``root`` without password.
 
 Run the demo
-^^^^^^^^^^^^
+------------
 
 1. HTTPS server setup
 
@@ -2092,7 +2079,7 @@ See :ref:`rd_aspen_automated_validation` for more details on how to trigger the
 automated :ref:`validation <rd_aspen_crypto_extension_demo_test_validation>`.
 
 Mission-based power profile demo
---------------------------------
+================================
 
 Mission-based power profile script (:sw-ref-stack-repo:`yocto/meta-arm-auto-solutions/recipes-demos/mbpp/files/mbpp.sh`)
 is used to demonstrate system power and performance settings with different driving modes.
@@ -2130,7 +2117,7 @@ modes.
      - ON
 
 Build
-^^^^^
+-----
 
 Run the following command to open the configuration menu:
 
@@ -2153,8 +2140,8 @@ Run the following command to open the configuration menu:
 5. Set ``Number of Primary Compute CPUs`` to ``16``
 6. Select ``Build`` and press enter.
 
-Start the FVP
-^^^^^^^^^^^^^
+Run the FVP
+-------------
 
 After the build is finished, run the following command to start the FVP and run
 the software reference stack:
@@ -2166,7 +2153,7 @@ the software reference stack:
 Log into the Linux shell with the username ``root`` without password.
 
 Run the demo
-^^^^^^^^^^^^
+------------
 
 1. Go to ``/root`` directory.
 
@@ -2239,7 +2226,7 @@ automated :ref:`validation <rd_aspen_mbpp_test_validation>`.
 .. _rd-aspen_pc_domain_reset_reproduce:
 
 Primary Compute domain reset
-----------------------------
+============================
 Primary Compute domain reset can be used to reset the Primary Compute domain
 without resetting the entire system.
 
@@ -2249,7 +2236,7 @@ console or the Linux console.
 Option 1: U-Boot console
 ------------------------
 
-1. Run the FVP and wait for the U-Boot autoboot countdown.
+1. Start the FVP and wait for the U-Boot autoboot countdown.
 2. Press any key to stop autoboot.
 3. At the U-Boot prompt, run:
 
@@ -2258,9 +2245,9 @@ Option 1: U-Boot console
       reset -w
 
 Option 2: Linux console
------------------------
+------------------------
 
-1. Run the FVP and wait for the Linux login prompt, then log in as ``root``.
+1. Start the FVP and wait for the Linux login prompt, then log in as ``root``.
 2. At the Linux prompt, run:
 
    .. code-block:: console
@@ -2354,19 +2341,13 @@ After a successful reset, the Linux console becomes available
 again and presents the standard login prompt.
 Users can log in normally once the login prompt appears.
 
-Virtualization and compliance
-=============================
-
 .. _rd-aspen_user_guide_reproduce_virtualization_demo:
 
 Virtualization Demo
--------------------
-
-Build and Run
-^^^^^^^^^^^^^
+===================
 
 Build
-~~~~~
+-----
 
 .. note::
   If the Arm Automotive Solutions Demo for the Virtualization
@@ -2386,7 +2367,7 @@ To build a Virtualization Architecture image:
 3. Select ``Build``.
 
 Run the FVP
-~~~~~~~~~~~
+-------------
 
 .. note::
   If the FVP has already been launched with the specified build configuration and
@@ -2429,7 +2410,7 @@ automated :ref:`validation <rd_aspen_virtualization_xen_test_validation>`.
 .. _user_guide_reproduce_arm_systemready_devicetree_linux:
 
 Linux distribution installation (Debian, openSUSE and Rocky Linux)
-------------------------------------------------------------------
+==================================================================
 
 An Arm SystemReady Devicetree firmware must boot at least three unmodified
 generic UEFI distribution images from an ISO image.
@@ -2474,17 +2455,17 @@ This Software Stack currently supports three Linux distributions:
 .. _user_guide_reproduce_arm_systemready_devicetree_debian:
 
 Debian
-^^^^^^
+------
 
 Distro unattended installation
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 In this test we have modified the installation ISO image to add the preconfiguration file
 ``preseed.cfg`` inside it. This required editing the ``grub.cfg`` file inside the ISO
 image to select starting the unattended installation from the preconfiguration file.
 
 Distro installation
-"""""""""""""""""""
+~~~~~~~~~~~~~~~~~~~
 
 The firmware flash images need to be recreated with the following command:
 
@@ -2574,12 +2555,12 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
   Subsequently running the FVP will boot into Debian.
 
 Distro manual installation
-~~~~~~~~~~~~~~~~~~~~~~~~~~
+^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 To install Debian, see the :link_subs:`common:deb-inst-guide`.
 
 Distro installation media preparation
-"""""""""""""""""""""""""""""""""""""
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The firmware flash images need to be recreated with the following command:
 
@@ -2666,17 +2647,17 @@ For more information, refer to :link_subs:`common:deb-inst-guide`.
   Subsequently running the FVP will boot into Debian.
 
 openSUSE
-^^^^^^^^
+--------
 
 Distro unattended installation
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 In this test we have modified the installation ISO image to add the profile 
 configuration file inside it. This required adding the ``profile.json`` file 
 inside the ISO image to locate the profile configuration file during installation.
 
 Distro installation
-"""""""""""""""""""
+~~~~~~~~~~~~~~~~~~~
 
 The firmware flash images need to be recreated with the following command:
 
@@ -2761,12 +2742,12 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
   Subsequently running the FVP will boot into openSUSE.
 
 Distro manual installation
-~~~~~~~~~~~~~~~~~~~~~~~~~~
+^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 To install openSUSE, see the :link_subs:`common:opensuse-inst-guide`.
 
 Distro installation media preparation
-"""""""""""""""""""""""""""""""""""""
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The firmware flash images need to be recreated with the following command:
 
@@ -2898,17 +2879,17 @@ Select ``Install Leap 16.0 (aarch64)`` to start the installation process.
   Subsequently running the FVP will boot into openSUSE.
 
 Rocky Linux
-^^^^^^^^^^^
+-----------
 
 Distro unattended installation
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 In this test we have modified the installation ISO image to add the kickstart
 configuration file ``ks.cfg`` inside it. This required editing the ``grub.cfg`` file inside
 the ISO image to locate the kickstart configuration file.
 
 Distro installation
-"""""""""""""""""""
+~~~~~~~~~~~~~~~~~~~
 
 The firmware flash images need to be recreated with the following command:
 
@@ -2987,12 +2968,12 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
   Subsequently running the FVP will boot into Rocky Linux.
 
 Distro manual installation
-~~~~~~~~~~~~~~~~~~~~~~~~~~
+^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 To install Rocky Linux, see the :link_subs:`common:roc-inst-guide`.
 
 Distro installation media preparation
-"""""""""""""""""""""""""""""""""""""
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The firmware flash images need to be recreated with the following command:
 
@@ -3023,7 +3004,7 @@ To build the Arm SystemReady Devicetree Linux distros installation tests:
 |
 
 Distro installation
-"""""""""""""""""""
+~~~~~~~~~~~~~~~~~~~
 
 Run the following command to start the installation:
 
@@ -3214,10 +3195,10 @@ Here are some tips for installing Rocky Linux:
 .. _rd-aspen_user_guide_reproduce_arm_systemready_devicetree_validation:
 
 Arm SystemReady Devicetree validation
--------------------------------------
+=====================================
 
 Arm SystemReady Devicetree firmware build
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+------------------------------------------
 
 The Arm SystemReady Devicetree Firmware Build option just builds the
 Arm SystemReady Devicetree firmware.
@@ -3233,7 +3214,7 @@ See :ref:`rd-aspen_design_systemready_devicetree` for more details.
 |
 
 Build
-~~~~~
+^^^^^
 
 To run the configuration menu:
 
@@ -3259,7 +3240,7 @@ The firmware images listed below can be found in the directory
 .. _rd-aspen_user_guide_reproduce_sr_devicetree_acs:
 
 Arm SystemReady Devicetree Architecture Compliance Suite (ACS) tests
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+----------------------------------------------------------------------
 
 The ACS for the Arm SystemReady Devicetree compliance is delivered through a
 live OS image, which enables the basic automation to run the tests.
@@ -3278,8 +3259,8 @@ automatically after the system boots. See
    be considered. See
    :ref:`rd-aspen_systemready_devicetree_acs_tests` for more information.
 
-Build and automated validation
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Build and Run automated validation
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 To run the configuration menu:
 
@@ -3379,502 +3360,6 @@ ACS tests are set up and how they work in the Reference Software Stack.
 
 .. _rd_aspen_automated_validation:
 
-Maintenance and platform-specific flows
-=======================================
-
-Automated validation
---------------------
-
-.. note::
-  When automated validation runs with RD-Aspen CFG1, all Safety Island Cluster 1
-  related tests are skipped; as a result, the Baremetal, Virtualization, and BSP
-  suites are smaller than in CFG2, which includes those Safety Island Cluster 1
-  checks. For example,
-  ``test_10_safety_island.SafetyIslandTestBase.test_cluster1`` and
-  ``test_00_aspen_boot.AspenBootTest.test_safety_island_cl1`` will not be
-  executed in RD-Aspen CFG1 config.
-
-Baremetal Architecture
-^^^^^^^^^^^^^^^^^^^^^^
-
-.. code-block:: console
-
-  kas menu arm-zena-css/Kconfig
-
-.. figure:: ../images/aspen-baremetal-menu-automated-validation.*
-   :align: center
-   :alt: Arm Zena CSS Run Automated Validation Menu
-
-   Arm Zena CSS Run Automated Validation Menu
-
-|
-
-To start Automated Validation
-
-1. Select ``Arm Automotive Solutions Demo``
-2. Select ``RD-Aspen CFG2``
-3. Select ``Baremetal``
-4. Select ``Run Automated Validation``
-5. Select ``Build`` option and press enter.
-
-.. code-block:: text
-
-  RESULTS:
-  RESULTS - test_00_rse.RseTest.test_measured_boot: PASSED (14.95s)
-  RESULTS - test_00_rse.RseTest.test_normal_boot: PASSED (15.22s)
-  RESULTS - test_00_rse.RseTest.test_scmi_poweroff: PASSED (324.16s)
-  RESULTS - test_00_rse.RseTest.test_scmi_reboot: PASSED (575.41s)
-  RESULTS - test_00_secure_partition.OpteeTest.test_optee_normal: PASSED (10.91s)
-  RESULTS - test_10_safetydiagnostics_ssu_fmu.SafetyDiagnosticsTestSSUFMU.test_safety_island_fmu: PASSED (3.12s)
-  RESULTS - test_10_safetydiagnostics_ssu_fmu.SafetyDiagnosticsTestSSUFMU.test_safety_island_ssu: PASSED (2.70s)
-  RESULTS - test_99_uefi_secure_boot.UEFI_Secure_Boot_Test.test_unsigned_kernel_image: PASSED (329.51s)
-  RESULTS - test_100_fwu.SecureFirmwareUpdateTest.test_securefirmwareupdate_aspen: PASSED (846.43s)
-  RESULTS - test_10_linuxboot.LinuxBootTest.test_linux_boot: PASSED (228.51s)
-  RESULTS - test_10_linuxlogin.LinuxLoginTest.test_linux_login: PASSED (294.73s)
-  RESULTS - test_10_pfdi.PFDITest.test_init_systemd_service: PASSED (15.90s)
-  RESULTS - test_10_pfdi.PFDITest.test_pfdi_app: PASSED (21.53s)
-  RESULTS - test_10_pfdi.PFDITest.test_pfdi_app_monitoring: PASSED (0.01s)
-  RESULTS - test_10_pfdi.PFDITest.test_pfdi_app_monitoring_error: PASSED (24.89s)
-  RESULTS - test_10_pfdi.PFDITest.test_pfdi_cli: PASSED (29.57s)
-  RESULTS - test_10_pfdi.PFDITest.test_pfdi_cli_force_error: PASSED (3.11s)
-  RESULTS - test_10_pfdi.PFDITest.test_pfdi_sbistc: PASSED (49.78s)
-  RESULTS - test_10_pfdi_monitor_on_si.PFDISIMonitoringTest.test_si_pfdi_monitoring: PASSED (0.01s)
-  RESULTS - test_10_ping.ArmAutoSolutionsPingTest.test_ping: PASSED (0.00s)
-  RESULTS - test_10_ras_cpu.RasInjectTests.test_01_ts_ras_inject_list: PASSED (4.67s)
-  RESULTS - test_10_ras_cpu.RasInjectTests.test_02_ts_ras_inject_invalid_cpu_error: PASSED (4.67s)
-  RESULTS - test_10_ras_cpu.RasInjectTests.test_03_ts_ras_inject_usage: PASSED (4.67s)
-  RESULTS - test_10_ras_cpu.RasInjectTests.test_04_ts_ras_inject_correctable_cpu_error: PASSED (27.89s)
-  RESULTS - test_10_ras_cpu.RasInjectTests.test_05_ts_ras_inject_deferred_cpu_error: PASSED (27.88s)
-  RESULTS - test_10_ras_cpu.RasInjectTests.test_06_ts_ras_inject_correctable_cpu_error_10x: PASSED (189.19s)
-  RESULTS - test_10_ras_cpu.RasInjectTests.test_07_ts_ras_inject_uncorrectable_cpu_error: PASSED (263.12s)
-  RESULTS - test_10_ras_cpu.RasInjectTests.test_08_ts_ras_inject_correctable_deferred_cpu_error: PASSED (18.92s)
-  RESULTS - test_10_ras_cpu.RasInjectTests.test_09_journalctl_service: PASSED (2.84s)
-  RESULTS - test_10_safety_island.SafetyIslandTestBase.test_cluster1: PASSED (0.01s)
-  RESULTS - test_10_sbistc_integration.SbistcIntegrationTests.test_01_run_sbistc_once: PASSED (2.64s)
-  RESULTS - test_10_sbistc_integration.SbistcIntegrationTests.test_02_run_sbistc_stress: PASSED (11.83s)
-  RESULTS - test_10_sbistc_integration.SbistcIntegrationTests.test_03_run_invalid_command: PASSED (0.37s)
-  RESULTS - test_10_ssh.ArmAutoSolutionsSSHTest.test_ssh: PASSED (9.10s)
-  RESULTS - test_20_fvp_devices.ArmAutoSolutionsFvpDevicesTest.test_cpu_hotplug: PASSED (605.76s)
-  RESULTS - test_20_fvp_devices.ArmAutoSolutionsFvpDevicesTest.test_networking: PASSED (43.47s)
-  RESULTS - test_20_fvp_devices.ArmAutoSolutionsFvpDevicesTest.test_rtc: PASSED (13.98s)
-  RESULTS - test_20_fvp_devices.ArmAutoSolutionsFvpDevicesTest.test_virtiorng: PASSED (13.98s)
-  RESULTS - test_20_fvp_devices.ArmAutoSolutionsFvpDevicesTest.test_watchdog: PASSED (9.32s)
-  RESULTS - test_20_hipc_baremetal.HIPCMidBaremetalTests.test_01_mid_sanity_dt_and_shared_memory: PASSED (116.25s)
-  RESULTS - test_20_hipc_baremetal.HIPCMidBaremetalTests.test_02_enablement_linux_stack: PASSED (55.14s)
-  RESULTS - test_20_hipc_baremetal.HIPCMidBaremetalTests.test_03_memory_layout: PASSED (82.65s)
-  RESULTS - test_20_hipc_baremetal.HIPCMidBaremetalTests.test_04_icmp_bidirectional: PASSED (39.33s)
-  RESULTS - test_20_hipc_baremetal.HIPCMidBaremetalTests.test_05_udp_pc_to_cl1: PASSED (16.59s)
-  RESULTS - test_40_rse_fw_encryption.RseFirmwareEncryptionBuildTimeTests.test_rse_fw_encryption_during_boot: PASSED (0.00s)
-  RESULTS - test_40_rse_fw_encryption.RseFirmwareEncryptionBuildTimeTests.test_tfm_image_encryption_buildtime: PASSED (0.76s)
-  RESULTS - test_50_cryptographic_extension.CryptographicExtensionTest.test_cryptographic_extension_performance: PASSED (135.71s)
-  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_03_psa_crypto_api_test: PASSED (51.36s)
-  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_04_psa_its_api_test: PASSED (12.65s)
-  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_05_psa_ps_api_test: PASSED (59.09s)
-  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_06_psa_iat_api_test: PASSED (21.19s)
-  RESULTS - test_60_cpu_frequency.CPUFrequencyTest.test_cpu_frequency_policy: PASSED (127.22s)
-  RESULTS - test_60_cpu_frequency.CPUFrequencyTest.test_cpufreq_affected_cpus_per_policy: PASSED (72.70s)
-  RESULTS - test_60_cpu_frequency.CPUFrequencyTest.test_cpufreq_default_governors: PASSED (72.70s)
-  RESULTS - test_60_cpu_frequency.CPUFrequencyTest.test_cpufreq_scaling_driver: PASSED (72.70s)
-  RESULTS - test_60_cpu_frequency.CPUFrequencyTest.test_cpufreq_set_governors: PASSED (727.00s)
-  RESULTS - test_60_cpu_frequency.CPUFrequencyTest.test_current_frequency_per_governor: PASSED (1017.80s)
-  RESULTS - test_60_cpu_frequency.CPUFrequencyTest.test_update_invalid_governor: PASSED (460.23s)
-  RESULTS - test_60_cpu_frequency.CPUFrequencyTest.test_update_min_max_scaling_frequencies_negative: PASSED (436.19s)
-  RESULTS - test_60_cpu_frequency.CPUFrequencyTest.test_update_scaling_max_frequencies: PASSED (508.89s)
-  RESULTS - test_60_cpu_frequency.CPUFrequencyTest.test_update_scaling_min_frequencies: PASSED (218.10s)
-  RESULTS - test_60_cpuidle_cstates.CPUIdleTest.test_cpuidle_c_states: PASSED (1088.62s)
-  RESULTS - test_60_cpuidle_cstates.CPUIdleTest.test_cpuidle_governor_switching: PASSED (226.80s)
-  RESULTS - test_60_cpuidle_cstates.CPUIdleTest.test_cpuidle_governors: PASSED (136.08s)
-  RESULTS - test_60_cpuidle_cstates.CPUIdleTest.test_cstate_residency_latency: PASSED (7012.28s)
-  RESULTS - test_60_cpuidle_cstates.CPUIdleTest.test_cstates_default_status: PASSED (2177.27s)
-  RESULTS - test_60_cpuidle_cstates.CPUIdleTest.test_disable_cstate: PASSED (11366.73s)
-  RESULTS - test_60_cpuidle_cstates.CPUIdleTest.test_ensure_cpuidle_or_skip: PASSED (362.86s)
-  RESULTS - test_60_cpuidle_cstates.CPUIdleTest.test_invalid_cpuidle_governor: PASSED (158.76s)
-  RESULTS - test_70_mission_based_profiles.MBPPTest.test_01_script_exists_and_is_executable: PASSED (45.31s)
-  RESULTS - test_70_mission_based_profiles.MBPPTest.test_02_help_and_list: PASSED (81.55s)
-  RESULTS - test_70_mission_based_profiles.MBPPTest.test_03_dump_initial_then_set_parking_and_verify: PASSED (256.16s)
-  RESULTS - test_70_mission_based_profiles.MBPPTest.test_04_idempotent_all_profiles: PASSED (401.00s)
-  RESULTS - test_70_mission_based_profiles.MBPPTest.test_05_case_insensitive_all_profiles: PASSED (756.73s)
-  RESULTS - test_70_mission_based_profiles.MBPPTest.test_06_invalid_profile_selection: PASSED (190.30s)
-  RESULTS - test_70_mission_based_profiles.MBPPTest.test_07_toggle_all_modes: PASSED (1309.63s)
-  RESULTS - test_70_mission_based_profiles.MBPPTest.test_08_guard_when_not_all_cores_online: PASSED (256.03s)
-  RESULTS - test_70_mission_based_profiles.MBPPTest.test_09_set_governor_to_default: PASSED (203.77s)
-  RESULTS - test_90_ap_warm_reset.ApWarmResetFirmwareTests.test_linux_warm_reset: PASSED (575.92s)
-  RESULTS - test_90_ap_warm_reset.ApWarmResetFirmwareTests.test_negative_invalid_reboot_mode_value_handling: PASSED (317.59s)
-  RESULTS - test_991_smcf.SmcfTests.test_01_smcf_client_start: PASSED (68.47s)
-  RESULTS - test_991_smcf.SmcfTests.test_02_execute_smcf_test: PASSED (137.35s)
-  RESULTS - test_991_smcf.SmcfTests.test_03_run_smcf_3x: PASSED (379.25s)
-  RESULTS - test_991_smcf.SmcfTests.test_04_smcf_client_sensor_monitor: PASSED (120.62s)
-  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_01_pfdi_cluster_status: PASSED (0.45s)
-  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_02_pfdi_run_all_tests: PASSED (0.39s)
-  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_03_pfdi_run_block: PASSED (0.71s)
-  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_04_pfdi_run_invalid_params: PASSED (1.56s)
-  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_05_pfdi_run_block_valid: PASSED (0.71s)
-  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_06_pfdi_run_range_valid: PASSED (0.45s)
-  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_07_pfdi_invalid_cpu_value: PASSED (0.18s)
-  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_08_pfdi_cpu_out_of_range: PASSED (0.17s)
-  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_09_pfdi_count_blocks: PASSED (0.42s)
-  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_10_pfdi_count_block_parts: PASSED (0.39s)
-  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_11_pfdi_result: PASSED (0.40s)
-  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_12_pfdi_set_state_toggle: PASSED (1.36s)
-  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_13_pfdi_force_error_effect: PASSED (0.75s)
-  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_14_pfdi_multiple_runs_consistency_3x: PASSED (1.02s)
-  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_15_pfdi_stress_5x: PASSED (1.75s)
-  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_16_pfdi_info: PASSED (0.17s)
-  RESULTS - test_99_linuxshutdown.LinuxShutdownTest.test_linux_shutdown: PASSED (68.13s)
-  RESULTS - test_20_hipc_baremetal.HIPCMidBaremetalTests.test_06_tcp_pc_to_cl1: SKIPPED (0.00s)
-  RESULTS - test_20_hipc_baremetal.HIPCMidBaremetalTests.test_07_udp_cl1_to_pc: SKIPPED (0.00s)
-  RESULTS - test_20_hipc_baremetal.HIPCMidBaremetalTests.test_08_tcp_cl1_to_pc: SKIPPED (0.00s)
-  RESULTS - test_20_hipc_baremetal.HIPCMidBaremetalTests.test_09_boundary_payload_sizes: SKIPPED (0.00s)
-  RESULTS - test_20_hipc_baremetal.HIPCMidBaremetalTests.test_10_boundary_multistream: SKIPPED (0.00s)
-  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_00_ts_demo: SKIPPED (0.00s)
-  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_02_ts_uefi_test: SKIPPED (0.00s)
-  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_07_spmc_test: SKIPPED (0.00s)
-  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_09_ts_service_grp_check: SKIPPED (0.00s)
-  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_10_fwu_service_tests: SKIPPED (0.00s)
-  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_11_ps_service_tests: SKIPPED (0.00s)
-  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_12_its_service_tests: SKIPPED (0.00s)
-  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_14_attestation_service_tests: SKIPPED (0.00s)
-  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_15_crypto_service_tests: SKIPPED (0.00s)
-  RESULTS - test_90_ap_warm_reset.ApWarmResetFirmwareTests.test_stability_alternate_warm_cold_linux: SKIPPED (0.00s)
-  RESULTS - test_90_ap_warm_reset.ApWarmResetFirmwareTests.test_stability_linux_warm_reset_3x: SKIPPED (0.00s)
-  RESULTS - test_90_ap_warm_reset.ApWarmResetFirmwareTests.test_stability_uboot_warm_reset_3x: SKIPPED (0.00s)
-  SUMMARY:
-  baremetal-image () - Ran 118 tests in 36060.328s
-  baremetal-image - OK - All required tests passed (successes=101, skipped=17, failures=0, errors=0)
-  NOTE: Tasks Summary: Attempted 6591 tasks of which 6538 didn't need to be rerun and all succeeded.
-
-.. _rd_aspen_virtualization_automated_validation:
-
-Virtualization Architecture
-^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-Run the following to open the configuration menu:
-
-.. code-block:: console
-
-  kas menu arm-zena-css/Kconfig
-
-.. figure:: ../images/aspen-virtualization-menu-automated-validation.*
-   :align: center
-   :alt: Arm Zena CSS Run Automated Validation Menu
-
-   Arm Zena CSS Run Automated Validation Menu
-
-|
-
-To start Automated Validation
-
-1. Select ``Arm Automotive Solutions Demo``
-2. Select ``RD-Aspen CFG2``
-3. Select ``Virtualization``
-4. Select ``Run Automated Validation``
-5. Select ``Build`` option and press enter.
-
-.. code-block:: text
-
-  RESULTS:
-  RESULTS - test_10_safetydiagnostics_ssu_fmu.SafetyDiagnosticsTestSSUFMU.test_safety_island_fmu: PASSED (6.08s)
-  RESULTS - test_10_safetydiagnostics_ssu_fmu.SafetyDiagnosticsTestSSUFMU.test_safety_island_ssu: PASSED (4.76s)
-  RESULTS - test_10_linuxboot.LinuxBootTest.test_linux_boot: PASSED (331.29s)
-  RESULTS - test_10_linuxlogin.LinuxLoginTest.test_linux_login: PASSED (126.89s)
-  RESULTS - test_10_ping.ArmAutoSolutionsPingTest.test_ping: PASSED (0.00s)
-  RESULTS - test_10_safety_island.SafetyIslandTestBase.test_cluster1: PASSED (0.00s)
-  RESULTS - test_10_ssh.ArmAutoSolutionsSSHTest.test_ssh: PASSED (1.80s)
-  RESULTS - test_40_virtualization.FvpDevicesTestDomU1.test_cpu_hotplug: PASSED (83.75s)
-  RESULTS - test_40_virtualization.FvpDevicesTestDomU1.test_networking: PASSED (28.46s)
-  RESULTS - test_40_virtualization.FvpDevicesTestDomU2.test_cpu_hotplug: PASSED (27.91s)
-  RESULTS - test_40_virtualization.FvpDevicesTestDomU2.test_networking: PASSED (28.31s)
-  RESULTS - test_40_virtualization.PtestRunnerDom0Test.test_ptestrunner: PASSED (326.47s)
-  RESULTS - test_41_rt_patch_presence.TestRTPresenceMultiDomU.test_rt_patch_presence_dom0: PASSED (9.98s)
-  RESULTS - test_41_rt_patch_presence.TestRTPresenceMultiDomU.test_rt_patch_presence_domu1: PASSED (44.40s)
-  RESULTS - test_41_rt_patch_presence.TestRTPresenceMultiDomU.test_rt_patch_presence_domu2: PASSED (29.66s)
-  RESULTS - test_40_virtualization.FvpDevicesTestDomU1.test_rtc: SKIPPED (0.00s)
-  RESULTS - test_40_virtualization.FvpDevicesTestDomU1.test_virtiorng: SKIPPED (0.00s)
-  RESULTS - test_40_virtualization.FvpDevicesTestDomU1.test_watchdog: SKIPPED (0.00s)
-  RESULTS - test_40_virtualization.FvpDevicesTestDomU2.test_rtc: SKIPPED (0.00s)
-  RESULTS - test_40_virtualization.FvpDevicesTestDomU2.test_virtiorng: SKIPPED (0.00s)
-  RESULTS - test_40_virtualization.FvpDevicesTestDomU2.test_watchdog: SKIPPED (0.00s)
-  SUMMARY:
-  virtualization-image () - Ran 21 tests in 1091.130s
-  virtualization-image - OK - All required tests passed (successes=15, skipped=6, failures=0, errors=0)
-
-BSP Use Case
-------------
-
-Run the following to open the configuration menu:
-
-.. code-block:: console
-
-  kas menu arm-zena-css/Kconfig
-
-.. figure:: ../images/build_config_bsp-automated-validation.*
-   :align: center
-   :alt: Arm Zena CSS Run Automated Validation Menu
-
-   Arm Zena CSS Run Automated Validation Menu
-
-|
-
-To start Automated Validation
-
-1. Select ``BSP``
-2. Select ``RD-Aspen CFG2``
-3. Select ``Run Automated Validation``
-4. Select ``Build`` option and press enter.
-
-.. code-block:: text
-
-  RESULTS:
-  RESULTS - test_00_aspen_boot.AspenBootTest.test_safety_island_cl1: PASSED (0.00s)
-  RESULTS - test_00_aspen_boot.AspenBootTest.test_scp: PASSED (7.37s)
-  RESULTS - test_00_aspen_boot.AspenBootTest.test_uboot_boot: PASSED (8.10s)
-  RESULTS - test_00_rse.RseTest.test_measured_boot: PASSED (11.27s)
-  RESULTS - test_00_rse.RseTest.test_normal_boot: PASSED (0.00s)
-  RESULTS - test_00_rse.RseTest.test_scmi_poweroff: PASSED (61.99s)
-  RESULTS - test_00_rse.RseTest.test_scmi_reboot: PASSED (117.39s)
-  RESULTS - test_00_secure_partition.OpteeTest.test_optee_normal: PASSED (9.08s)
-  RESULTS - test_01_systemd_boot.AspenSystemdBootTest.test_systemd_boot_message: PASSED (17.37s)
-  RESULTS - test_02_safety_boot.TestSafetyBoot.test_lbist: PASSED (0.00s)
-  RESULTS - test_02_safety_boot.TestSafetyBoot.test_mbist: PASSED (0.00s)
-  RESULTS - test_20_aspen_ap_dsu.APDSUClusterTest.test_dsu_cluster: PASSED (17.81s)
-  RESULTS - test_30_configurable_pc_cores.ConfiguredPCCPUSTest.test_configured_pc_cpus_in_linux: PASSED (63.73s)
-  RESULTS - test_30_configurable_pc_cores.ConfiguredPCCPUSTest.test_configured_pc_cpus_in_tf_a: PASSED (29.71s)
-  RESULTS - fvp_boot.FVPBootTest.test_fvp_boot: PASSED (54.42s)
-  RESULTS - fvp_devices.FvpDevicesTest.test_cpu_hotplug: PASSED (49.12s)
-  RESULTS - fvp_devices.FvpDevicesTest.test_networking: PASSED (8.08s)
-  RESULTS - fvp_devices.FvpDevicesTest.test_rtc: PASSED (4.23s)
-  RESULTS - fvp_devices.FvpDevicesTest.test_virtiorng: PASSED (4.44s)
-  RESULTS - fvp_devices.FvpDevicesTest.test_watchdog: PASSED (2.80s)
-  RESULTS - ping.PingTest.test_ping: PASSED (0.00s)
-  RESULTS - ssh.SSHTest.test_ssh: PASSED (29.28s)
-  SUMMARY:
-  core-image-minimal () - Ran 22 tests in 496.190s
-  core-image-minimal - OK - All required tests passed (successes=22, skipped=0, failures=0, errors=0)
-
-  NOTE: Tasks Summary: Attempted 4376 tasks of which 4326 didn't need to be rerun and all succeeded.
-
-For an overview of the BSP OEQA tests, see :ref:`rd-aspen_validation`.
-
-Secure Firmware Update
-----------------------
-
-Secure Firmware Update (Secure FWU) is a mechanism implemented in the Reference
-Software Stack to provide a means for securely updating firmware images. In
-RD-Aspen Secure FWU is demonstrated via the capsule-on-disk case.
-
-Build
-^^^^^
-
-The capsule for testing will be generated together with the image for the
-software stack when building. The capsule-on-disk update is supported for both
-baremetal and virtualization architectures in the software stack.
-
-To run the configuration menu:
-
-.. code-block:: text
-
-  kas menu arm-zena-css/Kconfig
-
-To build a Baremetal Architecture image:
-
-1. Select ``Arm Automotive Solutions Demo`` from the ``Use-Case`` menu.
-2. Select ``Baremetal`` from the ``Reference Software Stack Architecture``
-   menu. Choose the option from the ``Platform Variant`` as appropriate; either
-   is supported.
-3. Select ``Build``.
-
-To build a Virtualization Architecture image:
-
-1. Select ``Arm Automotive Solutions Demo`` from the ``Use-Case`` menu.
-   menu. Choose the option from the ``Platform Variant`` as appropriate; either
-   is supported.
-2. Select ``Virtualization`` from the ``Reference Software Stack Architecture``
-   menu.
-3. Select ``Build``.
-
-.. figure:: ../images/aspen-baremetal-menu.*
-   :align: center
-   :alt: Arm Zena CSS Build Configuration Menu
-
-   Arm Zena CSS Build Configuration Menu
-
-|
-
-Start the FVP
-^^^^^^^^^^^^^
-
-After the build is finished, run the following command to start the FVP and run
-the software reference stack:
-
-  .. code-block:: text
-
-     kas shell -c "../layers/meta-arm/scripts/runfvp -t tmux --verbose"
-
-Log into the Linux shell with the username ``root`` without password.
-Run the below command to guarantee that all the expected services have been
-initialized.
-
-.. code-block:: text
-
-  systemctl is-system-running --wait
-
-Wait for it to return. The expected terminal output is ``running``.
-
-Run the demo
-^^^^^^^^^^^^
-
-1. To start the Secure FWU, run the following commands to create
-   the ``EFI/UpdateCapsule`` directory and copy the capsule into it.
-
-    .. code-block:: text
-
-       root@fvp-rd-aspen:~# mount /dev/vda1 /boot
-       root@fvp-rd-aspen:~# mount /dev/vdb1 /mnt
-       root@fvp-rd-aspen:~# mkdir -p /boot/EFI/UpdateCapsule
-       root@fvp-rd-aspen:~# cp -rf /mnt/fw.cap /boot/EFI/UpdateCapsule/
-
-    vdb1 is a small partition that is used to demonstrate the Secure FWU.
-    vdb1 emulates a removable disk that contains the capsule. Storing the
-    capsule in a separate disk is required to demonstrate capsule-on-disk
-    update.
-
-2. Reboot the system to apply update.
-
-   .. code-block:: text
-
-      root@fvp-rd-aspen:~# reboot
-
-   U-Boot will automatically detect and apply the capsule after the system
-   reboots. The following U-Boot logs indicate that the upgrade process has
-   started and is in progress. The option selected in ``Platform Variant``
-   menu, corresponds to following difference in logs.
-
-   In ``PC Console - terminal_ns_uart0``:
-
-   - Cfg1
-
-     .. code-block:: text
-
-        FWU: Updating 4 payload(s)
-        Applying capsule fw.cap succeeded.
-        Reboot after firmware update.
-
-   - Cfg2
-
-     .. code-block:: text
-
-        FWU: Updating 5 payload(s)
-        Applying capsule fw.cap succeeded.
-        Reboot after firmware update.
-
-   It can take a few minutes while the payloads are being updated.
-
-3. After the capsule is applied, the system will reboot and attempt to boot
-   with the updated firmware images.
-
-   - Check the terminal logs of ``RSE - terminal_uart`` to confirm RSE is booting
-     with the update bank 1:
-
-     .. code-block:: text
-
-        [INF] Starting TF-M BL1_1
-        [INF] Jumping to BL1_2
-        [INF] Starting TF-M BL1_2
-        [INF] Attempting to boot image 1
-
-   - Check the logs of ``PC Secure Console - terminal_sec_uart``. TF-A BL2 loads new images from the
-     update bank ``FIP_B``:
-
-     .. code-block:: text
-
-        INFO:    Booting with partition FIP_B
-
-   - In ``PC Console - terminal_ns_uart0`` U-Boot logs will show that system is now booting in ``Trial`` state:
-
-     .. code-block:: text
-
-        FWU: System booting in Trial State
-        FWU: ABI version 1.0 detected
-
-4. The new images are accepted by U-Boot and then the system eventually boots
-   into Linux.
-
-5. After the entire FVP boot-to-Linux process completes, reset the whole system again.
-
-   .. code-block:: text
-
-      root@fvp-rd-aspen:~# reboot
-
-   - In ``PC Console - terminal_ns_uart0`` the following logs show that U-Boot
-     detects images booting in ``Regular`` state after the reboot.
-
-     .. code-block:: text
-
-        FWU: System booting in Regular State
-        FWU: ABI version 1.0 detected
-
-   - Check ``RSE - terminal_uart`` logs again to see it uses same image bank
-     after reboot which indicates that the upgrade was successful and the system
-     has successfully rebooted with the updated firmware:
-
-     .. code-block:: text
-
-        [INF] Starting TF-M BL1_1
-        [INF] Jumping to BL1_2
-        [INF] Starting TF-M BL1_2
-        [INF] Attempting to boot image 1
-
-   - Similarly, ``PC Secure Console - terminal_sec_uart`` logs show that TF-A BL2 uses new image
-     persistently from ``FIP_B``:
-
-     .. code-block:: text
-
-        INFO:    Booting with partition FIP_B
-
-.. _rd_aspen_user_guide_reproduce_rtl:
-
-Support for Arm Zena CSS Cfg0 RTL
----------------------------------
-
-The Software Reference Stack enables builds for the Arm Zena CSS Cfg0 RTL.
-
-Currently, the Board Support Package (BSP) use case is the only one available.
-It provides the minimal functionality required to boot into a Linux shell.
-
-RTL variants supported are 'Emulation' and 'FPGA'.
-
-.. note::
-
-   RTL builds are intended for execution on real hardware. Do not attempt to
-   run RTL builds on FVP. 
-   RTL variants are supported for ARM's internal hardware options - 'Emulation' and 'FPGA'.
-   Please contact Arm for more information regarding RTL platforms.
-
-Build
-^^^^^
-
-Run the configuration menu:
-
-.. code-block:: text
-
-  kas menu arm-zena-css/Kconfig
-
-1. Select ``Platform Variant`` > ``RD-Aspen RTL``
-2. Select ``RD-Aspen RTL Variant`` > ``Emulation`` or ``FPGA``
-3. Select ``Build``.
-
-.. figure:: ../images/build_config_rtl_fpga.*
-   :align: center
-   :alt: Arm Auto Solutions Build Configuration Menu - RTL FPGA Build
-
-   Arm Auto Solutions Build Configuration Menu - RTL FPGA Build
-
-.. figure:: ../images/build_config_rtl_emulation.*
-   :align: center
-   :alt: Arm Auto Solutions Build Configuration Menu - RTL Emulation Build
-
-   Arm Auto Solutions Build Configuration Menu - RTL Emulation Build
-
 Connectivity demo
 =================
 
@@ -3902,7 +3387,7 @@ To build a Baremetal Architecture image:
 3. Select ``RD-Aspen Cfg2`` from the ``Platform Variant`` menu.
 4. Select ``Build``.
 
-Start the FVP
+Run the FVP
 ^^^^^^^^^^^^^
 
 After the build is finished, run the following command to start the FVP and run
@@ -4206,3 +3691,499 @@ Linux as TCP server
 
 See :ref:`rd_aspen_hipc_baremetal_test_validation`
 for more details on how to trigger the automated validation.
+
+Maintenance and platform-specific flows
+=======================================
+
+Automated validation
+--------------------
+
+.. note::
+  When automated validation runs with RD-Aspen CFG1, all Safety Island Cluster 1
+  related tests are skipped; as a result, the Baremetal, Virtualization, and BSP
+  suites are smaller than in CFG2, which includes those Safety Island Cluster 1
+  checks. For example,
+  ``test_10_safety_island.SafetyIslandTestBase.test_cluster1`` and
+  ``test_00_aspen_boot.AspenBootTest.test_safety_island_cl1`` will not be
+  executed in RD-Aspen CFG1 config.
+
+Baremetal Architecture
+^^^^^^^^^^^^^^^^^^^^^^
+
+.. code-block:: console
+
+  kas menu arm-zena-css/Kconfig
+
+.. figure:: ../images/aspen-baremetal-menu-automated-validation.*
+   :align: center
+   :alt: Arm Zena CSS Run Automated Validation Menu
+
+   Arm Zena CSS Run Automated Validation Menu
+
+|
+
+To start Automated Validation
+
+1. Select ``Arm Automotive Solutions Demo``
+2. Select ``RD-Aspen CFG2``
+3. Select ``Baremetal``
+4. Select ``Run Automated Validation``
+5. Select ``Build`` option and press enter.
+
+.. code-block:: text
+
+  RESULTS:
+  RESULTS - test_00_rse.RseTest.test_measured_boot: PASSED (14.95s)
+  RESULTS - test_00_rse.RseTest.test_normal_boot: PASSED (15.22s)
+  RESULTS - test_00_rse.RseTest.test_scmi_poweroff: PASSED (324.16s)
+  RESULTS - test_00_rse.RseTest.test_scmi_reboot: PASSED (575.41s)
+  RESULTS - test_00_secure_partition.OpteeTest.test_optee_normal: PASSED (10.91s)
+  RESULTS - test_10_safetydiagnostics_ssu_fmu.SafetyDiagnosticsTestSSUFMU.test_safety_island_fmu: PASSED (3.12s)
+  RESULTS - test_10_safetydiagnostics_ssu_fmu.SafetyDiagnosticsTestSSUFMU.test_safety_island_ssu: PASSED (2.70s)
+  RESULTS - test_99_uefi_secure_boot.UEFI_Secure_Boot_Test.test_unsigned_kernel_image: PASSED (329.51s)
+  RESULTS - test_100_fwu.SecureFirmwareUpdateTest.test_securefirmwareupdate_aspen: PASSED (846.43s)
+  RESULTS - test_10_linuxboot.LinuxBootTest.test_linux_boot: PASSED (228.51s)
+  RESULTS - test_10_linuxlogin.LinuxLoginTest.test_linux_login: PASSED (294.73s)
+  RESULTS - test_10_pfdi.PFDITest.test_init_systemd_service: PASSED (15.90s)
+  RESULTS - test_10_pfdi.PFDITest.test_pfdi_app: PASSED (21.53s)
+  RESULTS - test_10_pfdi.PFDITest.test_pfdi_app_monitoring: PASSED (0.01s)
+  RESULTS - test_10_pfdi.PFDITest.test_pfdi_app_monitoring_error: PASSED (24.89s)
+  RESULTS - test_10_pfdi.PFDITest.test_pfdi_cli: PASSED (29.57s)
+  RESULTS - test_10_pfdi.PFDITest.test_pfdi_cli_force_error: PASSED (3.11s)
+  RESULTS - test_10_pfdi.PFDITest.test_pfdi_sbistc: PASSED (49.78s)
+  RESULTS - test_10_pfdi_monitor_on_si.PFDISIMonitoringTest.test_si_pfdi_monitoring: PASSED (0.01s)
+  RESULTS - test_10_ping.ArmAutoSolutionsPingTest.test_ping: PASSED (0.00s)
+  RESULTS - test_10_ras_cpu.RasInjectTests.test_01_ts_ras_inject_list: PASSED (4.67s)
+  RESULTS - test_10_ras_cpu.RasInjectTests.test_02_ts_ras_inject_invalid_cpu_error: PASSED (4.67s)
+  RESULTS - test_10_ras_cpu.RasInjectTests.test_03_ts_ras_inject_usage: PASSED (4.67s)
+  RESULTS - test_10_ras_cpu.RasInjectTests.test_04_ts_ras_inject_correctable_cpu_error: PASSED (27.89s)
+  RESULTS - test_10_ras_cpu.RasInjectTests.test_05_ts_ras_inject_deferred_cpu_error: PASSED (27.88s)
+  RESULTS - test_10_ras_cpu.RasInjectTests.test_06_ts_ras_inject_correctable_cpu_error_10x: PASSED (189.19s)
+  RESULTS - test_10_ras_cpu.RasInjectTests.test_07_ts_ras_inject_uncorrectable_cpu_error: PASSED (263.12s)
+  RESULTS - test_10_ras_cpu.RasInjectTests.test_08_ts_ras_inject_correctable_deferred_cpu_error: PASSED (18.92s)
+  RESULTS - test_10_ras_cpu.RasInjectTests.test_09_journalctl_service: PASSED (2.84s)
+  RESULTS - test_10_safety_island.SafetyIslandTestBase.test_cluster1: PASSED (0.01s)
+  RESULTS - test_10_sbistc_integration.SbistcIntegrationTests.test_01_run_sbistc_once: PASSED (2.64s)
+  RESULTS - test_10_sbistc_integration.SbistcIntegrationTests.test_02_run_sbistc_stress: PASSED (11.83s)
+  RESULTS - test_10_sbistc_integration.SbistcIntegrationTests.test_03_run_invalid_command: PASSED (0.37s)
+  RESULTS - test_10_ssh.ArmAutoSolutionsSSHTest.test_ssh: PASSED (9.10s)
+  RESULTS - test_20_fvp_devices.ArmAutoSolutionsFvpDevicesTest.test_cpu_hotplug: PASSED (605.76s)
+  RESULTS - test_20_fvp_devices.ArmAutoSolutionsFvpDevicesTest.test_networking: PASSED (43.47s)
+  RESULTS - test_20_fvp_devices.ArmAutoSolutionsFvpDevicesTest.test_rtc: PASSED (13.98s)
+  RESULTS - test_20_fvp_devices.ArmAutoSolutionsFvpDevicesTest.test_virtiorng: PASSED (13.98s)
+  RESULTS - test_20_fvp_devices.ArmAutoSolutionsFvpDevicesTest.test_watchdog: PASSED (9.32s)
+  RESULTS - test_20_hipc_baremetal.HIPCMidBaremetalTests.test_01_mid_sanity_dt_and_shared_memory: PASSED (116.25s)
+  RESULTS - test_20_hipc_baremetal.HIPCMidBaremetalTests.test_02_enablement_linux_stack: PASSED (55.14s)
+  RESULTS - test_20_hipc_baremetal.HIPCMidBaremetalTests.test_03_memory_layout: PASSED (82.65s)
+  RESULTS - test_20_hipc_baremetal.HIPCMidBaremetalTests.test_04_icmp_bidirectional: PASSED (39.33s)
+  RESULTS - test_20_hipc_baremetal.HIPCMidBaremetalTests.test_05_udp_pc_to_cl1: PASSED (16.59s)
+  RESULTS - test_40_rse_fw_encryption.RseFirmwareEncryptionBuildTimeTests.test_rse_fw_encryption_during_boot: PASSED (0.00s)
+  RESULTS - test_40_rse_fw_encryption.RseFirmwareEncryptionBuildTimeTests.test_tfm_image_encryption_buildtime: PASSED (0.76s)
+  RESULTS - test_50_cryptographic_extension.CryptographicExtensionTest.test_cryptographic_extension_performance: PASSED (135.71s)
+  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_03_psa_crypto_api_test: PASSED (51.36s)
+  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_04_psa_its_api_test: PASSED (12.65s)
+  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_05_psa_ps_api_test: PASSED (59.09s)
+  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_06_psa_iat_api_test: PASSED (21.19s)
+  RESULTS - test_60_cpu_frequency.CPUFrequencyTest.test_cpu_frequency_policy: PASSED (127.22s)
+  RESULTS - test_60_cpu_frequency.CPUFrequencyTest.test_cpufreq_affected_cpus_per_policy: PASSED (72.70s)
+  RESULTS - test_60_cpu_frequency.CPUFrequencyTest.test_cpufreq_default_governors: PASSED (72.70s)
+  RESULTS - test_60_cpu_frequency.CPUFrequencyTest.test_cpufreq_scaling_driver: PASSED (72.70s)
+  RESULTS - test_60_cpu_frequency.CPUFrequencyTest.test_cpufreq_set_governors: PASSED (727.00s)
+  RESULTS - test_60_cpu_frequency.CPUFrequencyTest.test_current_frequency_per_governor: PASSED (1017.80s)
+  RESULTS - test_60_cpu_frequency.CPUFrequencyTest.test_update_invalid_governor: PASSED (460.23s)
+  RESULTS - test_60_cpu_frequency.CPUFrequencyTest.test_update_min_max_scaling_frequencies_negative: PASSED (436.19s)
+  RESULTS - test_60_cpu_frequency.CPUFrequencyTest.test_update_scaling_max_frequencies: PASSED (508.89s)
+  RESULTS - test_60_cpu_frequency.CPUFrequencyTest.test_update_scaling_min_frequencies: PASSED (218.10s)
+  RESULTS - test_60_cpuidle_cstates.CPUIdleTest.test_cpuidle_c_states: PASSED (1088.62s)
+  RESULTS - test_60_cpuidle_cstates.CPUIdleTest.test_cpuidle_governor_switching: PASSED (226.80s)
+  RESULTS - test_60_cpuidle_cstates.CPUIdleTest.test_cpuidle_governors: PASSED (136.08s)
+  RESULTS - test_60_cpuidle_cstates.CPUIdleTest.test_cstate_residency_latency: PASSED (7012.28s)
+  RESULTS - test_60_cpuidle_cstates.CPUIdleTest.test_cstates_default_status: PASSED (2177.27s)
+  RESULTS - test_60_cpuidle_cstates.CPUIdleTest.test_disable_cstate: PASSED (11366.73s)
+  RESULTS - test_60_cpuidle_cstates.CPUIdleTest.test_ensure_cpuidle_or_skip: PASSED (362.86s)
+  RESULTS - test_60_cpuidle_cstates.CPUIdleTest.test_invalid_cpuidle_governor: PASSED (158.76s)
+  RESULTS - test_70_mission_based_profiles.MBPPTest.test_01_script_exists_and_is_executable: PASSED (45.31s)
+  RESULTS - test_70_mission_based_profiles.MBPPTest.test_02_help_and_list: PASSED (81.55s)
+  RESULTS - test_70_mission_based_profiles.MBPPTest.test_03_dump_initial_then_set_parking_and_verify: PASSED (256.16s)
+  RESULTS - test_70_mission_based_profiles.MBPPTest.test_04_idempotent_all_profiles: PASSED (401.00s)
+  RESULTS - test_70_mission_based_profiles.MBPPTest.test_05_case_insensitive_all_profiles: PASSED (756.73s)
+  RESULTS - test_70_mission_based_profiles.MBPPTest.test_06_invalid_profile_selection: PASSED (190.30s)
+  RESULTS - test_70_mission_based_profiles.MBPPTest.test_07_toggle_all_modes: PASSED (1309.63s)
+  RESULTS - test_70_mission_based_profiles.MBPPTest.test_08_guard_when_not_all_cores_online: PASSED (256.03s)
+  RESULTS - test_70_mission_based_profiles.MBPPTest.test_09_set_governor_to_default: PASSED (203.77s)
+  RESULTS - test_90_ap_warm_reset.ApWarmResetFirmwareTests.test_linux_warm_reset: PASSED (575.92s)
+  RESULTS - test_90_ap_warm_reset.ApWarmResetFirmwareTests.test_negative_invalid_reboot_mode_value_handling: PASSED (317.59s)
+  RESULTS - test_991_smcf.SmcfTests.test_01_smcf_client_start: PASSED (68.47s)
+  RESULTS - test_991_smcf.SmcfTests.test_02_execute_smcf_test: PASSED (137.35s)
+  RESULTS - test_991_smcf.SmcfTests.test_03_run_smcf_3x: PASSED (379.25s)
+  RESULTS - test_991_smcf.SmcfTests.test_04_smcf_client_sensor_monitor: PASSED (120.62s)
+  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_01_pfdi_cluster_status: PASSED (0.45s)
+  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_02_pfdi_run_all_tests: PASSED (0.39s)
+  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_03_pfdi_run_block: PASSED (0.71s)
+  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_04_pfdi_run_invalid_params: PASSED (1.56s)
+  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_05_pfdi_run_block_valid: PASSED (0.71s)
+  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_06_pfdi_run_range_valid: PASSED (0.45s)
+  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_07_pfdi_invalid_cpu_value: PASSED (0.18s)
+  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_08_pfdi_cpu_out_of_range: PASSED (0.17s)
+  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_09_pfdi_count_blocks: PASSED (0.42s)
+  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_10_pfdi_count_block_parts: PASSED (0.39s)
+  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_11_pfdi_result: PASSED (0.40s)
+  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_12_pfdi_set_state_toggle: PASSED (1.36s)
+  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_13_pfdi_force_error_effect: PASSED (0.75s)
+  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_14_pfdi_multiple_runs_consistency_3x: PASSED (1.02s)
+  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_15_pfdi_stress_5x: PASSED (1.75s)
+  RESULTS - test_992_safety_island_pfdi.SafetyIslandTestBase.test_16_pfdi_info: PASSED (0.17s)
+  RESULTS - test_99_linuxshutdown.LinuxShutdownTest.test_linux_shutdown: PASSED (68.13s)
+  RESULTS - test_20_hipc_baremetal.HIPCMidBaremetalTests.test_06_tcp_pc_to_cl1: SKIPPED (0.00s)
+  RESULTS - test_20_hipc_baremetal.HIPCMidBaremetalTests.test_07_udp_cl1_to_pc: SKIPPED (0.00s)
+  RESULTS - test_20_hipc_baremetal.HIPCMidBaremetalTests.test_08_tcp_cl1_to_pc: SKIPPED (0.00s)
+  RESULTS - test_20_hipc_baremetal.HIPCMidBaremetalTests.test_09_boundary_payload_sizes: SKIPPED (0.00s)
+  RESULTS - test_20_hipc_baremetal.HIPCMidBaremetalTests.test_10_boundary_multistream: SKIPPED (0.00s)
+  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_00_ts_demo: SKIPPED (0.00s)
+  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_02_ts_uefi_test: SKIPPED (0.00s)
+  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_07_spmc_test: SKIPPED (0.00s)
+  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_09_ts_service_grp_check: SKIPPED (0.00s)
+  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_10_fwu_service_tests: SKIPPED (0.00s)
+  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_11_ps_service_tests: SKIPPED (0.00s)
+  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_12_its_service_tests: SKIPPED (0.00s)
+  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_14_attestation_service_tests: SKIPPED (0.00s)
+  RESULTS - test_50_trusted_services.ArmAutoSolutionsTrustedServices.test_15_crypto_service_tests: SKIPPED (0.00s)
+  RESULTS - test_90_ap_warm_reset.ApWarmResetFirmwareTests.test_stability_alternate_warm_cold_linux: SKIPPED (0.00s)
+  RESULTS - test_90_ap_warm_reset.ApWarmResetFirmwareTests.test_stability_linux_warm_reset_3x: SKIPPED (0.00s)
+  RESULTS - test_90_ap_warm_reset.ApWarmResetFirmwareTests.test_stability_uboot_warm_reset_3x: SKIPPED (0.00s)
+  SUMMARY:
+  baremetal-image () - Ran 118 tests in 36060.328s
+  baremetal-image - OK - All required tests passed (successes=101, skipped=17, failures=0, errors=0)
+  NOTE: Tasks Summary: Attempted 6591 tasks of which 6538 didn't need to be rerun and all succeeded.
+
+.. _rd_aspen_virtualization_automated_validation:
+
+Virtualization Architecture
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Run the following to open the configuration menu:
+
+.. code-block:: console
+
+  kas menu arm-zena-css/Kconfig
+
+.. figure:: ../images/aspen-virtualization-menu-automated-validation.*
+   :align: center
+   :alt: Arm Zena CSS Run Automated Validation Menu
+
+   Arm Zena CSS Run Automated Validation Menu
+
+|
+
+To start Automated Validation
+
+1. Select ``Arm Automotive Solutions Demo``
+2. Select ``RD-Aspen CFG2``
+3. Select ``Virtualization``
+4. Select ``Run Automated Validation``
+5. Select ``Build`` option and press enter.
+
+.. code-block:: text
+
+  RESULTS:
+  RESULTS - test_10_safetydiagnostics_ssu_fmu.SafetyDiagnosticsTestSSUFMU.test_safety_island_fmu: PASSED (6.08s)
+  RESULTS - test_10_safetydiagnostics_ssu_fmu.SafetyDiagnosticsTestSSUFMU.test_safety_island_ssu: PASSED (4.76s)
+  RESULTS - test_10_linuxboot.LinuxBootTest.test_linux_boot: PASSED (331.29s)
+  RESULTS - test_10_linuxlogin.LinuxLoginTest.test_linux_login: PASSED (126.89s)
+  RESULTS - test_10_ping.ArmAutoSolutionsPingTest.test_ping: PASSED (0.00s)
+  RESULTS - test_10_safety_island.SafetyIslandTestBase.test_cluster1: PASSED (0.00s)
+  RESULTS - test_10_ssh.ArmAutoSolutionsSSHTest.test_ssh: PASSED (1.80s)
+  RESULTS - test_40_virtualization.FvpDevicesTestDomU1.test_cpu_hotplug: PASSED (83.75s)
+  RESULTS - test_40_virtualization.FvpDevicesTestDomU1.test_networking: PASSED (28.46s)
+  RESULTS - test_40_virtualization.FvpDevicesTestDomU2.test_cpu_hotplug: PASSED (27.91s)
+  RESULTS - test_40_virtualization.FvpDevicesTestDomU2.test_networking: PASSED (28.31s)
+  RESULTS - test_40_virtualization.PtestRunnerDom0Test.test_ptestrunner: PASSED (326.47s)
+  RESULTS - test_41_rt_patch_presence.TestRTPresenceMultiDomU.test_rt_patch_presence_dom0: PASSED (9.98s)
+  RESULTS - test_41_rt_patch_presence.TestRTPresenceMultiDomU.test_rt_patch_presence_domu1: PASSED (44.40s)
+  RESULTS - test_41_rt_patch_presence.TestRTPresenceMultiDomU.test_rt_patch_presence_domu2: PASSED (29.66s)
+  RESULTS - test_40_virtualization.FvpDevicesTestDomU1.test_rtc: SKIPPED (0.00s)
+  RESULTS - test_40_virtualization.FvpDevicesTestDomU1.test_virtiorng: SKIPPED (0.00s)
+  RESULTS - test_40_virtualization.FvpDevicesTestDomU1.test_watchdog: SKIPPED (0.00s)
+  RESULTS - test_40_virtualization.FvpDevicesTestDomU2.test_rtc: SKIPPED (0.00s)
+  RESULTS - test_40_virtualization.FvpDevicesTestDomU2.test_virtiorng: SKIPPED (0.00s)
+  RESULTS - test_40_virtualization.FvpDevicesTestDomU2.test_watchdog: SKIPPED (0.00s)
+  SUMMARY:
+  virtualization-image () - Ran 21 tests in 1091.130s
+  virtualization-image - OK - All required tests passed (successes=15, skipped=6, failures=0, errors=0)
+
+BSP Use Case
+^^^^^^^^^^^^
+
+Run the following to open the configuration menu:
+
+.. code-block:: console
+
+  kas menu arm-zena-css/Kconfig
+
+.. figure:: ../images/build_config_bsp-automated-validation.*
+   :align: center
+   :alt: Arm Zena CSS Run Automated Validation Menu
+
+   Arm Zena CSS Run Automated Validation Menu
+
+|
+
+To start Automated Validation
+
+1. Select ``BSP``
+2. Select ``RD-Aspen CFG2``
+3. Select ``Run Automated Validation``
+4. Select ``Build`` option and press enter.
+
+.. code-block:: text
+
+  RESULTS:
+  RESULTS - test_00_aspen_boot.AspenBootTest.test_safety_island_cl1: PASSED (0.00s)
+  RESULTS - test_00_aspen_boot.AspenBootTest.test_scp: PASSED (7.37s)
+  RESULTS - test_00_aspen_boot.AspenBootTest.test_uboot_boot: PASSED (8.10s)
+  RESULTS - test_00_rse.RseTest.test_measured_boot: PASSED (11.27s)
+  RESULTS - test_00_rse.RseTest.test_normal_boot: PASSED (0.00s)
+  RESULTS - test_00_rse.RseTest.test_scmi_poweroff: PASSED (61.99s)
+  RESULTS - test_00_rse.RseTest.test_scmi_reboot: PASSED (117.39s)
+  RESULTS - test_00_secure_partition.OpteeTest.test_optee_normal: PASSED (9.08s)
+  RESULTS - test_01_systemd_boot.AspenSystemdBootTest.test_systemd_boot_message: PASSED (17.37s)
+  RESULTS - test_02_safety_boot.TestSafetyBoot.test_lbist: PASSED (0.00s)
+  RESULTS - test_02_safety_boot.TestSafetyBoot.test_mbist: PASSED (0.00s)
+  RESULTS - test_20_aspen_ap_dsu.APDSUClusterTest.test_dsu_cluster: PASSED (17.81s)
+  RESULTS - test_30_configurable_pc_cores.ConfiguredPCCPUSTest.test_configured_pc_cpus_in_linux: PASSED (63.73s)
+  RESULTS - test_30_configurable_pc_cores.ConfiguredPCCPUSTest.test_configured_pc_cpus_in_tf_a: PASSED (29.71s)
+  RESULTS - fvp_boot.FVPBootTest.test_fvp_boot: PASSED (54.42s)
+  RESULTS - fvp_devices.FvpDevicesTest.test_cpu_hotplug: PASSED (49.12s)
+  RESULTS - fvp_devices.FvpDevicesTest.test_networking: PASSED (8.08s)
+  RESULTS - fvp_devices.FvpDevicesTest.test_rtc: PASSED (4.23s)
+  RESULTS - fvp_devices.FvpDevicesTest.test_virtiorng: PASSED (4.44s)
+  RESULTS - fvp_devices.FvpDevicesTest.test_watchdog: PASSED (2.80s)
+  RESULTS - ping.PingTest.test_ping: PASSED (0.00s)
+  RESULTS - ssh.SSHTest.test_ssh: PASSED (29.28s)
+  SUMMARY:
+  core-image-minimal () - Ran 22 tests in 496.190s
+  core-image-minimal - OK - All required tests passed (successes=22, skipped=0, failures=0, errors=0)
+
+  NOTE: Tasks Summary: Attempted 4376 tasks of which 4326 didn't need to be rerun and all succeeded.
+
+For an overview of the BSP OEQA tests, see :ref:`rd-aspen_validation`.
+
+Secure Firmware Update
+----------------------
+
+Secure Firmware Update (Secure FWU) is a mechanism implemented in the Reference
+Software Stack to provide a means for securely updating firmware images. In
+RD-Aspen Secure FWU is demonstrated via the capsule-on-disk case.
+
+Build
+^^^^^
+
+The capsule for testing will be generated together with the image for the
+software stack when building. The capsule-on-disk update is supported for both
+baremetal and virtualization architectures in the software stack.
+
+To run the configuration menu:
+
+.. code-block:: text
+
+  kas menu arm-zena-css/Kconfig
+
+To build a Baremetal Architecture image:
+
+1. Select ``Arm Automotive Solutions Demo`` from the ``Use-Case`` menu.
+2. Select ``Baremetal`` from the ``Reference Software Stack Architecture``
+   menu. Choose the option from the ``Platform Variant`` as appropriate; either
+   is supported.
+3. Select ``Build``.
+
+To build a Virtualization Architecture image:
+
+1. Select ``Arm Automotive Solutions Demo`` from the ``Use-Case`` menu.
+   menu. Choose the option from the ``Platform Variant`` as appropriate; either
+   is supported.
+2. Select ``Virtualization`` from the ``Reference Software Stack Architecture``
+   menu.
+3. Select ``Build``.
+
+.. figure:: ../images/aspen-baremetal-menu.*
+   :align: center
+   :alt: Arm Zena CSS Build Configuration Menu
+
+   Arm Zena CSS Build Configuration Menu
+
+|
+
+Run the FVP
+^^^^^^^^^^^^^
+
+After the build is finished, run the following command to start the FVP and run
+the software reference stack:
+
+  .. code-block:: text
+
+     kas shell -c "../layers/meta-arm/scripts/runfvp -t tmux --verbose"
+
+Log into the Linux shell with the username ``root`` without password.
+Run the below command to guarantee that all the expected services have been
+initialized.
+
+.. code-block:: text
+
+  systemctl is-system-running --wait
+
+Wait for it to return. The expected terminal output is ``running``.
+
+Run the demo
+^^^^^^^^^^^^
+
+1. To start the Secure FWU, run the following commands to create
+   the ``EFI/UpdateCapsule`` directory and copy the capsule into it.
+
+    .. code-block:: text
+
+       root@fvp-rd-aspen:~# mount /dev/vda1 /boot
+       root@fvp-rd-aspen:~# mount /dev/vdb1 /mnt
+       root@fvp-rd-aspen:~# mkdir -p /boot/EFI/UpdateCapsule
+       root@fvp-rd-aspen:~# cp -rf /mnt/fw.cap /boot/EFI/UpdateCapsule/
+
+    vdb1 is a small partition that is used to demonstrate the Secure FWU.
+    vdb1 emulates a removable disk that contains the capsule. Storing the
+    capsule in a separate disk is required to demonstrate capsule-on-disk
+    update.
+
+2. Reboot the system to apply update.
+
+   .. code-block:: text
+
+      root@fvp-rd-aspen:~# reboot
+
+   U-Boot will automatically detect and apply the capsule after the system
+   reboots. The following U-Boot logs indicate that the upgrade process has
+   started and is in progress. The option selected in ``Platform Variant``
+   menu, corresponds to following difference in logs.
+
+   In ``PC Console - terminal_ns_uart0``:
+
+   - Cfg1
+
+     .. code-block:: text
+
+        FWU: Updating 4 payload(s)
+        Applying capsule fw.cap succeeded.
+        Reboot after firmware update.
+
+   - Cfg2
+
+     .. code-block:: text
+
+        FWU: Updating 5 payload(s)
+        Applying capsule fw.cap succeeded.
+        Reboot after firmware update.
+
+   It can take a few minutes while the payloads are being updated.
+
+3. After the capsule is applied, the system will reboot and attempt to boot
+   with the updated firmware images.
+
+   - Check the terminal logs of ``RSE - terminal_uart`` to confirm RSE is booting
+     with the update bank 1:
+
+     .. code-block:: text
+
+        [INF] Starting TF-M BL1_1
+        [INF] Jumping to BL1_2
+        [INF] Starting TF-M BL1_2
+        [INF] Attempting to boot image 1
+
+   - Check the logs of ``PC Secure Console - terminal_sec_uart``. TF-A BL2 loads new images from the
+     update bank ``FIP_B``:
+
+     .. code-block:: text
+
+        INFO:    Booting with partition FIP_B
+
+   - In ``PC Console - terminal_ns_uart0`` U-Boot logs will show that system is now booting in ``Trial`` state:
+
+     .. code-block:: text
+
+        FWU: System booting in Trial State
+        FWU: ABI version 1.0 detected
+
+4. The new images are accepted by U-Boot and then the system eventually boots
+   into Linux.
+
+5. After the entire FVP boot-to-Linux process completes, reset the whole system again.
+
+   .. code-block:: text
+
+      root@fvp-rd-aspen:~# reboot
+
+   - In ``PC Console - terminal_ns_uart0`` the following logs show that U-Boot
+     detects images booting in ``Regular`` state after the reboot.
+
+     .. code-block:: text
+
+        FWU: System booting in Regular State
+        FWU: ABI version 1.0 detected
+
+   - Check ``RSE - terminal_uart`` logs again to see it uses same image bank
+     after reboot which indicates that the upgrade was successful and the system
+     has successfully rebooted with the updated firmware:
+
+     .. code-block:: text
+
+        [INF] Starting TF-M BL1_1
+        [INF] Jumping to BL1_2
+        [INF] Starting TF-M BL1_2
+        [INF] Attempting to boot image 1
+
+   - Similarly, ``PC Secure Console - terminal_sec_uart`` logs show that TF-A BL2 uses new image
+     persistently from ``FIP_B``:
+
+     .. code-block:: text
+
+        INFO:    Booting with partition FIP_B
+
+.. _rd_aspen_user_guide_reproduce_rtl:
+
+Support for Arm Zena CSS Cfg0 RTL
+---------------------------------
+
+The Software Reference Stack enables builds for the Arm Zena CSS Cfg0 RTL.
+
+Currently, the Board Support Package (BSP) use case is the only one available.
+It provides the minimal functionality required to boot into a Linux shell.
+
+RTL variants supported are 'Emulation' and 'FPGA'.
+
+.. note::
+
+   RTL builds are intended for execution on real hardware. Do not attempt to
+   run RTL builds on FVP. 
+   RTL variants are supported for ARM's internal hardware options - 'Emulation' and 'FPGA'.
+   Please contact Arm for more information regarding RTL platforms.
+
+Build
+^^^^^
+
+Run the configuration menu:
+
+.. code-block:: text
+
+  kas menu arm-zena-css/Kconfig
+
+1. Select ``Platform Variant`` > ``RD-Aspen RTL``
+2. Select ``RD-Aspen RTL Variant`` > ``Emulation`` or ``FPGA``
+3. Select ``Build``.
+
+.. figure:: ../images/build_config_rtl_fpga.*
+   :align: center
+   :alt: Arm Auto Solutions Build Configuration Menu - RTL FPGA Build
+
+   Arm Auto Solutions Build Configuration Menu - RTL FPGA Build
+
+.. figure:: ../images/build_config_rtl_emulation.*
+   :align: center
+   :alt: Arm Auto Solutions Build Configuration Menu - RTL Emulation Build
+
+   Arm Auto Solutions Build Configuration Menu - RTL Emulation Build

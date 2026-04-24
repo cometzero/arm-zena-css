@@ -209,6 +209,12 @@ Fault Management Unit (FMU) integration test
 It validates that an FMU integrates and behaves correctly within the target
 system or simulation environment.
 
+System Monitoring Control Framework (SMCF) integration test
+===========================================================
+
+Demonstrates SMCF integration by triggering the test flow and collecting
+sample monitoring data from the platform.
+
 Software Built-In Self-Test Controller (SBISTC) integration test
 ================================================================
 
