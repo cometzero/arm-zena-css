@@ -30,8 +30,6 @@ New features
  * Introduced safety boot support for SI clusters.
  * RSE firmware images Encryption and Decryption.
  * Added support for Linux boot to shell on the Arm Zena CSS Cfg0 RTL.
- * Disabled Fault Management Unit interrupts in the RTL build.
-    These interrupts are currently not enabled due to limitations in the RTL implementation.
  * Introduced Secure Firmware Update using capsule-on-disk mechanism.
  * Introduced a Platform Fault Detection Interface for Safety Island Cluster 1.
  * Introduced PFDI monitoring support for Safety Island (SI) cluster 1.
@@ -267,6 +265,9 @@ Limitations
    encryption and authentication, along with hardware features such as flash devices 
    that include replay protection mechanisms or by writing replay protection values 
    through the PSA Internal Trusted Storage (ITS) API.
+
+ * Disabled Fault Management Unit interrupts in the RTL build.
+   These interrupts are currently not enabled due to limitations in the RTL implementation.
 
 Known issues
 ------------
