@@ -102,8 +102,8 @@ Linux Distributions Installation Tests
 
 The Arm SystemReady Devicetree specification requires that at least three Linux
 distributions must be able to install and boot using the UEFI boot flow.
-Virtio block 0 (``vda``) is used for the source storage and virtio block 1
-(``vdb``) is used for the destination storage.
+Virtio block 1 (``vdb``) is used for the source storage and virtio block 0
+(``vda``) is used for the destination storage.
 
 This Software Stack currently supports the following three Linux distributions:
 
