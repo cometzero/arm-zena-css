@@ -1,0 +1,129 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Codex <codex@local>
+Date: Mon, 25 May 2026 19:20:00 +0900
+Subject: [PATCH] rse: css-aspen: Use CFI write buffer for Strata
+
+The CSS-Aspen Strata flash library currently programs data one byte at a
+time with a full CFI word-program command and status-poll sequence for each
+byte. The CFI command definitions already include Write-to-Buffer, and the
+FVP Strata flash model supports buffered programming.
+
+Add a byte-oriented buffered-program helper and use it for the Strata J3
+program path. The sequence preserves CFI command-state semantics while
+reducing status polling from one poll per byte to one poll per chunk.
+
+Upstream-Status: Pending
+Signed-off-by: Codex <codex@local>
+---
+ platform/ext/target/arm/drivers/flash/cfi/cfi_drv.c       | 45 ++++++++++++++
+ platform/ext/target/arm/drivers/flash/cfi/cfi_drv.h       |  2 +
+ .../drivers/flash/strata/spi_strataflashj3_flash_lib.c    | 12 +++-
+ 3 files changed, 54 insertions(+), 5 deletions(-)
+
+diff --git a/platform/ext/target/arm/drivers/flash/cfi/cfi_drv.c b/platform/ext/target/arm/drivers/flash/cfi/cfi_drv.c
+index 6b8b83ac1..7f1d4a9ad 100644
+--- a/platform/ext/target/arm/drivers/flash/cfi/cfi_drv.c
++++ b/platform/ext/target/arm/drivers/flash/cfi/cfi_drv.c
+@@ -179,6 +179,51 @@ enum cfi_error_t nor_byte_program(uintptr_t base_addr, uint8_t data)
+ 	return ret;
+ }
+ 
++enum cfi_error_t nor_buffered_program(uintptr_t base_addr,
++				      const uint8_t *data,
++				      uint32_t cnt)
++{
++	uint32_t status;
++	int ret;
++
++	if (cnt == 0)
++		return CFI_ERR_NONE;
++
++	if (cnt > UINT8_MAX + 1)
++		return CFI_ERR_WRONG_ARGUMENT;
++
++	nor_send_cmd_byte(base_addr, NOR_CMD_CLEAR_STATUS_REG);
++
++	/* Set the device in write-to-buffer mode. */
++	nor_send_cmd_byte(base_addr, NOR_CMD_WRITE_TO_BUFFER);
++	ret = nor_poll_dws_byte(base_addr, DWS_WORD_PROGRAM_RETRIES);
++	if (ret != 0) {
++		nor_send_cmd_byte(base_addr, NOR_CMD_READ_ARRAY);
++		return ret;
++	}
++
++	mmio_write_8(base_addr, (uint8_t)(cnt - 1));
++	for (uint32_t i = 0; i < cnt; i++)
++		mmio_write_8(base_addr + i, data[i]);
++
++	nor_send_cmd_byte(base_addr, NOR_CMD_BLOCK_ERASE_ACK);
++	ret = nor_poll_dws_byte(base_addr, DWS_WORD_PROGRAM_RETRIES);
++	if (ret == 0) {
++		/* Full status check */
++		nor_send_cmd_byte(base_addr, NOR_CMD_READ_STATUS_REG);
++		status = nor_cfi_reg_read(base_addr);
++
++		if (status & (NOR_PS | NOR_BLS | NOR_BWS)) {
++			nor_send_cmd_byte(base_addr, NOR_CMD_CLEAR_STATUS_REG);
++			ret = -CFI_ERR_DEV_PROTECTED;
++		}
++	}
++
++	nor_send_cmd_byte(base_addr, NOR_CMD_READ_ARRAY);
++
++	return ret;
++}
++
+ /*
+  * Erase a full 256K block
+  * Return values:
+diff --git a/platform/ext/target/arm/drivers/flash/cfi/cfi_drv.h b/platform/ext/target/arm/drivers/flash/cfi/cfi_drv.h
+index 0b063688f..6f16db53c 100644
+--- a/platform/ext/target/arm/drivers/flash/cfi/cfi_drv.h
++++ b/platform/ext/target/arm/drivers/flash/cfi/cfi_drv.h
+@@ -76,6 +76,8 @@ void nor_send_cmd(uintptr_t base_addr, unsigned long cmd);
+ void nor_send_cmd_byte(uintptr_t base_addr, unsigned long cmd);
+ enum cfi_error_t nor_word_program(uintptr_t base_addr, unsigned long data);
+ enum cfi_error_t nor_byte_program(uintptr_t base_addr, uint8_t data);
++enum cfi_error_t nor_buffered_program(uintptr_t base_addr,
++				      const uint8_t *data, uint32_t cnt);
+ enum cfi_error_t nor_lock(uintptr_t base_addr);
+ enum cfi_error_t nor_unlock(uintptr_t base_addr);
+ enum cfi_error_t nor_erase(uintptr_t base_addr);
+diff --git a/platform/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c b/platform/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c
+index edb7de58d..f3b9e1e0 100644
+--- a/platform/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c
++++ b/platform/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c
+@@ -17,6 +17,6 @@
+ 
+ 
+-#define MAX_PROGRAM_SIZE                128 /* should be less than page size */
++#define MAX_PROGRAM_SIZE                32 /* should be less than page size */
+ #define MAX_READ_SIZE                   MAX_PROGRAM_SIZE /* should be less than
+                                                           * page size
+                                                           */
+@@ -83,6 +83,7 @@ static enum strataflashj3_error_t cfi_strataflashj3_program_data_byte(
+     uint32_t current_addr = addr;
+     uint32_t write_size;
+     uint32_t base_addr = dev->controller->cfg->base;
++    enum cfi_error_t ret;
+ 
+     while (remaining_bytes) {
+ 
+@@ -95,10 +96,11 @@ static enum strataflashj3_error_t cfi_strataflashj3_program_data_byte(
+         for (int i = 0; i < write_size; i++) {
+             send_buf_strata[i] = data[current_data_index++];
+         }
+-        for(int counter = 0; counter < write_size; counter++){
+-          nor_byte_program(base_addr + current_addr + (counter),
+-                           send_buf_strata[counter]);
+-        }
++        ret = nor_buffered_program(base_addr + current_addr,
++                                   send_buf_strata,
++                                   write_size);
++        if (ret != CFI_ERR_NONE)
++            return ret;
+ 
+         remaining_bytes -= write_size;
+         current_addr += write_size;
+-- 
+2.43.0
