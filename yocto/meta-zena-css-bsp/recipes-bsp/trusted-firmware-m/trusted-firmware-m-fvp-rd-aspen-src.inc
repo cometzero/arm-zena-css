@@ -144,7 +144,6 @@ SRC_URI:append = " \
     file://0083-rse-css-aspen-change-the-peripheral-clock-to-10Mhz.patch \
     file://0084-rse-css-aspen-Avoid-default-peripheral-clock-for-RTL.patch \
     file://0085-rse-css-aspen-add-FPGA-RCC-handshake.patch \
-    file://0086-rse-css-aspen-Use-CFI-write-buffer-for-Strata.patch \
 "
 
 # cSpell:enable
