@@ -9,7 +9,7 @@
 
 #include <mem.h>
 #include <arm64/armv8-r.dtsi>
-#include <dt-bindings/interrupt-controller/arm-gic.h>
+#include <zephyr/dt-bindings/interrupt-controller/arm-gic.h>
 #include <zephyr/dt-bindings/memory-attr/memory-attr-arm.h>
 
 / {
@@ -27,25 +27,25 @@
 		#address-cells = <1>;
 		#size-cells = <0>;
 
-		cpu@0 {
+		cpu@10000 {
 			device_type = "cpu";
 			compatible = "arm,safety-island";
 			reg = <0x10000>;
 		};
 
-		cpu@1 {
+		cpu@10100 {
 			device_type = "cpu";
 			compatible = "arm,safety-island";
 			reg = <0x10100>;
 		};
 
-		cpu@2 {
+		cpu@10200 {
 			device_type = "cpu";
 			compatible = "arm,safety-island";
 			reg = <0x10200>;
 		};
 
-		cpu@3 {
+		cpu@10300 {
 			device_type = "cpu";
 			compatible = "arm,safety-island";
 			reg = <0x10300>;
@@ -55,6 +55,7 @@
 
 	timer {
 		compatible = "arm,armv8-timer";
+		clock-frequency = <100000000>;
 		interrupt-parent = <&gic>;
 		interrupts = <GIC_PPI 13 IRQ_TYPE_LEVEL
 			      IRQ_DEFAULT_PRIORITY>,
