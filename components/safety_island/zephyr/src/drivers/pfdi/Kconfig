@@ -12,6 +12,7 @@ menuconfig PFDI_MODULE
 if PFDI_MODULE
 
 config PFDI_OOR_ENABLE
+	select SOC_PER_CORE_INIT_HOOK
 	bool "Enable PFDI Out-of-Reset Test"
 	default y
 	help
