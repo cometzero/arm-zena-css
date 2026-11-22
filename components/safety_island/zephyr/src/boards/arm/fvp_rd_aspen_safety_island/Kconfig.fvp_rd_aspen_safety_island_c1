@@ -8,6 +8,12 @@ config BOARD_FVP_RD_ASPEN_SAFETY_ISLAND
 	select SOC_FVP_AEMV8R_AARCH64
 	select SOC_SERIES_FVP_AEMV8R
 
+config ASPEN_IMAGE_CRC
+	bool "Verify the signed SI CL1 firmware's image CRC at startup"
+	default y if BOARD_FVP_RD_ASPEN_SAFETY_ISLAND
+	select CRC
+	select SOC_PREP_HOOK
+
 menu "Safety Island net init"
 
 menuconfig SI_NET_INIT
